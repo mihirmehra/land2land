@@ -51,7 +51,7 @@ const whyChooseUs = [
 ]
 
 const commitments = [
-  "Ethical land transactions",
+  "Ethical land transactions hello this is for testing",
   "Clear and honest communication",
   "Responsible land advisory",
   "Sustainable and productive land use",
