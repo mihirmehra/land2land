@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn, formatPriceToIndian } from '@/lib/utils'
 import LocationHero from '@/components/property/location-hero'
 import LuxuryPropertyCard from '@/components/property/luxury-property-card'
+import { PropertyWhatsAppLink } from '@/components/ui/whatsapp-button'
 import Header from '@/components/layout/header'
 import Footer from '@/components/layout/footer'
 import useSWR from 'swr'
@@ -72,7 +73,7 @@ const TYPE_SLUG_MAP: Record<string, {
   },
   'plots-and-lands': { 
     field: 'property_type', 
-    value: ['plot', 'land', 'agricultural', 'industrial_land', 'farmland', 'residential_plot', 'commercial_plot']
+    value: ['plot', 'land', 'agricultural', 'industrial_land', 'farmland', 'residential_plot', 'commercial_plot', 'abadi_land']
   },
   'commercial-properties': { 
     field: 'property_type', 
@@ -95,7 +96,7 @@ const TYPE_DISPLAY_NAMES: Record<string, string> = {
   'new-launch': 'New Launch',
   'upcoming': 'Upcoming Projects',
   'luxury-apartments': 'Luxury Apartments',
-  'plots-and-lands': 'Plots and Lands',
+  'plots-and-lands': 'Land and Plots',
   'commercial-properties': 'Commercial Properties',
   'furnished-flats': 'Furnished Flats',
   'office-space': 'Office Spaces',
@@ -106,7 +107,7 @@ const TYPE_DESCRIPTIONS: Record<string, string> = {
   'new-launch': 'Recently launched projects from top developers. Be among the first to own.',
   'upcoming': 'Upcoming projects launching soon. Book and invest early at pre-launch prices.',
   'luxury-apartments': 'Premium luxury apartments with world-class amenities and fine living.',
-  'plots-and-lands': 'Prime plots and land parcels for your dream home or investment.',
+  'plots-and-lands': 'Prime land parcels for your dream home or investment.',
   'commercial-properties': 'Premium commercial spaces for offices, shops, and businesses.',
   'furnished-flats': 'Fully furnished apartments ready to move in with complete furnishing.',
   'office-space': 'Premium office spaces including coworking, managed offices, and private offices for businesses of all sizes.',
@@ -413,11 +414,19 @@ export default function SlugPage() {
                           {property.area_sqft && <span>{Math.round(property.area_sqft)} Sqft</span>}
                         </div>
                       </div>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <p className="text-2xl font-bold text-[var(--luxury-navy)]">{property.price_range || formatPriceToIndian(property.lowest_price)}</p>
-                        <Link href={`/properties/${property.slug || property._id}`} className="luxury-button">
-                          View Details
-                        </Link>
+                        <div className="flex items-center gap-2">
+                          <PropertyWhatsAppLink
+                            propertyName={property.property_name}
+                            price={property.price_range || (property.lowest_price ? formatPriceToIndian(property.lowest_price) : undefined)}
+                            variant="pill"
+                            withLabel
+                          />
+                          <Link href={`/properties/${property.slug || property._id}`} className="luxury-button">
+                            View Details
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </div>

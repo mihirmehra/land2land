@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next"
 import { MongoClient } from "mongodb"
+import { INDIAN_STATES, LAND_POLICY_GUIDES } from "@/lib/land-guides"
 
-const baseUrl = "https://land2land.in"
+const baseUrl = "https://land2land.com"
 
 // Ensure slug is valid for URLs - the slugs in DB should already be clean
 // but we encode any special characters just in case
@@ -179,6 +180,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
+      url: `${baseUrl}/bigha-to-acre`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    },
+    {
+      url: `${baseUrl}/guides`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: `${baseUrl}/developers`,
       lastModified: new Date(),
       changeFrequency: "weekly",
@@ -284,8 +297,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.5,
     }))
 
+  const landGuidePages: MetadataRoute.Sitemap = INDIAN_STATES.flatMap((state) => [
+    {
+      url: `${baseUrl}/guides/${state.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    },
+    ...LAND_POLICY_GUIDES.map((policy) => ({
+      url: `${baseUrl}/guides/${state.slug}/${policy.slug}`,
+      lastModified: new Date(),
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    })),
+  ])
+
   return [
     ...staticPages,
+    ...landGuidePages,
     ...propertyPages,
     ...blogPages,
     ...developerPages,

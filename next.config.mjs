@@ -1,5 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Firebase web API keys identify the project and are intended to be public.
+  env: {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.apiKey,
+  },
+  // Enable gzip/brotli compression for all responses (fixes Lighthouse "text compression" audit)
+  compress: true,
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -10,6 +16,7 @@ const nextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "countryroof.in" },
       { protocol: "https", hostname: "www.countryroof.in" },
+      { protocol: "https", hostname: "i.ytimg.com" },
     ],
     formats: ["image/avif", "image/webp"],
     // Optimized device sizes for mobile-first LCP
@@ -123,8 +130,8 @@ const nextConfig = {
         ],
       },
       {
-        // Apply to agent pages
-        source: "/agent/:path*",
+        // Apply to associate pages
+        source: "/associate/:path*",
         headers: [
           { key: "Cache-Control", value: "private, no-store, no-cache, must-revalidate" },
           { key: "Vary", value: "Cookie" },
@@ -168,6 +175,28 @@ const nextConfig = {
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
         ],
       },
+      {
+        // Security + Best Practices headers for all pages
+        source: "/(.*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self)" },
+        ],
+      },
+    ]
+  },
+
+  async rewrites() {
+    return [
+      { source: "/.well-known/assetlinks.json", destination: "/api/well-known/assetlinks" },
+      {
+        source: "/.well-known/apple-app-site-association",
+        destination: "/api/well-known/apple-app-site-association",
+      },
+      { source: "/apple-app-site-association", destination: "/api/well-known/apple-app-site-association" },
     ]
   },
 

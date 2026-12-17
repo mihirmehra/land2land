@@ -24,6 +24,12 @@ export async function GET(req: NextRequest) {
       $or: [{ status: "active" }, { status: "available" }, { status: { $exists: false } }]
     })
 
+    // Moderation filter - only approved listings are public.
+    // Legacy listings without a review_status are treated as approved.
+    andConditions.push({
+      $or: [{ review_status: "approved" }, { review_status: { $exists: false } }, { review_status: null }]
+    })
+
     // Search query - property name, address, neighborhood, city, developer
     const search = searchParams.get("search")
     if (search) {
@@ -249,6 +255,66 @@ export async function GET(req: NextRequest) {
     // Build final query
     if (andConditions.length > 0) {
       query.$and = andConditions
+    }
+
+    if (searchParams.get("groupBy") === "city") {
+      const requestedLocationLimit = Number.parseInt(searchParams.get("limit") || "8", 10)
+      const locationLimit = Number.isFinite(requestedLocationLimit)
+        ? Math.min(12, Math.max(1, requestedLocationLimit))
+        : 8
+      const locations = await db.collection("listings").aggregate<{
+        city: string
+        state: string
+        count: number
+        image?: string
+      }>([
+        { $match: query },
+        { $match: { city: { $type: "string" } } },
+        { $sort: { created_at: -1, _id: -1 } },
+        {
+          $group: {
+            _id: {
+              city: { $trim: { input: "$city" } },
+              state: {
+                $trim: {
+                  input: {
+                    $convert: {
+                      input: "$state",
+                      to: "string",
+                      onError: "",
+                      onNull: "",
+                    },
+                  },
+                },
+              },
+            },
+            count: { $sum: 1 },
+            image: {
+              $first: {
+                $cond: [
+                  { $ne: [{ $ifNull: ["$main_thumbnail", ""] }, ""] },
+                  "$main_thumbnail",
+                  { $arrayElemAt: [{ $ifNull: ["$images", []] }, 0] },
+                ],
+              },
+            },
+          },
+        },
+        { $match: { "_id.city": { $ne: "" } } },
+        { $sort: { count: -1, "_id.city": 1, "_id.state": 1 } },
+        { $limit: locationLimit },
+        {
+          $project: {
+            _id: 0,
+            city: "$_id.city",
+            state: "$_id.state",
+            count: 1,
+            image: 1,
+          },
+        },
+      ]).toArray()
+
+      return NextResponse.json({ locations })
     }
 
     // Sorting - always include _id as secondary sort to ensure consistent pagination

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import GoogleSignInButton from "@/components/auth/google-sign-in-button"
+import AppleSignInButton from "@/components/auth/apple-sign-in-button"
 
 export default function LoginForm() {
   const router = useRouter()
@@ -13,6 +14,7 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [googleError, setGoogleError] = useState("")
+  const [appleError, setAppleError] = useState("")
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -38,13 +40,14 @@ export default function LoginForm() {
       }
 
       const data = await response.json()
-      // Redirect based on user type
-      if (data.user.user_type === "agent") {
-        router.push("/agent/dashboard")
+      // Hard navigation so the browser sends the new auth cookie on a fresh request,
+      // bypassing any stale Next.js RSC cache that could resolve to the wrong dashboard.
+      if (data.user.user_type === "associate") {
+        window.location.href = "/associate/dashboard"
       } else if (data.user.user_type === "admin") {
-        router.push("/admin/dashboard")
+        window.location.href = "/admin/dashboard"
       } else {
-        router.push("/dashboard")
+        window.location.href = "/buyer"
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
@@ -56,7 +59,7 @@ export default function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div className="space-y-1">
-        <label htmlFor="email" className="text-xs font-medium text-foreground">
+        <label htmlFor="email" className="text-sm font-medium text-foreground">
           Email
         </label>
         <Input
@@ -67,12 +70,12 @@ export default function LoginForm() {
           value={formData.email}
           onChange={handleChange}
           required
-          className="h-8 text-xs"
+          className="h-11 text-sm"
         />
       </div>
 
       <div className="space-y-1">
-        <label htmlFor="password" className="text-xs font-medium text-foreground">
+        <label htmlFor="password" className="text-sm font-medium text-foreground">
           Password
         </label>
         <Input
@@ -83,14 +86,14 @@ export default function LoginForm() {
           value={formData.password}
           onChange={handleChange}
           required
-          className="h-8 text-xs"
+          className="h-11 text-sm"
         />
       </div>
 
       {error && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
-      {googleError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
+      {googleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
 
-      <Button type="submit" disabled={loading} className="w-full h-8 text-xs">
+      <Button type="submit" disabled={loading} className="w-full h-11 text-sm">
         {loading ? "Signing in..." : "Sign In"}
       </Button>
 
@@ -110,6 +113,14 @@ export default function LoginForm() {
           setError("")
         }}
       />
+      <AppleSignInButton
+        mode="login"
+        onError={(err) => {
+          setAppleError(err)
+          setError("")
+        }}
+      />
+      {appleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{appleError}</p>}
     </form>
   )
 }

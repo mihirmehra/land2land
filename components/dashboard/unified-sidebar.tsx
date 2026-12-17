@@ -16,12 +16,9 @@ import {
   Zap,
   Building2,
   Hammer,
-  Star,
   MessageSquare,
   BookOpen,
-  LayoutGrid,
   Search,
-  Upload,
   Heart,
   FileText,
   Settings,
@@ -34,9 +31,17 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Code2,
+  ClipboardCheck,
+  ClipboardList,
+  CircleDollarSign,
+  ShieldCheck,
+  Star,
+  Wallet,
+  PanelsTopLeft,
+  House,
 } from "lucide-react"
 
-type UserRole = "admin" | "agent" | "builder" | "buyer" | "customer"
+type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
 
 interface NavItem {
   href: string
@@ -60,17 +65,34 @@ const getNavConfig = (role: UserRole): NavSection[] => {
       return [
         {
           title: "Main",
-          items: [{ href: "/admin/dashboard", label: "Dashboard", icon: Home }],
+          items: [
+            { href: "/", label: "Home", icon: House },
+            { href: "/admin/dashboard", label: "Dashboard", icon: Home },
+          ],
         },
         {
           title: "Management",
           items: [
             { href: "/admin/properties", label: "Properties", icon: Package },
+            { href: "/admin/properties/review", label: "Review Queue", icon: ClipboardCheck },
+            { href: "/admin/rera-requests", label: "RERA Requests", icon: ShieldCheck },
             { href: "/admin/users", label: "Users", icon: Users },
-            { href: "/admin/reviews", label: "Reviews", icon: Star },
+            { href: "/admin/agents", label: "Agent Management", icon: Users },
+            { href: "/admin/subscription-plans", label: "Plan Management", icon: Wallet },
+            { href: "/admin/payments", label: "Payment Management", icon: CircleDollarSign },
+            { href: "/admin/showcases", label: "Showcase Management", icon: PanelsTopLeft },
             { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquare },
+            { href: "/admin/messages", label: "Buyer Messages", icon: MessageCircle },
             { href: "/admin/contacts", label: "Contacts", icon: MessageCircle },
             { href: "/admin/quotes", label: "Quotes", icon: FileText },
+          ],
+        },
+        {
+          title: "Engagement",
+          items: [
+            { href: "/admin/reward-center", label: "Tasks & Submissions", icon: ClipboardList },
+            { href: "/admin/rewards", label: "Points & Redemptions", icon: CircleDollarSign },
+            { href: "/admin/reviews", label: "Reviews", icon: Star },
           ],
         },
         {
@@ -90,26 +112,25 @@ const getNavConfig = (role: UserRole): NavSection[] => {
           collapsible: true,
           items: [
             { href: "/admin/blog", label: "Blog", icon: BookOpen },
-            { href: "/admin/homepage-sections", label: "Homepage Sections", icon: LayoutGrid },
             { href: "/admin/seo", label: "SEO", icon: Search },
             { href: "/admin/head-tags", label: "Head Tags", icon: Code2 },
           ],
         },
-        {
-          title: "Tools",
-          items: [{ href: "/admin/import-export", label: "Import/Export", icon: Upload }],
-        },
       ]
-    case "agent":
+    case "associate":
       return [
         {
           title: "Main",
           items: [
-            { href: "/agent/dashboard", label: "Dashboard", icon: Home },
-            { href: "/agent/properties", label: "Properties", icon: Package },
-            { href: "/agent/reviews", label: "Reviews", icon: Star },
-            { href: "/agent/tickets", label: "Support Tickets", icon: MessageSquare },
-            { href: "/agent/profile", label: "Profile", icon: User },
+            { href: "/", label: "Home", icon: House },
+            { href: "/associate/dashboard", label: "Dashboard", icon: Home },
+            { href: "/associate/properties", label: "Properties", icon: Package },
+            { href: "/associate/leads", label: "Leads", icon: Users },
+            { href: "/associate/rewards", label: "Tasks & Points", icon: CircleDollarSign },
+            { href: "/associate/reviews", label: "My Reviews", icon: Star },
+            { href: "/associate/subscription", label: "My Plan", icon: Wallet },
+            { href: "/associate/tickets", label: "Support Tickets", icon: MessageSquare },
+            { href: "/associate/profile", label: "Profile", icon: User },
           ],
         },
       ]
@@ -139,6 +160,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
         {
           title: "Main",
           items: [
+            { href: "/", label: "Home", icon: House },
             { href: "/buyer", label: "Dashboard", icon: Home },
             { href: "/buyer/saved-properties", label: "Saved Properties", icon: Heart },
             { href: "/buyer/inquiries", label: "Inquiries", icon: FileText },

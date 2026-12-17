@@ -1,0 +1,50 @@
+import { ObjectId, type Db } from "mongodb"
+import { assignAgentPlan, SUBSCRIPTION_COLLECTIONS } from "@/lib/agent-subscriptions"
+import { getRazorpayPayment } from "@/lib/razorpay"
+
+export async function fulfillRazorpaySubscriptionPayment(input: {
+  db: Db
+  paymentRecord: Record<string, any>
+  paymentId: string
+}) {
+  const { db, paymentRecord, paymentId } = input
+  if (!ObjectId.isValid(String(paymentRecord.agent_id)) || !ObjectId.isValid(String(paymentRecord._id))) {
+    throw new Error("Payment record is invalid.")
+  }
+  if (paymentRecord.provider !== "razorpay" || !paymentRecord.provider_order_id) {
+    throw new Error("Payment record is not linked to a Razorpay order.")
+  }
+
+  const gatewayPayment = await getRazorpayPayment(paymentId)
+  if (
+    gatewayPayment.id !== paymentId ||
+    gatewayPayment.order_id !== paymentRecord.provider_order_id ||
+    gatewayPayment.status !== "captured" ||
+    gatewayPayment.amount !== paymentRecord.amount_paise ||
+    gatewayPayment.currency !== paymentRecord.currency
+  ) {
+    throw Object.assign(new Error("The captured payment does not match this Land2Land order."), { status: 400 })
+  }
+
+  await assignAgentPlan({
+    agentId: new ObjectId(paymentRecord.agent_id).toHexString(),
+    planCode: paymentRecord.plan_code,
+    actorId: new ObjectId(paymentRecord.agent_id),
+    note: `Paid Razorpay order ${paymentRecord.provider_order_id}`,
+    paymentId: new ObjectId(paymentRecord._id).toHexString(),
+    providerReference: paymentId,
+  })
+
+  await db.collection(SUBSCRIPTION_COLLECTIONS.payments).updateOne(
+    { _id: new ObjectId(paymentRecord._id), provider: "razorpay", provider_order_id: paymentRecord.provider_order_id },
+    {
+      $set: {
+        provider_payment_id: paymentId,
+        provider_payment_status: gatewayPayment.status,
+        updated_at: new Date(),
+      },
+    },
+  )
+
+  return { payment: gatewayPayment }
+}

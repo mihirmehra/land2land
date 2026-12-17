@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/agent", "/dashboard", "/api"],
+        disallow: ["/admin", "/associate", "/dashboard", "/api"],
       },
       {
         userAgent: "SemrushBot",
@@ -21,6 +21,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
       },
     ],
-    sitemap: "https://land2land.in/sitemap.xml",
+    sitemap: "https://land2land.com/sitemap.xml",
   }
 }

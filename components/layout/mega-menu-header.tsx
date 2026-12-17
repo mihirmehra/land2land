@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { Menu, X, LogOut, User, ChevronDown, Map, TrendingUp } from "lucide-react"
+import { Menu, X, LogOut, User, ChevronDown, Map, TrendingUp, Search, BookOpen, Calculator } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -12,14 +12,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import HeaderSearch from "./header-search"
+
 import { LAND_TYPE_LIST } from "@/lib/land-types-content"
 
 interface CurrentUser {
   id: string
   email: string
   username: string
-  user_type: "customer" | "agent" | "admin"
+  user_type: "customer" | "associate" | "admin"
 }
 
 const landTypes = LAND_TYPE_LIST.map((t) => ({ name: t.label, href: `/land/${t.slug}` }))
@@ -28,7 +28,48 @@ export default function MegaMenuHeader() {
   const [mounted, setMounted] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null)
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const [headerScrolled, setHeaderScrolled] = useState(false)
 
+  // Auto-hide header on scroll down, reveal on scroll up
+  useEffect(() => {
+    let lastScrollY = window.scrollY
+    let ticking = false
+
+    const handleScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          const currentScrollY = window.scrollY
+          const delta = currentScrollY - lastScrollY
+
+          setHeaderScrolled(currentScrollY > 10)
+
+          // Only hide after scrolling down 50px to avoid flickering on small swipes
+          if (currentScrollY > 10) {
+            if (delta > 6) {
+              // Scrolling down — hide header to reclaim screen space
+              setHeaderHidden(true)
+              // Always close mobile menu when header hides
+              setMobileMenuOpen(false)
+            } else if (delta < -4) {
+              // Scrolling up — reveal header
+              setHeaderHidden(false)
+            }
+          } else {
+            // At the very top — always show
+            setHeaderHidden(false)
+          }
+
+          lastScrollY = currentScrollY
+          ticking = false
+        })
+        ticking = true
+      }
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [])
 
   useEffect(() => {
     setMounted(true)
@@ -61,8 +102,6 @@ export default function MegaMenuHeader() {
     }
   }, [])
 
-
-
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "include" })
     setCurrentUser(null)
@@ -71,32 +110,36 @@ export default function MegaMenuHeader() {
 
   const getDashboardLink = () => {
     if (!currentUser) return "/dashboard"
-    if (currentUser.user_type === "agent") return "/builder/dashboard"
+    if (currentUser.user_type === "associate") return "/associate/dashboard"
     if (currentUser.user_type === "admin") return "/admin/dashboard"
     return "/buyer"
   }
 
   const getDashboardLabel = () => {
     if (!currentUser) return "My Dashboard"
-    if (currentUser.user_type === "agent") return "Seller Dashboard"
+    if (currentUser.user_type === "associate") return "Associate Dashboard"
     if (currentUser.user_type === "admin") return "Admin Dashboard"
     return "Buyer Dashboard"
   }
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-gray-200 bg-white shadow-sm">
-        <nav className="flex items-center justify-between px-4 py-3 md:px-6">
-          <Link href="/" className="flex items-center gap-2 shrink-0">
+      {/* 1. FIXED HEADER: Removed from document flow to prevent Flexbox squishing */}
+      <header
+        className={`fixed top-0 left-0 right-0 z-50 w-full bg-white border-b border-gray-200 flex-none header-scroll-aware${headerHidden ? " header-hidden" : ""}${headerScrolled ? " header-scrolled" : ""}`}
+        style={{ height: "64px" }}
+      >
+        <nav aria-label="Main navigation" className="flex items-center justify-between px-4 md:px-6 w-full h-full overflow-hidden">
+          {/* Logo Container - Hardlocked with inline minWidth/minHeight to prevent WebView squishing */}
+          <Link href="/" className="flex items-center shrink-0" aria-label="Land2Land home">
             <Image
               src="/images/logo.png"
               alt="Land2Land Logo"
               width={200}
-              height={50}
+              height={40}
               priority
-              fetchPriority="high"
-              className="h-10 w-auto md:h-12"
-              style={{ width: "auto", height: "auto", maxHeight: "48px" }}
+              className="shrink-0 object-contain object-left w-[150px] md:w-[200px]"
+              style={{ minWidth: "150px", minHeight: "40px" }}
             />
           </Link>
 
@@ -104,50 +147,38 @@ export default function MegaMenuHeader() {
           <div className="hidden lg:flex items-center gap-1">
             <Link
               href="/"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
+              className="px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors"
             >
               Home
             </Link>
 
             <Link
-              href="/buy"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
+              href="/guides"
+              className="px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors flex items-center gap-1 whitespace-nowrap"
             >
-              Buy
+              <BookOpen className="h-4 w-4" />
+              State Guides
             </Link>
 
             <Link
-              href="/sell"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
+              href="/bigha-to-acre"
+              className="px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors flex items-center gap-1 whitespace-nowrap"
             >
-              Sell
+              <Calculator className="h-4 w-4" />
+              Bigha to Acre
             </Link>
 
             <Link
-              href="/area-converter"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
+              href="/find-associate"
+              className="hidden xl:inline-flex px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors"
             >
-              Area Converter
-            </Link>
-
-            <Link
-              href="/subscription"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
-            >
-              Subscription
-            </Link>
-
-            <Link
-              href="/find-agent"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors"
-            >
-              Find Agent
+              Find Associate
             </Link>
 
             {/* Land Types Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors flex items-center gap-1">
+                <button className="px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors flex items-center gap-1 whitespace-nowrap">
                   <Map className="h-4 w-4" />
                   Land Types
                   <ChevronDown className="h-4 w-4" />
@@ -166,20 +197,16 @@ export default function MegaMenuHeader() {
 
             <Link
               href="/investments"
-              className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] transition-colors flex items-center gap-1"
+              className="hidden xl:flex px-2.5 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] transition-colors items-center gap-1 whitespace-nowrap"
             >
               <TrendingUp className="h-4 w-4" />
               Investments
             </Link>
           </div>
 
-          {/* Desktop Search */}
-          <div className="hidden lg:block relative">
-            <HeaderSearch />
-          </div>
 
-          {/* Desktop Auth */}
-          <div className="hidden lg:flex items-center gap-2">
+          {/* Desktop Auth - Locked minimum width so it doesn't shift other elements when it loads */}
+          <div className="hidden lg:flex items-center gap-1.5 shrink-0 justify-end">
             {mounted ? (
               currentUser ? (
                 <DropdownMenu>
@@ -187,7 +214,7 @@ export default function MegaMenuHeader() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="text-sm h-9 border-[#2d5016] text-[#2d5016] bg-transparent"
+                      className="text-sm h-9 border-[#125007] text-[#125007] bg-transparent flex-none"
                     >
                       <User size={16} className="mr-2" />
                       {currentUser.username}
@@ -218,78 +245,93 @@ export default function MegaMenuHeader() {
                     asChild
                     variant="outline"
                     size="sm"
-                    className="text-sm h-9 border-[#2d5016] text-[#2d5016] bg-transparent hover:bg-[#2d5016]/5"
+                    className="h-10 w-[150px] whitespace-nowrap px-2 text-center text-[11px] font-semibold leading-none border-[#125007] text-[#125007] bg-white hover:bg-[#125007]/5 flex-none xl:w-[160px] xl:text-xs"
                   >
-                    <Link href="/auth/login">List Land</Link>
+                    <Link href="/auth/login">Post Here to Sell Land</Link>
                   </Button>
-                  <Button asChild size="sm" className="text-sm h-9 bg-[#2d5016] hover:bg-[#1d3610]">
-                    <Link href="/auth/register">Sign Up</Link>
+                  <Button asChild size="sm" className="h-10 w-[150px] whitespace-nowrap px-2 text-center text-[11px] font-semibold leading-none bg-[#125007] hover:bg-[#1d3610] flex-none xl:w-[160px] xl:text-xs">
+                    <Link href="/auth/register">Post Here to Buy Land</Link>
                   </Button>
                 </>
               )
             ) : null}
           </div>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 text-gray-700 hover:text-[#2d5016] transition-colors"
-            aria-label="Toggle menu"
+          {/* Mobile App-Bar Actions - Hardlocked container width and SVG constraints */}
+          <div 
+            className="lg:hidden flex items-center gap-1 shrink-0 justify-end" 
+            style={{ minWidth: "120px" }}
           >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-          </button>
+            <Link
+              href="/properties"
+              className="app-bar-action p-2 text-gray-700 hover:text-[#125007] transition-colors rounded-full shrink-0"
+              aria-label="Search properties"
+            >
+              <Search size={22} className="shrink-0" style={{ minWidth: "22px", minHeight: "22px" }} />
+            </Link>
+
+            <Link
+              href={currentUser ? getDashboardLink() : "/auth/login"}
+              className="app-bar-action p-2 text-gray-700 hover:text-[#125007] transition-colors rounded-full shrink-0"
+              aria-label={currentUser ? "My account" : "Sign in"}
+            >
+              <User size={22} className="shrink-0" style={{ minWidth: "22px", minHeight: "22px" }} />
+            </Link>
+
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="app-bar-action p-2 text-gray-700 hover:text-[#125007] transition-colors rounded-full shrink-0"
+              aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
+            >
+              {mobileMenuOpen ? (
+                <X size={22} className="shrink-0" style={{ minWidth: "22px", minHeight: "22px" }} />
+              ) : (
+                <Menu size={22} className="shrink-0" style={{ minWidth: "22px", minHeight: "22px" }} />
+              )}
+            </button>
+          </div>
         </nav>
       </header>
 
+      {/* 2. INVISIBLE SPACER: Prevents the page content from hiding under the fixed header */}
+      <div className="w-full flex-none block" style={{ height: "64px" }} aria-hidden="true" />
+
       {/* Mobile Navigation */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-gray-200 bg-white fixed top-16 left-0 right-0 bottom-0 z-40 overflow-y-auto">
+        <nav
+          id="mobile-navigation"
+          aria-label="Mobile navigation"
+          className="mobile-navigation lg:hidden border-t border-gray-200 bg-white fixed left-0 right-0 bottom-0 top-16 z-40 overflow-y-auto"
+        >
           <div className="flex flex-col gap-1 px-4 py-3">
-            {/* Mobile Search Bar */}
-            <div className="mb-3">
-              <HeaderSearch />
-            </div>
-
             <Link
               href="/"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
             >
               Home
             </Link>
 
             <Link
-              href="/buy"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+              href="/guides"
+              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
             >
-              Buy
+              State Guides
             </Link>
 
             <Link
-              href="/sell"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+              href="/bigha-to-acre"
+              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
             >
-              Sell
+              Bigha to Acre Converter
             </Link>
 
             <Link
-              href="/area-converter"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+              href="/find-associate"
+              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
             >
-              Area Converter
-            </Link>
-
-            <Link
-              href="/subscription"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
-            >
-              Subscription
-            </Link>
-
-            <Link
-              href="/find-agent"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
-            >
-              Find Agent
+              Find Associate
             </Link>
 
             <div className="border-t border-gray-100 my-2" />
@@ -298,7 +340,7 @@ export default function MegaMenuHeader() {
               <Link
                 key={type.name}
                 href={type.href}
-                className="px-3 py-2 text-sm text-gray-600 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+                className="px-3 py-2 text-sm text-gray-600 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
               >
                 {type.name}
               </Link>
@@ -306,7 +348,7 @@ export default function MegaMenuHeader() {
 
             <Link
               href="/investments"
-              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#2d5016] hover:bg-gray-50 rounded transition-colors"
+              className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-[#125007] hover:bg-gray-50 rounded transition-colors"
             >
               Investments
             </Link>
@@ -320,14 +362,14 @@ export default function MegaMenuHeader() {
                       asChild
                       variant="outline"
                       size="sm"
-                      className="text-xs h-9 flex-1 border-[#2d5016] text-[#2d5016] bg-transparent"
+                      className="text-xs h-9 flex-1 border-[#125007] text-[#125007] bg-transparent"
                     >
                       <Link href={getDashboardLink()}>{getDashboardLabel()}</Link>
                     </Button>
                     <Button
                       onClick={handleLogout}
                       size="sm"
-                      className="text-xs h-9 flex-1 bg-[#2d5016] hover:bg-[#1d3610]"
+                      className="text-xs h-9 flex-1 bg-[#125007] hover:bg-[#1d3610]"
                     >
                       Logout
                     </Button>
@@ -338,19 +380,19 @@ export default function MegaMenuHeader() {
                       asChild
                       variant="outline"
                       size="sm"
-                      className="text-xs h-9 flex-1 border-[#2d5016] text-[#2d5016] bg-transparent"
+                      className="h-10 min-w-0 flex-1 whitespace-nowrap px-1.5 text-[10px] font-semibold sm:text-[11px] border-[#125007] text-[#125007] bg-transparent"
                     >
-                      <Link href="/auth/login">List Land</Link>
+                      <Link href="/auth/login" className="whitespace-nowrap text-center">Post Here to Sell Land</Link>
                     </Button>
-                    <Button asChild size="sm" className="text-xs h-9 flex-1 bg-[#2d5016] hover:bg-[#1d3610]">
-                      <Link href="/auth/register">Sign Up</Link>
+                    <Button asChild size="sm" className="h-10 min-w-0 flex-1 whitespace-nowrap px-1.5 text-[10px] font-semibold sm:text-[11px] bg-[#125007] hover:bg-[#1d3610]">
+                      <Link href="/auth/register" className="whitespace-nowrap text-center">Post Here to Buy Land</Link>
                     </Button>
                   </>
                 )}
               </div>
             )}
           </div>
-        </div>
+        </nav>
       )}
     </>
   )

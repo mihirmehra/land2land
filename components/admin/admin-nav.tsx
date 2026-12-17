@@ -16,11 +16,11 @@ import {
   MessageSquare,
   BookOpen,
   LogOut,
-  LayoutGrid,
   MessageCircle,
   Search,
-  Upload,
   UserPlus,
+  ClipboardCheck,
+  Award,
 } from "lucide-react"
 
 export default function AdminNav() {
@@ -43,9 +43,12 @@ export default function AdminNav() {
       title: "Management",
       items: [
         { href: "/admin/properties", label: "Listings", icon: Package },
+        { href: "/admin/properties/review", label: "Review Queue", icon: ClipboardCheck },
         { href: "/admin/leads", label: "Leads", icon: UserPlus },
         { href: "/admin/users", label: "Users", icon: Users },
         { href: "/admin/reviews", label: "Reviews", icon: Star },
+        { href: "/admin/reward-center", label: "Reward Tasks", icon: Award },
+        { href: "/admin/rewards", label: "Points & Redemptions", icon: Award },
         { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquare },
         { href: "/admin/contacts", label: "Contacts", icon: MessageCircle },
       ],
@@ -56,7 +59,7 @@ export default function AdminNav() {
         { href: "/admin/categories", label: "Categories", icon: Grid3X3 },
         { href: "/admin/states", label: "States", icon: MapPin },
         { href: "/admin/amenities", label: "Amenities", icon: Zap },
-        { href: "/admin/developers", label: "Sellers / Agents", icon: Building2 },
+        { href: "/admin/developers", label: "Sellers / Associates", icon: Building2 },
         { href: "/admin/facilities", label: "Facilities", icon: Hammer },
       ],
     },
@@ -64,13 +67,8 @@ export default function AdminNav() {
       title: "Content",
       items: [
         { href: "/admin/blog", label: "Blog", icon: BookOpen },
-        { href: "/admin/homepage-sections", label: "Homepage Sections", icon: LayoutGrid },
         { href: "/admin/seo", label: "SEO", icon: Search },
       ],
-    },
-    {
-      title: "Tools",
-      items: [{ href: "/admin/import-export", label: "Import/Export", icon: Upload }],
     },
   ]
 

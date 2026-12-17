@@ -86,7 +86,7 @@ export default function DisclaimerPage() {
             <section className="space-y-3">
               <h2 className="text-2xl font-semibold text-foreground">Limitation of Liability</h2>
               <p className="text-muted-foreground">
-                Under no circumstances shall Land2Land, its directors, employees, partners, agents, or affiliates be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from:
+                Under no circumstances shall Land2Land, its directors, employees, partners, associates, or affiliates be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses, resulting from:
               </p>
               <ul className="list-disc pl-6 space-y-2 text-muted-foreground">
                 <li>Your use or inability to use the website or services</li>
@@ -109,8 +109,8 @@ export default function DisclaimerPage() {
                 If you have any questions about this Disclaimer, please contact us:
               </p>
               <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
-                <li>By email: legal@land2land.in</li>
-                <li>By phone: +91 8500-900-100</li>
+                <li>By email: legal@land2land.com</li>
+                <li>By phone: +91-9205190063</li>
                 <li>By visiting our office: IRIS Tech Park, Unit No. 407, Gurugram, Haryana</li>
               </ul>
             </section>

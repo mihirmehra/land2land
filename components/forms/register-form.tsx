@@ -3,11 +3,14 @@
 import type React from "react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import GoogleSignInButton from "@/components/auth/google-sign-in-button"
+import AppleSignInButton from "@/components/auth/apple-sign-in-button"
 import { toast } from "sonner"
+import type { UserType } from "@/lib/agreement-links"
 
 export default function RegisterForm() {
   const router = useRouter()
@@ -22,6 +25,8 @@ export default function RegisterForm() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const [googleError, setGoogleError] = useState("")
+  const [appleError, setAppleError] = useState("")
+  const [termsAccepted, setTermsAccepted] = useState(false)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -43,6 +48,11 @@ export default function RegisterForm() {
 
     if (formData.password.length < 8) {
       setError("Password must be at least 8 characters")
+      return
+    }
+
+    if (!termsAccepted) {
+      setError("Accept the Terms of Service and Privacy Policy to create an account")
       return
     }
 
@@ -140,7 +150,7 @@ export default function RegisterForm() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="customer">Buyer/Renter</SelectItem>
-            <SelectItem value="agent">Agent/Seller</SelectItem>
+            <SelectItem value="associate">Associate/Seller</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -177,8 +187,32 @@ export default function RegisterForm() {
         />
       </div>
 
+
+      <div className="flex items-start gap-2 text-xs text-muted-foreground">
+        <input
+          id="signup-terms"
+          type="checkbox"
+          checked={termsAccepted}
+          onChange={(event) => {
+            setTermsAccepted(event.target.checked)
+            setError("")
+          }}
+          required
+          aria-describedby="signup-terms-links"
+          className="mt-0.5 size-4 shrink-0 accent-primary"
+        />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="signup-terms" className="font-medium text-foreground">
+            I agree to the Terms of Service and Privacy Policy.
+          </label>
+          <p id="signup-terms-links">
+            Read the <Link href="/terms-and-conditions" className="font-medium text-primary underline underline-offset-2">Terms of Service</Link> and <Link href="/privacy-policy" className="font-medium text-primary underline underline-offset-2">Privacy Policy</Link>.
+          </p>
+        </div>
+      </div>
+
       {error && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
-      {googleError && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
+      {googleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
 
       <Button type="submit" disabled={loading} className="w-full h-8 text-xs">
         {loading ? "Creating account..." : "Create Account"}
@@ -195,16 +229,24 @@ export default function RegisterForm() {
 
       <GoogleSignInButton 
         mode="register" 
-        userType={formData.user_type as "customer" | "agent"}
+        disabled={!termsAccepted}
+        userType={formData.user_type as "customer" | "associate"}
         onError={(err) => {
           setGoogleError(err)
           setError("")
         }}
       />
+      <AppleSignInButton
+        mode="register"
+        disabled={!termsAccepted}
+        userType={formData.user_type as "customer" | "associate"}
+        onError={(err) => {
+          setAppleError(err)
+          setError("")
+        }}
+      />
+      {appleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{appleError}</p>}
 
-      <p className="text-xs text-muted-foreground text-center">
-        By creating an account, you agree to our Terms of Service and Privacy Policy
-      </p>
     </form>
   )
 }

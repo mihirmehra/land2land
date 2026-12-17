@@ -1,23 +1,34 @@
-import { initializeApp, getApps, getApp } from "firebase/app"
-import { getAuth, GoogleAuthProvider } from "firebase/auth"
+import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app"
+import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth"
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  authDomain: "land2land-b3657.firebaseapp.com",
+  projectId: "land2land-b3657",
+  storageBucket: "land2land-b3657.firebasestorage.app",
+  messagingSenderId: "615467175042",
+  appId: "1:615467175042:web:2957dc5f241ce3e93ab89b",
 }
 
-// Initialize Firebase only if not already initialized
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp()
+// Only initialize Firebase when all required env vars are present
+export const isFirebaseConfigured = !!(
+  firebaseConfig.apiKey &&
+  firebaseConfig.authDomain &&
+  firebaseConfig.projectId &&
+  firebaseConfig.appId
+)
 
-export const auth = getAuth(app)
-export const googleProvider = new GoogleAuthProvider()
+let app: FirebaseApp | null = null
+let auth: Auth | null = null
+let googleProvider: GoogleAuthProvider | null = null
 
-// Add additional scopes if needed
-googleProvider.addScope("email")
-googleProvider.addScope("profile")
+if (isFirebaseConfigured) {
+  app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp()
+  auth = getAuth(app)
+  googleProvider = new GoogleAuthProvider()
+  googleProvider.addScope("email")
+  googleProvider.addScope("profile")
+}
 
+export { auth, googleProvider }
 export default app

@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState } from "react"
-import { Upload, X, ImageIcon, CheckCircle2, AlertCircle, Loader2, FileImage, Plus, Trash2 } from "lucide-react"
+import { Upload, X, ImageIcon, CheckCircle2, AlertCircle, Loader2, FileImage } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface UploadedImage {
@@ -16,25 +16,6 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
   const [uploading, setUploading] = useState<Record<string, boolean>>({})
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({})
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({})
-
-  // FAQs management
-  const faqs = formData.faqs || []
-
-  const addFaq = () => {
-    const newFaq = { question: "", answer: "" }
-    onChange("faqs", [...faqs, newFaq])
-  }
-
-  const updateFaq = (index: number, field: string, value: string) => {
-    const updated = [...faqs]
-    updated[index] = { ...updated[index], [field]: value }
-    onChange("faqs", updated)
-  }
-
-  const removeFaq = (index: number) => {
-    const updated = faqs.filter((_: any, i: number) => i !== index)
-    onChange("faqs", updated)
-  }
 
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -53,19 +34,16 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
-        
-        // Update progress
+
         setUploadProgress((prev) => ({
           ...prev,
           [fieldName]: Math.round(((i + 0.5) / totalFiles) * 100),
         }))
 
-        // Create FormData for upload
         const uploadFormData = new FormData()
         uploadFormData.append("file", file)
         uploadFormData.append("folder", "properties")
 
-        // Upload to our API route which handles ImageKit
         const response = await fetch("/api/upload", {
           method: "POST",
           body: uploadFormData,
@@ -77,7 +55,7 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
         }
 
         const data = await response.json()
-        
+
         uploadedImages.push({
           url: data.url,
           name: data.name || file.name,
@@ -85,34 +63,30 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           size: data.size || file.size,
         })
 
-        // Update progress
         setUploadProgress((prev) => ({
           ...prev,
           [fieldName]: Math.round(((i + 1) / totalFiles) * 100),
         }))
       }
 
-      // Update form data
       if (isMultiple) {
-        // Ensure existingUrls is always an array
         let rawExisting = formData[fieldName]
         let existingUrls: string[] = []
         if (Array.isArray(rawExisting)) {
           existingUrls = rawExisting
-        } else if (typeof rawExisting === 'string' && rawExisting.startsWith('[')) {
+        } else if (typeof rawExisting === "string" && rawExisting.startsWith("[")) {
           try {
             existingUrls = JSON.parse(rawExisting)
-          } catch (e) {
+          } catch {
             existingUrls = []
           }
-        } else if (typeof rawExisting === 'string' && rawExisting.length > 0) {
+        } else if (typeof rawExisting === "string" && rawExisting.length > 0) {
           existingUrls = [rawExisting]
         }
-        
+
         const newUrls = uploadedImages.map((img) => img.url)
         onChange(fieldName, [...existingUrls, ...newUrls])
-        
-        // Store image metadata for display
+
         const existingMeta = formData[`${fieldName}_meta`] || []
         onChange(`${fieldName}_meta`, [...existingMeta, ...uploadedImages])
       } else {
@@ -120,7 +94,6 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
         onChange(`${fieldName}_meta`, uploadedImages[0] || null)
       }
     } catch (error) {
-      console.error("[v0] Upload error:", error)
       setUploadErrors((prev) => ({
         ...prev,
         [fieldName]: error instanceof Error ? error.message : "Upload failed",
@@ -128,30 +101,25 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
     } finally {
       setUploading((prev) => ({ ...prev, [fieldName]: false }))
       setUploadProgress((prev) => ({ ...prev, [fieldName]: 0 }))
-      // Reset the input
       e.target.value = ""
     }
   }
 
   const removeImage = (fieldName: string, index?: number) => {
     if (index !== undefined) {
-      // Ensure we're working with an array
       let rawUrls = formData[fieldName]
       let urls: string[] = []
       if (Array.isArray(rawUrls)) {
         urls = [...rawUrls]
-      } else if (typeof rawUrls === 'string' && rawUrls.startsWith('[')) {
+      } else if (typeof rawUrls === "string" && rawUrls.startsWith("[")) {
         try {
           urls = JSON.parse(rawUrls)
-        } catch (e) {
+        } catch {
           urls = []
         }
       }
-      
       urls.splice(index, 1)
       onChange(fieldName, urls)
-      
-      // Also remove metadata
       const updatedMeta = [...(formData[`${fieldName}_meta`] || [])]
       updatedMeta.splice(index, 1)
       onChange(`${fieldName}_meta`, updatedMeta)
@@ -218,13 +186,9 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           <div className="relative group">
             <div className={cn("relative overflow-hidden rounded-lg bg-muted", height)}>
               <img
-                src={imageUrl || "/placeholder.svg"}
+                src={imageUrl}
                 alt={title}
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                onError={(e) => {
-                  console.error(`[v0] Failed to load image for ${fieldName}:`, imageUrl)
-                  e.currentTarget.src = "/placeholder.svg"
-                }}
               />
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors" />
               <button
@@ -249,9 +213,7 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           <label
             className={cn(
               "flex flex-col items-center justify-center w-full border-2 border-dashed rounded-xl cursor-pointer transition-all duration-200",
-              isUploading
-                ? "border-primary/50 bg-primary/5"
-                : "border-border hover:border-primary hover:bg-muted/50",
+              isUploading ? "border-primary/50 bg-primary/5" : "border-border hover:border-primary hover:bg-muted/50",
               height
             )}
           >
@@ -295,31 +257,25 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
     fieldName,
     title,
     description,
-    gridCols = "grid-cols-2 md:grid-cols-4",
   }: {
     fieldName: string
     title: string
     description: string
-    gridCols?: string
   }) => {
-    // Ensure images is always an array (handle case where it might be stored as string)
     let rawImages = formData[fieldName]
     let images: string[] = []
     if (Array.isArray(rawImages)) {
       images = rawImages
-    } else if (typeof rawImages === 'string' && rawImages.startsWith('[')) {
-      // Handle case where images might be stored as JSON string
+    } else if (typeof rawImages === "string" && rawImages.startsWith("[")) {
       try {
         images = JSON.parse(rawImages)
-      } catch (e) {
-        console.error(`[v0] Failed to parse ${fieldName} as JSON:`, e)
+      } catch {
         images = []
       }
-    } else if (typeof rawImages === 'string' && rawImages.length > 0) {
-      // Single URL stored as string - convert to array
+    } else if (typeof rawImages === "string" && rawImages.length > 0) {
       images = [rawImages]
     }
-    
+
     const imagesMeta = formData[`${fieldName}_meta`] || []
     const isUploading = uploading[fieldName]
     const error = uploadErrors[fieldName]
@@ -345,20 +301,16 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           </div>
         )}
 
-        <div className={cn("grid gap-3", gridCols)}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {images.map((url: string, index: number) => {
             const meta = imagesMeta[index]
             return (
               <div key={`${fieldName}-${index}`} className="relative group">
                 <div className="relative h-28 overflow-hidden rounded-lg bg-muted">
                   <img
-                    src={url || "/placeholder.svg"}
+                    src={url}
                     alt={`${title} ${index + 1}`}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    onError={(e) => {
-                      console.error(`[v0] Failed to load image in ${fieldName}[${index}]:`, url)
-                      e.currentTarget.src = "/placeholder.svg"
-                    }}
                   />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors" />
                   <button
@@ -381,23 +333,19 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           <label
             className={cn(
               "flex flex-col items-center justify-center h-28 border-2 border-dashed rounded-lg cursor-pointer transition-all duration-200",
-              isUploading
-                ? "border-primary/50 bg-primary/5"
-                : "border-border hover:border-primary hover:bg-muted/50"
+              isUploading ? "border-primary/50 bg-primary/5" : "border-border hover:border-primary hover:bg-muted/50"
             )}
           >
             <div className="flex flex-col items-center justify-center">
               {isUploading ? (
                 <>
                   <Loader2 className="w-6 h-6 mb-1 text-primary animate-spin" />
-                  <p className="text-xs text-primary font-medium">
-                    {uploadProgress[fieldName]}%
-                  </p>
+                  <p className="text-xs text-primary font-medium">{uploadProgress[fieldName]}%</p>
                 </>
               ) : (
                 <>
                   <ImageIcon className="w-6 h-6 mb-1 text-muted-foreground" />
-                  <p className="text-xs text-muted-foreground">Add Images</p>
+                  <p className="text-xs text-muted-foreground">Add Photos</p>
                 </>
               )}
             </div>
@@ -418,267 +366,91 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="text-lg font-semibold mb-1">Media & SEO</h3>
-        <p className="text-sm text-muted-foreground">
-          Upload images and optimize your property for search engines
-        </p>
+        <h3 className="text-lg font-semibold mb-1">Photos &amp; SEO</h3>
+        <p className="text-sm text-muted-foreground">Upload land photos and set the page title for search engines</p>
       </div>
 
       {/* Main Thumbnail - Required */}
       <SingleImageUpload
         fieldName="main_thumbnail"
-        title="Main Thumbnail *"
-        description="Primary image shown in listings and search results"
+        title="Main Photo *"
+        description="Primary photo shown in search results and listing cards"
         height="h-52"
-      />
-
-      {/* Banner Image */}
-      <SingleImageUpload
-        fieldName="main_banner"
-        title="Banner Image"
-        description="Hero banner for the property detail page header"
-        height="h-40"
       />
 
       {/* Gallery Images */}
       <MultipleImageUpload
         fieldName="multiple_images"
-        title="Gallery Images"
-        description="Additional images for the property gallery"
-        gridCols="grid-cols-2 md:grid-cols-4"
+        title="Additional Photos"
+        description="Upload more photos of the land — boundaries, soil, access road, water source, etc."
       />
 
-      {/* Master Plan */}
-      <SingleImageUpload
-        fieldName="master_plan"
-        title="Master Plan"
-        description="Overall project layout and master plan image"
-        height="h-56"
-      />
-
-      {/* Ownership & Documents for resale/rental */}
-      {(formData.listing_type === "resale" || formData.listing_type === "rental") && (
-        <div className="border border-border rounded-xl p-4 space-y-4 bg-card">
-          <h4 className="font-semibold">Ownership & Documents</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Owner Type
-              </label>
-              <select
-                value={formData.owner_type || "owner"}
-                onChange={(e) => onChange("owner_type", e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="owner">Owner</option>
-                <option value="agent">Agent</option>
-                <option value="builder">Builder</option>
-              </select>
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Ownership Type
-              </label>
-              <select
-                value={formData.ownership_type || "freehold"}
-                onChange={(e) => onChange("ownership_type", e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                <option value="freehold">Freehold</option>
-                <option value="leasehold">Leasehold</option>
-                <option value="gpa">GPA</option>
-                <option value="coop">Co-operative Society</option>
-              </select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.agreement_ready || false}
-                onChange={(e) => onChange("agreement_ready", e.target.checked)}
-                className="rounded border-border"
-              />
-              <span>Agreement Ready</span>
-            </label>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formData.loan_available || false}
-                onChange={(e) => onChange("loan_available", e.target.checked)}
-                className="rounded border-border"
-              />
-              <span>Loan Available</span>
-            </label>
-          </div>
-        </div>
-      )}
-
-      {/* Sales Contact for builder projects */}
-      {formData.listing_type === "builder_project" && (
-        <div className="border border-border rounded-xl p-4 space-y-4 bg-card">
-          <h4 className="font-semibold">Sales Contact</h4>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Manager Name
-              </label>
-              <input
-                type="text"
-                value={formData.sales_manager_name || ""}
-                onChange={(e) => onChange("sales_manager_name", e.target.value)}
-                placeholder="Sales manager name"
-                className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-                Phone
-              </label>
-              <input
-                type="tel"
-                value={formData.sales_phone || ""}
-                onChange={(e) => onChange("sales_phone", e.target.value)}
-                placeholder="Contact number"
-                className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* SEO Section */}
+      {/* SEO */}
       <div className="border border-border rounded-xl p-4 space-y-4 bg-card">
-        <h4 className="font-semibold">SEO Settings</h4>
-        
+        <div>
+          <h4 className="font-semibold text-sm">SEO Settings</h4>
+          <p className="text-xs text-muted-foreground">Helps the listing appear in Google search results</p>
+        </div>
+
         <div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-            SEO Title
+            Meta Title
+            <span className="ml-1 text-muted-foreground/60 font-normal">(max 60 chars)</span>
           </label>
           <input
             type="text"
             value={formData.meta_title || ""}
             onChange={(e) => onChange("meta_title", e.target.value)}
-            placeholder="SEO title (max 75 characters)"
-            maxLength={75}
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+            maxLength={60}
+            placeholder="e.g., Agricultural Land for Sale in Alwar, Rajasthan"
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
           />
-          <p className="text-xs text-muted-foreground mt-1 text-right">
-            {(formData.meta_title || "").length}/75
+          <p className="text-xs text-muted-foreground mt-1">
+            {(formData.meta_title || "").length}/60 characters
           </p>
-        </div>
-
-        <div>
-          <label className="text-xs font-medium text-muted-foreground block mb-1.5">
-            Meta Keywords
-          </label>
-          <input
-            type="text"
-            value={formData.meta_keywords || ""}
-            onChange={(e) => onChange("meta_keywords", e.target.value)}
-            placeholder="Keywords separated by commas"
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-          />
         </div>
 
         <div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5">
             Meta Description
+            <span className="ml-1 text-muted-foreground/60 font-normal">(max 160 chars)</span>
           </label>
           <textarea
             value={formData.meta_description || ""}
             onChange={(e) => onChange("meta_description", e.target.value)}
-            placeholder="Meta description (max 200 characters)"
-            maxLength={200}
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-none h-20"
+            maxLength={160}
+            placeholder="Short description shown under the page title in Google results"
+            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring resize-none h-20"
           />
-          <p className="text-xs text-muted-foreground mt-1 text-right">
-            {(formData.meta_description || "").length}/200
+          <p className="text-xs text-muted-foreground mt-1">
+            {(formData.meta_description || "").length}/160 characters
           </p>
         </div>
       </div>
 
-      {/* FAQs Section */}
-      <div className="border border-border rounded-xl p-4 space-y-4 bg-card">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="font-semibold text-sm">FAQs</h4>
-            <p className="text-xs text-muted-foreground">Add frequently asked questions about this property</p>
-          </div>
-          <button
-            type="button"
-            onClick={addFaq}
-            className="flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors"
-          >
-            <Plus className="h-4 w-4" />
-            Add FAQ
-          </button>
-        </div>
-
-        {faqs.length === 0 ? (
-          <div className="border-2 border-dashed border-border rounded-lg p-6 text-center">
-            <p className="text-sm text-muted-foreground mb-2">No FAQs added yet</p>
-            <button
-              type="button"
-              onClick={addFaq}
-              className="text-sm text-primary hover:underline"
-            >
-              Add your first FAQ
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {faqs.map((faq: any, index: number) => (
-              <div key={index} className="border border-border rounded-lg p-3 bg-muted/30">
-                <div className="flex items-start justify-between mb-2">
-                  <span className="text-xs font-medium text-muted-foreground">FAQ {index + 1}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeFaq(index)}
-                    className="text-destructive hover:text-destructive/80 transition-colors"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Question *</label>
-                    <input
-                      type="text"
-                      value={faq.question}
-                      onChange={(e) => updateFaq(index, "question", e.target.value)}
-                      placeholder="e.g., What is the possession date?"
-                      className="w-full px-2 py-1.5 text-sm border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-muted-foreground block mb-1">Answer *</label>
-                    <textarea
-                      value={faq.answer}
-                      onChange={(e) => updateFaq(index, "answer", e.target.value)}
-                      placeholder="Enter the answer..."
-                      className="w-full px-2 py-1.5 text-sm border border-border rounded bg-background focus:outline-none focus:ring-1 focus:ring-ring resize-none h-20"
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Helpful Note */}
-      <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
-        <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-primary" />
-          Ready to Submit
-        </h4>
-        <ul className="text-xs text-muted-foreground space-y-1 ml-6">
-          <li>Main thumbnail is recommended for better visibility</li>
-          <li>Gallery images help showcase your property</li>
-          <li>Floor plans increase buyer interest</li>
-          <li>SEO fields help your listing rank higher in search</li>
-        </ul>
+      {/* What happens next */}
+      <div className="rounded-lg border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold text-foreground">What happens after you submit?</h3>
+        <ol className="mt-3 space-y-2 text-sm text-muted-foreground">
+          <li className="flex gap-2">
+            <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+              1
+            </span>
+            Your land is sent to our team for review — it is not public yet.
+          </li>
+          <li className="flex gap-2">
+            <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+              2
+            </span>
+            We check your details and documents.
+          </li>
+          <li className="flex gap-2">
+            <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+              3
+            </span>
+            If approved, your land goes live. If something is missing, we tell you what to fix so you can resubmit.
+          </li>
+        </ol>
       </div>
     </div>
   )

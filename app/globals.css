@@ -6,15 +6,40 @@
 /* Critical CSS for CLS Prevention */
 /* Reserve space for common UI elements to prevent layout shift */
 
-/* Banner/Hero section - reserve fixed height */
-.banner-container {
-  min-height: 75vh;
+/* Keep the homepage search visible within short desktop and mobile viewports. */
+.home-banner-container {
+  height: clamp(350px, 58vh, 520px);
+  min-height: 350px;
   contain: layout style;
 }
 
 @media (min-width: 768px) {
-  .banner-container {
-    min-height: 30vw;
+  .home-banner-container {
+    height: clamp(360px, 58vh, 560px);
+    min-height: 360px;
+  }
+}
+
+@media (max-height: 600px) {
+  .home-search-description,
+  .home-search-icon {
+    display: none;
+  }
+
+  .home-search-intro {
+    margin-bottom: 0;
+  }
+
+  .home-search-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }
 
@@ -82,14 +107,160 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Reduce rendering complexity on mobile */
+.guide-article-content {
+  color: var(--foreground);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.guide-article-content > :first-child {
+  margin-top: 0;
+}
+
+.guide-article-content h2 {
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  color: var(--foreground);
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.guide-article-content h3,
+.guide-article-content h4 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  color: var(--foreground);
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.guide-article-content p,
+.guide-article-content li {
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.guide-article-content p + p,
+.guide-article-content p + ul,
+.guide-article-content p + ol,
+.guide-article-content ul + p,
+.guide-article-content ol + p {
+  margin-top: 1rem;
+}
+
+.guide-article-content ul,
+.guide-article-content ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 1rem 0;
+  padding-left: 1.5rem;
+}
+
+.guide-article-content ul {
+  list-style: disc;
+}
+
+.guide-article-content ol {
+  list-style: decimal;
+}
+
+.guide-article-content li::marker {
+  color: var(--primary);
+}
+
+.guide-article-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.guide-article-content strong {
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.guide-article-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.guide-article-content th,
+.guide-article-content td {
+  min-width: 8rem;
+  border: 1px solid var(--border);
+  padding: 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-article-content th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 650;
+}
+
+.guide-article-content td {
+  color: var(--muted-foreground);
+}
+
+.guide-article-content blockquote {
+  margin: 1.5rem 0;
+  border-left: 3px solid var(--primary);
+  padding-left: 1rem;
+  color: var(--muted-foreground);
+}
+
+/* ============================================================
+   GLOBAL MOBILE / TOUCH IMPROVEMENTS
+   Applied to ALL mobile browsers — not just .median-app wrapper
+   ============================================================ */
+
+/* 1. Eliminate the 300ms tap delay and grey flash on all touch devices */
+@media (pointer: coarse) {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea,
+  label {
+    touch-action: manipulation;
+  }
+
+  html,
+  body {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: none;
+  }
+}
+
+html.property-form-page,
+html.property-form-page body,
+.property-submission-form {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 2. Reduce rendering complexity on mobile */
 @media (max-width: 767px) {
   /* Simplify animations on mobile for better performance */
   .hover-lift,
   .interactive-element {
     transition-duration: 150ms;
   }
-  
+
   /* Disable complex hover effects on touch devices */
   @media (hover: none) {
     .hover-lift:hover,
@@ -99,60 +270,186 @@ html {
   }
 }
 
+/* ============================================================
+   PAGE SLIDE TRANSITION KEYFRAMES
+   Used by PageTransition component — mobile slide animations
+   ============================================================ */
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slide-in-from-left {
+  from {
+    transform: translateX(-100%);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Page transition wrapper.
+   IMPORTANT: do NOT set a persistent transform / will-change here. A transform
+   on this always-present ancestor turns it into the containing block for every
+   position: fixed descendant, which traps modals / lightboxes / dropdowns
+   inside the wrapper instead of the viewport. The transform is only applied
+   *during* the slide animation (via the keyframes below) and removed on
+   completion, so idle fixed overlays anchor to the viewport as expected. */
+.page-transition-wrapper {
+  min-height: 100%;
+}
+
+/* Forward navigation: slide in from right.
+   animation-fill-mode is 'none' so no residual transform remains after the
+   animation finishes — this is what lets fixed children work once it settles. */
+.page-slide-forward {
+  animation: slide-in-from-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+/* Back navigation (popstate / swipe-back): slide in from left */
+.page-slide-back {
+  animation: slide-in-from-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+/* Only animate on mobile — desktop navigation has no transition */
+@media (min-width: 768px) {
+  .page-slide-forward,
+  .page-slide-back {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   AUTO-HIDE HEADER
+   .header-hidden toggled by MegaMenuHeader on scroll-down
+   ============================================================ */
+header.header-scroll-aware {
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 200ms ease;
+}
+
+header.header-scroll-aware.header-hidden {
+  transform: translateY(-100%);
+}
+
+header.header-scroll-aware.header-scrolled {
+  box-shadow: 0 2px 16px -4px rgba(0, 0, 0, 0.1);
+}
+
+/* ============================================================
+   SCROLL SNAP — horizontal card carousels feel native
+   Add .scroll-snap-x to overflow-x-auto containers
+   Add .scroll-snap-item to each child card
+   ============================================================ */
+.scroll-snap-x {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-left: 1rem;
+}
+
+.scroll-snap-item {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   ENHANCED PRESS STATES — spring-physics bounce for ALL mobile
+   Extends the existing .median-app scope to all touch devices
+   ============================================================ */
+@media (pointer: coarse) {
+  /* Gentle scale on all tappable elements */
+  a:active,
+  button:active,
+  [role="button"]:active {
+    transform: scale(0.97);
+    transition: transform 80ms ease;
+  }
+
+  /* Bottom nav items get a stronger tactile bounce */
+  .bottom-nav-item:active {
+    transform: scale(0.88);
+    transition: transform 80ms ease;
+  }
+
+  /* Release spring — slight overshoot using spring cubic-bezier */
+  .bottom-nav-item {
+    transition: color 150ms ease, transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* FAB press with centering preserved */
+  .fab:active {
+    transform: translateX(-50%) scale(0.88) !important;
+    transition: transform 80ms ease !important;
+    box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--primary) 40%, transparent) !important;
+  }
+}
+
 :root {
-  /* Land2Land - Earthy Green Theme */
-  /* Professional Earthy Green & Natural Earth Tones */
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.15 0 0);
+  /* Land2Land - Village Green Theme */
+  /* Warm parchment base, muted sage greens, ochre accents */
 
-  /* Primary: Earthy Green (#2d5016) */
-  --primary: oklch(0.38 0.11 140);
-  --primary-foreground: oklch(1 0 0);
+  /* Base: warm parchment/cream — evokes old maps and open fields */
+  --background: oklch(0.975 0.008 88);
+  --foreground: oklch(0.18 0.02 90);
 
-  /* Secondary: Deep Earth Brown for contrast */
-  --secondary: oklch(0.25 0.08 40);
-  --secondary-foreground: oklch(1 0 0);
+  /* Primary: deep forest/village green */
+  --primary: oklch(0.35 0.10 145);
+  --primary-foreground: oklch(0.98 0.005 90);
 
-  /* Accent: Lighter sage green for CTAs and highlights */
-  --accent: oklch(0.58 0.12 140);
-  --accent-foreground: oklch(1 0 0);
+  /* Secondary: warm dark earth/soil brown */
+  --secondary: oklch(0.28 0.045 65);
+  --secondary-foreground: oklch(0.97 0.005 90);
 
-  /* Neutrals - Natural whites and warm grays */
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.48 0.01 140);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0 0);
+  /* Accent: warm ochre/wheat — sunlit field */
+  --accent: oklch(0.72 0.09 78);
+  --accent-foreground: oklch(0.18 0.02 90);
 
-  /* UI Elements */
-  --border: oklch(0.92 0 0);
-  --input: oklch(0.98 0 0);
-  --ring: oklch(0.38 0.11 140);
+  /* Muted: sage-tinted cream for section alternation */
+  --muted: oklch(0.945 0.012 120);
+  --muted-foreground: oklch(0.44 0.025 120);
+
+  /* Card: clean off-white with a hint of warmth */
+  --card: oklch(0.99 0.004 90);
+  --card-foreground: oklch(0.18 0.02 90);
+  --popover: oklch(0.99 0.004 90);
+  --popover-foreground: oklch(0.18 0.02 90);
+
+  /* UI elements */
+  --border: oklch(0.885 0.015 100);
+  --input: oklch(0.97 0.006 90);
+  --ring: oklch(0.35 0.10 145);
   --destructive: oklch(0.55 0.2 25);
   --destructive-foreground: oklch(1 0 0);
 
-  /* Chart colors - earthy green variations */
-  --chart-1: oklch(0.38 0.11 140);
-  --chart-2: oklch(0.58 0.12 140);
-  --chart-3: oklch(0.7 0.08 140);
-  --chart-4: oklch(0.48 0.12 140);
-  --chart-5: oklch(0.43 0.08 140);
+  /* Charts — green/ochre palette */
+  --chart-1: oklch(0.35 0.10 145);
+  --chart-2: oklch(0.52 0.09 145);
+  --chart-3: oklch(0.72 0.09 78);
+  --chart-4: oklch(0.62 0.07 120);
+  --chart-5: oklch(0.28 0.045 65);
 
-  /* Radius - modern, soft curves */
-  --radius: 0.75rem;
+  --radius: 0.625rem;
 
   /* Sidebar */
-  --sidebar: oklch(0.98 0 0);
-  --sidebar-foreground: oklch(0.15 0 0);
+  --sidebar: oklch(0.965 0.010 100);
+  --sidebar-foreground: oklch(0.18 0.02 90);
 
-  /* Land2Land Brand Colors */
-  --land-primary: #2d5016;
-  --land-accent: #6ba82b;
-  --land-earth: #8b7355;
-  --land-cream: #faf8f3;
-  --land-dark: #1a1a1a;
-  --land-border: #e8e6e1;
+  /* Land2Land Brand — village palette */
+  --land-primary: #2d6a1f;
+  --land-sage: #7a9e5c;
+  --land-ochre: #c5902a;
+  --land-cream: #f7f4ec;
+  --land-earth: #5c4a2a;
+  --land-border: #ddd9ce;
 }
 
 .dark {
@@ -386,6 +683,38 @@ html {
   }
 }
 
+/* Keep the login split panel inside the viewport and avoid global section containment gaps. */
+.median-login-page > section {
+  content-visibility: visible;
+  contain-intrinsic-size: none;
+}
+
+.median-login-promo-scroll {
+  overscroll-behavior-y: contain;
+  scrollbar-color: color-mix(in srgb, var(--land-primary) 38%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.median-login-promo-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.median-login-promo-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.median-login-promo-scroll::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 38%);
+  background-clip: padding-box;
+}
+
+.median-login-promo-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 58%);
+  background-clip: padding-box;
+}
+
 /* Custom keyframes - GPU composited properties only (transform, opacity) */
 @keyframes fadeIn {
   from {
@@ -547,29 +876,72 @@ html {
 /* Bottom tab navigation for mobile-first design */
 @layer components {
   .bottom-nav-container {
-    @apply fixed bottom-0 left-0 right-0 z-40 md:hidden bg-card border-t border-border;
+    @apply fixed bottom-0 left-0 right-0 z-40 md:hidden bg-card/95 border-t border-border/80;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -8px 24px -20px rgba(25, 45, 25, 0.45);
+    backdrop-filter: blur(16px);
   }
 
   .bottom-nav {
-    @apply flex items-center justify-around px-0;
+    @apply flex items-center justify-around px-2 pt-2 pb-1.5;
+    min-height: 4rem;
   }
 
   .bottom-nav-item {
-    @apply flex-1 flex flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-medium text-muted-foreground hover:text-primary transition-colors relative;
+    @apply flex-1 flex flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-medium text-muted-foreground relative;
+    transition: color 150ms ease, transform 200ms ease;
+  }
+
+  .bottom-nav-item svg {
+    @apply relative z-10 transition-all duration-200;
+    stroke-width: 1.9;
+  }
+
+  .bottom-nav-item::before {
+    @apply absolute top-0 left-1/2 h-8 w-12 -translate-x-1/2 rounded-full opacity-0 scale-90 transition-all duration-200;
+    content: "";
+    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
   }
 
   .bottom-nav-item.active {
+    @apply text-primary font-semibold;
+  }
+
+  .bottom-nav-item.active::before {
+    @apply opacity-100 scale-100;
+  }
+
+  .bottom-nav-item.active svg {
+    @apply -translate-y-px;
+    stroke-width: 2.2;
+  }
+
+  .bottom-nav-item.active span {
     @apply text-primary;
+    font-weight: 700;
   }
 
-  .bottom-nav-item.active::after {
-    @apply absolute bottom-0 left-0 right-0 h-0.5 bg-primary;
-    content: "";
+  .bottom-nav-item:active svg {
+    @apply scale-90;
   }
 
-  /* Floating Action Button */
   .fab {
-    @apply absolute left-1/2 -translate-x-1/2 -top-6 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center;
+    @apply absolute left-1/2 -translate-x-1/2 -top-5 size-[50px] rounded-[18px] bg-primary text-primary-foreground flex items-center justify-center transition-transform duration-150;
+    box-shadow: 0 7px 18px -7px color-mix(in oklab, var(--primary) 65%, transparent), 0 0 0 4px var(--card);
+  }
+
+  .fab:active {
+    @apply scale-90 -translate-x-1/2;
+  }
+
+  /* Compact app-bar action buttons (mobile header inside the app) */
+  .app-bar-action {
+    @apply transition-transform duration-150;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-bar-action:active {
+    @apply scale-90 bg-primary/10;
   }
 
   /* Bento card with high-density spacing */
@@ -610,6 +982,165 @@ html {
     width: 100vw;
     margin-left: calc(-50vw + 50%);
   }
+}
+
+/* The compact native homepage should size by its real content, not the generic
+   off-screen section placeholders used by the marketing site. */
+.land-app-home section {
+  content-visibility: visible;
+  contain-intrinsic-size: auto;
+  contain-intrinsic-block-size: auto;
+}
+
+/* ---------------------------------------------------------------------------
+   Native app / Median wrapper + installed-PWA tweaks.
+   These only apply when MedianBridge tags <html> with .median-app / .pwa-standalone
+   so the regular website is unaffected.
+--------------------------------------------------------------------------- */
+.median-app,
+.pwa-standalone {
+  /* Prevent the rubber-band overscroll that reveals the wrapper background */
+  overscroll-behavior-y: none;
+}
+
+.median-app body,
+.pwa-standalone body {
+  /* Remove the grey tap flash for a native touch feel */
+  -webkit-tap-highlight-color: transparent;
+  /* Smooth momentum scrolling like a native scroll view */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: none;
+}
+
+/* ---- Compact app bar: fill behind the iOS/Android status bar ---- */
+/*
+  layout.tsx sets viewportFit=cover + appleWebApp statusBarStyle=black-translucent.
+  This extends the WebView UNDER the native status bar — the status bar is
+  transparent and the app draws behind it. The header MUST pad itself by
+  env(safe-area-inset-top) so its content clears the status bar text/icons.
+  Without this, the logo/icons sit underneath the carrier/time text = white gap.
+*/
+.median-app .median-app-header,
+.pwa-standalone .median-app-header {
+  /* Keep app chrome compact while leaving room for the native status bar. */
+  height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  padding-top: 0 !important;
+  background-color: white;
+}
+
+.median-app .median-app-header nav,
+.pwa-standalone .median-app-header nav {
+  /* Keep the logo and controls centered in the compact header below the status bar. */
+  padding-top: env(safe-area-inset-top, 0px);
+  height: 100%;
+  align-items: center;
+}
+
+.median-app .median-app-header-spacer,
+.pwa-standalone .median-app-header-spacer {
+  height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+}
+
+.median-app .bottom-nav-container,
+.pwa-standalone .bottom-nav-container {
+  padding: 0 2px env(safe-area-inset-bottom, 0px);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.median-app .bottom-nav,
+.pwa-standalone .bottom-nav {
+  min-height: 5rem;
+  margin: 0 2px;
+  padding: 0.5rem 0.5rem 0.35rem;
+  border: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+  border-radius: 2.5rem;
+  background: color-mix(in oklab, white 94%, transparent);
+  box-shadow: 0 -5px 26px -13px rgba(25, 45, 25, 0.28);
+  backdrop-filter: blur(18px);
+}
+
+.median-app .fab,
+.pwa-standalone .fab {
+  top: -1.15rem;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+  box-shadow: 0 8px 20px -8px color-mix(in oklab, var(--primary) 75%, transparent), 0 0 0 4px white;
+}
+
+.median-app .bottom-nav-item,
+.pwa-standalone .bottom-nav-item {
+  gap: 0.35rem;
+  font-size: 0.7rem;
+}
+
+.median-app .mobile-navigation,
+.pwa-standalone .mobile-navigation {
+  top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+}
+
+/* ---- Hide footer in the app wrapper — bottom nav replaces it ---- */
+.median-app footer,
+.pwa-standalone footer {
+  display: none !important;
+}
+
+/* ---- Hide the WhatsApp float button inside the app wrapper ---- */
+.median-app [aria-label="Chat on WhatsApp"],
+.pwa-standalone [aria-label="Chat on WhatsApp"] {
+  display: none !important;
+}
+
+/* Shrink the oversized logo so it reads as a compact app title bar on phones */
+@media (max-width: 1023px) {
+  .median-app header a img,
+  .pwa-standalone header a img {
+    width: 136px !important;
+    max-width: 136px;
+  }
+}
+
+/* ---- Tap ripple / press feedback on interactive elements ---- */
+.median-app a,
+.median-app button,
+.pwa-standalone a,
+.pwa-standalone button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Cards and primary tappables gently scale on press for a tactile feel */
+.median-app a:active,
+.median-app button:active,
+.median-app [role="button"]:active,
+.pwa-standalone a:active,
+.pwa-standalone button:active,
+.pwa-standalone [role="button"]:active {
+  transform: scale(0.98);
+  transition: transform 0.1s ease;
+}
+
+/* The FAB keeps its own stronger press state (scale + centering) */
+.median-app .fab:active,
+.pwa-standalone .fab:active {
+  transform: translateX(-50%) scale(0.9);
+}
+
+/* Disable the iOS long-press callout / selection everywhere except real inputs */
+.median-app *:not(input):not(textarea):not([contenteditable="true"]) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.median-app input,
+.median-app textarea,
+.median-app [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 /* WordPress Block Editor Styles */
@@ -1088,4 +1619,440 @@ html {
 /* Link visited */
 .blog-content a:visited {
   @apply text-primary/80;
+}
+
+/* ========================================================================== 
+   LAND2LAND MOBILE APP — REFERENCE SCREEN DESIGN OVERRIDES
+   Scoped to Median / standalone app so the desktop website is not changed.
+   These styles complement the Tailwind classes in the mobile components.
+   ========================================================================== */
+
+:root {
+  --land2land-green: #08752b;
+  --land2land-green-dark: #064d22;
+  --land2land-green-soft: #edf5eb;
+  --land2land-page: #fbfbf8;
+  --land2land-text: #111b22;
+  --land2land-muted: #68717a;
+}
+
+.median-app,
+.pwa-standalone {
+  background: var(--land2land-page);
+  color: var(--land2land-text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.median-app body,
+.pwa-standalone body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--land2land-page);
+  color: var(--land2land-text);
+  font-family: "Geist", "Geist Fallback", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+.median-app main,
+.pwa-standalone main {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  background: var(--land2land-page);
+}
+
+/* Prevent accidental sideways page scrolling; horizontal carousels remain usable. */
+.median-app #__next,
+.pwa-standalone #__next {
+  min-height: 100%;
+  overflow-x: clip;
+}
+
+.median-app img,
+.pwa-standalone img {
+  max-width: 100%;
+}
+
+/* Keep mobile app headings compact and consistent with the supplied design. */
+@media (max-width: 767px) {
+  .median-app main h1,
+  .pwa-standalone main h1 {
+    font-size: clamp(1.8rem, 7vw, 2.65rem);
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+  }
+
+  .median-app main h2,
+  .pwa-standalone main h2 {
+    font-size: 1.2rem;
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+  }
+
+  .median-app main h3,
+  .pwa-standalone main h3 {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+
+  .median-app main p,
+  .pwa-standalone main p {
+    line-height: 1.45;
+  }
+
+  .median-app main.land-app-home h1,
+  .pwa-standalone main.land-app-home h1 {
+    font-size: clamp(23px, 6.1vw, 25px);
+    line-height: 1.15;
+    letter-spacing: -0.04em;
+  }
+
+  .median-app main.land-app-home h2[id],
+  .pwa-standalone main.land-app-home h2[id] {
+    font-size: clamp(18px, 4.8vw, 20px);
+    line-height: 1.2;
+    letter-spacing: -0.035em;
+  }
+
+  .median-app main.land-app-home section[aria-roledescription="carousel"] h2,
+  .pwa-standalone main.land-app-home section[aria-roledescription="carousel"] h2 {
+    font-size: clamp(20px, 5.3vw, 22px);
+    line-height: 1.15;
+  }
+
+  .median-app main.land-app-home h3,
+  .pwa-standalone main.land-app-home h3 {
+    font-size: clamp(13px, 3.4vw, 14px);
+    line-height: 1.3;
+  }
+
+  .median-app main.land-app-home p,
+  .pwa-standalone main.land-app-home p {
+    line-height: 1.35;
+  }
+}
+
+/* Native-feeling horizontal category, property and location carousels. */
+.median-app .scrollbar-hide,
+.pwa-standalone .scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.median-app .scrollbar-hide::-webkit-scrollbar,
+.pwa-standalone .scrollbar-hide::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Refined tap feedback without overriding the centering of the raised plus button. */
+@media (pointer: coarse) {
+  .median-app a,
+  .median-app button,
+  .pwa-standalone a,
+  .pwa-standalone button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .median-app a:active,
+  .median-app button:active,
+  .pwa-standalone a:active,
+  .pwa-standalone button:active {
+    transition-duration: 100ms;
+  }
+}
+
+/* Floating bottom navigation used by the updated BottomNav component. */
+.median-app nav[aria-label="Bottom navigation"],
+.pwa-standalone nav[aria-label="Bottom navigation"] {
+  isolation: isolate;
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.median-app nav[aria-label="Bottom navigation"] > div,
+.pwa-standalone nav[aria-label="Bottom navigation"] > div {
+  overflow: visible;
+}
+
+.median-app nav[aria-label="Bottom navigation"] a,
+.pwa-standalone nav[aria-label="Bottom navigation"] a {
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+}
+
+/* Keep the central add action above the white navigation surface. */
+.median-app nav[aria-label="Bottom navigation"] a[aria-label="Add or sell property"],
+.pwa-standalone nav[aria-label="Bottom navigation"] a[aria-label="Add or sell property"] {
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+/* Avoid hover-only motion on touch screens. */
+@media (hover: none) {
+  .median-app .group:hover img,
+  .pwa-standalone .group:hover img {
+    transform: none;
+  }
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .median-app *,
+  .median-app *::before,
+  .median-app *::after,
+  .pwa-standalone *,
+  .pwa-standalone *::before,
+  .pwa-standalone *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Small-screen viewport stability for modern iOS and Android WebViews. */
+@supports (height: 100dvh) {
+  .median-app,
+  .pwa-standalone {
+    min-height: 100dvh;
+  }
+
+  .median-app body,
+  .pwa-standalone body {
+    min-height: 100dvh;
+  }
+}
+
+
+
+/* =========================================================
+   LAND2LAND - RESPONSIVE FLOATING BOTTOM NAVIGATION
+   Fixes tab overlap on mobile screens below 500px.
+========================================================= */
+
+.l2l-bottom-nav {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  padding-bottom: 0;
+}
+
+.l2l-bottom-nav-pill {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.l2l-bottom-nav-pill > a {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) {
+  gap: 4px;
+}
+
+.l2l-bottom-nav-add {
+  width: clamp(56px, 16vw, 72px);
+  height: clamp(56px, 16vw, 72px);
+  min-width: 56px;
+  min-height: 56px;
+  margin-top: -28px;
+  flex-shrink: 0;
+}
+
+.l2l-bottom-nav-add svg {
+  width: 30px;
+  height: 30px;
+}
+
+.l2l-bottom-nav-pill > a span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Smaller phones: 320px - 374px */
+  @media (max-width: 374px) {
+  .l2l-bottom-nav {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .l2l-bottom-nav-pill {
+    height: 60px;
+    border-radius: 24px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) {
+    gap: 3px;
+  }
+
+  .l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) span {
+    font-size: 10px;
+  }
+
+  .median-app .l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) span,
+  .pwa-standalone .l2l-bottom-nav-pill > a:not(.l2l-bottom-nav-add) span {
+    font-size: 11px;
+  }
+
+  .l2l-bottom-nav-add {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    min-height: 54px;
+    margin-top: -22px;
+  }
+}
+
+/* Standard phones: 375px - 499px */
+  @media (min-width: 375px) and (max-width: 499px) {
+  .l2l-bottom-nav-pill {
+    height: 62px;
+  }
+
+  .l2l-bottom-nav-add {
+    width: 58px;
+    height: 58px;
+    min-width: 58px;
+    min-height: 58px;
+    margin-top: -24px;
+  }
+}
+
+/* Tablets and larger mobile layouts */
+  @media (min-width: 500px) and (max-width: 767px) {
+  .l2l-bottom-nav-pill {
+    height: 68px;
+  }
+
+  .l2l-bottom-nav-add {
+    width: 72px;
+    height: 72px;
+    min-width: 72px;
+    min-height: 72px;
+    margin-top: -28px;
+  }
+}
+
+/* Prevent horizontal overflow */
+.l2l-bottom-nav,
+.l2l-bottom-nav-pill {
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .l2l-bottom-nav *,
+  .l2l-bottom-nav *::before,
+  .l2l-bottom-nav *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Mobile app refinement tokens and component surfaces. */
+.median-app,
+.pwa-standalone {
+  --land2land-page: #ffffff;
+  --land2land-shadow-soft: 0 2px 8px rgba(20, 40, 25, 0.05);
+  --land2land-shadow-card: 0 4px 14px rgba(20, 40, 25, 0.08);
+  --land2land-shadow-floating: 0 5px 20px rgba(20, 40, 25, 0.11);
+  --land2land-shadow-green: 0 5px 14px rgba(0, 105, 45, 0.18);
+  background-color: #ffffff;
+}
+
+.median-app body,
+.pwa-standalone body {
+  background-color: #ffffff;
+}
+
+.median-app .land-app-home,
+.pwa-standalone .land-app-home {
+  background-color: #ffffff;
+  background-image: radial-gradient(ellipse at 100% 12%, rgba(183, 225, 173, 0.16), transparent 32%);
+}
+
+.median-app .median-app-header,
+.pwa-standalone .median-app-header {
+  background-color: rgba(255, 255, 255, 0.97);
+}
+
+.median-app .l2l-category-icon,
+.pwa-standalone .l2l-category-icon {
+  background: linear-gradient(145deg, #f5faf3 0%, #eaf3e9 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 3px 8px rgba(25, 55, 30, 0.06);
+}
+
+.median-app .l2l-category-icon-active,
+.pwa-standalone .l2l-category-icon-active {
+  background: linear-gradient(145deg, #0b873c 0%, #06652e 100%);
+  box-shadow: 0 5px 12px rgba(4, 100, 43, 0.18);
+}
+
+.median-app .l2l-service-card,
+.pwa-standalone .l2l-service-card {
+  background: linear-gradient(145deg, #f5faf3 0%, #eaf3e9 100%);
+  box-shadow: 0 3px 8px rgba(25, 55, 30, 0.06);
+}
+
+.median-app .l2l-location-card,
+.pwa-standalone .l2l-location-card {
+  box-shadow: 0 4px 14px rgba(20, 40, 25, 0.09);
+}
+
+.median-app .l2l-bottom-nav-pill,
+.pwa-standalone .l2l-bottom-nav-pill {
+  border-color: rgba(225, 233, 225, 0.85);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 5px 24px rgba(20, 40, 25, 0.12);
+  backdrop-filter: blur(18px);
+}
+
+.median-app .l2l-bottom-nav-add,
+.pwa-standalone .l2l-bottom-nav-add {
+  width: clamp(76px, 22vw, 88px);
+  height: clamp(76px, 22vw, 88px);
+  min-width: clamp(76px, 22vw, 88px);
+  min-height: clamp(76px, 22vw, 88px);
+  aspect-ratio: 1 / 1;
+  margin-top: -30px;
+  flex-shrink: 0;
+  border-width: 4px;
+  background: linear-gradient(145deg, #0ba44c 0%, #006b32 100%);
+  box-shadow: 0 6px 18px rgba(0, 110, 48, 0.25);
+}
+
+.median-app .l2l-bottom-nav-pill > a[aria-label="Add or sell property"],
+.pwa-standalone .l2l-bottom-nav-pill > a[aria-label="Add or sell property"] {
+  border-radius: 50%;
+}
+
+@media (max-width: 374px) {
+  .median-app .l2l-bottom-nav-add,
+  .pwa-standalone .l2l-bottom-nav-add {
+    width: 76px;
+    height: 76px;
+    min-width: 76px;
+    min-height: 76px;
+    margin-top: -28px;
+  }
 }

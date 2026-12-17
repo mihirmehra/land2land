@@ -7,7 +7,7 @@ interface FAQItem {
   answer: string
 }
 
-const BASE_URL = "https://land2land.in"
+const BASE_URL = "https://land2land.com"
 
 // Organization reference for linking schemas
 const ORGANIZATION_REFERENCE = {
@@ -289,8 +289,8 @@ export function generateOrganizationSchema() {
       height: 512,
     },
     image: `${BASE_URL}/og-image.png`,
-    description: "Premium property marketplace connecting buyers, sellers, and agents in Gurgaon and Delhi NCR",
-    telephone: "+91-1244765940",
+    description: "Premium property marketplace connecting buyers, sellers, and associates in Gurgaon and Delhi NCR",
+    telephone: "+91-9205190063",
     priceRange: "$$-$$$$",
     address: {
       "@type": "PostalAddress",
@@ -322,7 +322,7 @@ export function generateOrganizationSchema() {
     ],
     contactPoint: {
       "@type": "ContactPoint",
-      telephone: "+91-1244765940",
+      telephone: "+91-9205190063",
       contactType: "Customer Service",
       availableLanguage: ["en", "hi"],
       areaServed: "IN",
@@ -434,7 +434,7 @@ export function generateLocalBusinessSchema() {
     name: "Land2Land",
     image: `${BASE_URL}/og-image.png`,
     url: BASE_URL,
-    telephone: "+91-1244765940",
+    telephone: "+91-9205190063",
     priceRange: "$$-$$$$",
     address: {
       "@type": "PostalAddress",

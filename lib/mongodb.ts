@@ -13,8 +13,6 @@ export async function connectToDatabase() {
   }
 
   const uri = process.env.MONGODB_URI
-  console.log("[v0] MONGODB_URI prefix:", uri.substring(0, 15))
-
   if (!uri.startsWith("mongodb://") && !uri.startsWith("mongodb+srv://")) {
     throw new Error("MONGODB_URI must start with 'mongodb://' or 'mongodb+srv://'")
   }

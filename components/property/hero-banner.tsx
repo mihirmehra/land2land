@@ -1,6 +1,6 @@
 "use client"
 
-import { MapPin, IndianRupee, Calendar, Home, Building2 } from "lucide-react"
+import { MapPin, IndianRupee, Maximize2, Layers } from "lucide-react"
 import { formatPriceToIndian } from "@/lib/utils"
 
 interface HeroBannerProps {
@@ -13,161 +13,128 @@ interface HeroBannerProps {
     state?: string
     lowest_price?: number
     max_price?: number
-    possession?: string
-    possession_date?: string
-    configurations?: Array<{ type: string }>
-    units?: Array<{ type: string }>
-    payment_plan_details?: string
-    payment_plan?: string
+    area_value?: number | string
+    area_unit?: string
+    property_category?: string
+    property_type?: string
+    ownership_type?: string
   }
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  agricultural: "Agricultural Land",
+  residential_plot: "Residential Land",
+  commercial_plot: "Commercial Land",
+  industrial: "Industrial Land",
+  farmland: "Farmland",
+  vacant: "Vacant Land",
+  abadi_land: "Abadi Land",
+}
+
+const OWNERSHIP_LABELS: Record<string, string> = {
+  freehold: "Freehold",
+  leasehold: "Leasehold",
+  cooperative: "Co-operative Society",
+  power_of_attorney: "Power of Attorney",
 }
 
 export function HeroBanner({ property }: HeroBannerProps) {
   const bgImage = property.main_banner || property.main_thumbnail
-
-  // Get unit types from configurations or units
-  const rawUnitTypes = property.configurations?.map(c => c.type).filter(Boolean) ||
-    property.units?.map(u => u.type).filter(Boolean) || []
-  
-  // Format unit types to show only BHK numbers combined (e.g., "4 & 5 BHK")
-  const formatBHKNumbers = (types: string[]): string => {
-    // Extract BHK numbers from strings like "3 BHK Luxury", "4 BHK Ultra Luxury", etc.
-    const bhkNumbers: number[] = []
-    
-    for (const type of types) {
-      const match = type.match(/^(\d+)\s*BHK/i)
-      if (match) {
-        const num = parseInt(match[1], 10)
-        if (!bhkNumbers.includes(num)) {
-          bhkNumbers.push(num)
-        }
-      }
-    }
-    
-    if (bhkNumbers.length === 0) {
-      // No BHK types found, return original (for non-BHK types like "Penthouse", "Studio")
-      return types.slice(0, 3).join(", ") || "Multiple Options"
-    }
-    
-    // Sort numbers
-    bhkNumbers.sort((a, b) => a - b)
-    
-    if (bhkNumbers.length === 1) {
-      return `${bhkNumbers[0]} BHK`
-    } else if (bhkNumbers.length === 2) {
-      return `${bhkNumbers[0]} & ${bhkNumbers[1]} BHK`
-    } else {
-      // For 3+ numbers: "3, 4 & 5 BHK"
-      const last = bhkNumbers.pop()
-      return `${bhkNumbers.join(", ")} & ${last} BHK`
-    }
-  }
-  
-  const formattedUnitTypes = formatBHKNumbers(rawUnitTypes)
-
-  // Format payment plan
-  const paymentPlan = property.payment_plan_details ||
-    (property.payment_plan === "clp" ? "Construction Linked" :
-      property.payment_plan === "possession_linked" ? "Possession Linked" :
-        property.payment_plan === "down_payment" ? "Down Payment" :
-          property.payment_plan)
-
   const formatPrice = (price: number) => formatPriceToIndian(price)
-
   const fullAddress = [property.address, property.city, property.state].filter(Boolean).join(", ")
 
+  const categoryLabel =
+    CATEGORY_LABELS[property.property_category || property.property_type || ""] ||
+    property.property_category?.replace(/_/g, " ") ||
+    "Land"
+
+  const ownershipLabel =
+    OWNERSHIP_LABELS[property.ownership_type || ""] || property.ownership_type?.replace(/_/g, " ") || ""
+
+  const areaDisplay =
+    property.area_value
+      ? `${property.area_value} ${property.area_unit?.toUpperCase() || "BIGHA"}`
+      : null
+
   return (
-    <section className="relative min-h-[65vh] lg:min-h-[75vh] flex items-center justify-center overflow-hidden">
-      {/* Background Image with parallax-like effect */}
-      {bgImage ? (
-        <>
-          <img
-            src={bgImage}
-            alt={property.property_name}
-            className="absolute inset-0 w-full h-full object-cover scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/20" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/30 to-transparent" />
-        </>
-      ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-primary/30 via-primary/10 to-background" />
-      )}
-
-      {/* Decorative elements */}
-      <div className="absolute inset-0 bg-[url('/grid-pattern.svg')] opacity-5" />
-
-      {/* Content */}
-      <div className="relative z-10 max-w-5xl mx-auto px-4 py-16 text-center">
-        {/* Property Title */}
-        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-5 text-balance leading-tight drop-shadow-lg">
-          {property.property_name}
-        </h1>
-
-        {/* Address */}
-        {fullAddress && (
-          <p className="flex items-center justify-center gap-2 text-white/90 text-base md:text-lg mb-10 drop-shadow-md">
-            <MapPin className="h-5 w-5 flex-shrink-0" />
-            <span>{fullAddress}</span>
-          </p>
-        )}
-
-        {/* Key Details Grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-5 max-w-4xl mx-auto">
-          {/* Price */}
-          <div className="group bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-white hover:bg-white/20 hover:border-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mx-auto mb-3 group-hover:bg-primary/30 transition-colors">
-              <IndianRupee className="h-6 w-6 text-white" />
+    <section className="bg-muted/30 border-b border-border">
+      <div className="max-w-6xl mx-auto px-4 py-6 md:py-10">
+        <div className="grid lg:grid-cols-2 gap-6 lg:gap-10 items-stretch">
+          {/* LEFT: Background image */}
+          <div className="relative rounded-2xl overflow-hidden min-h-[260px] sm:min-h-[340px] lg:min-h-[440px] bg-muted">
+            {bgImage ? (
+              <img
+                src={bgImage || "/placeholder.svg"}
+                alt={property.property_name}
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-br from-primary/40 via-primary/20 to-background" />
+            )}
+            {/* Category badge over the image */}
+            <div className="absolute top-4 left-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary text-primary-foreground text-xs font-semibold rounded-full uppercase tracking-wide shadow-md">
+                <Layers className="h-3 w-3" />
+                {categoryLabel}
+              </span>
             </div>
-            <p className="text-sm text-white/70 mb-1.5 font-medium">Starting Price</p>
-            <p className="font-bold text-lg md:text-xl">
-              {property.lowest_price ? (
-                <>
-                  {formatPrice(property.lowest_price)}
-                  {property.max_price && property.max_price !== property.lowest_price && (
-                    <span className="text-sm text-white/60 font-normal block mt-0.5">onwards</span>
-                  )}
-                </>
-              ) : (
-                "Price on Request"
+          </div>
+
+          {/* RIGHT: All banner info */}
+          <div className="flex flex-col justify-center">
+            {/* Title */}
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-foreground mb-3 text-balance leading-tight">
+              {property.property_name}
+            </h1>
+
+            {/* Address */}
+            {fullAddress && (
+              <p className="flex items-start gap-1.5 text-muted-foreground text-sm md:text-base mb-6">
+                <MapPin className="h-4 w-4 flex-shrink-0 mt-0.5 text-primary" />
+                <span>{fullAddress}</span>
+              </p>
+            )}
+
+            {/* Key stats grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {/* Price */}
+              <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3">
+                <IndianRupee className="h-4 w-4 text-primary flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Price</p>
+                  <p className="font-bold text-sm text-foreground truncate">
+                    {property.lowest_price
+                      ? `₹${formatPrice(property.lowest_price)}${property.max_price && property.max_price !== property.lowest_price ? ` – ₹${formatPrice(property.max_price)}` : ""}`
+                      : "On Request"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Area */}
+              {areaDisplay && (
+                <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3">
+                  <Maximize2 className="h-4 w-4 text-primary flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Area</p>
+                    <p className="font-bold text-sm text-foreground truncate">{areaDisplay}</p>
+                  </div>
+                </div>
               )}
-            </p>
-          </div>
 
-          {/* Possession */}
-          <div className="group bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-white hover:bg-white/20 hover:border-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mx-auto mb-3 group-hover:bg-primary/30 transition-colors">
-              <Calendar className="h-6 w-6 text-white" />
+              {/* Ownership */}
+              {ownershipLabel && (
+                <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3">
+                  <Layers className="h-4 w-4 text-primary flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-medium">Ownership</p>
+                    <p className="font-bold text-sm text-foreground truncate">{ownershipLabel}</p>
+                  </div>
+                </div>
+              )}
             </div>
-            <p className="text-sm text-white/70 mb-1.5 font-medium">Possession</p>
-            <p className="font-bold text-lg md:text-xl">
-              {property.possession || property.possession_date || "Contact Us"}
-            </p>
-          </div>
-
-          {/* Unit Types */}
-          <div className="group bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-white hover:bg-white/20 hover:border-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mx-auto mb-3 group-hover:bg-primary/30 transition-colors">
-              <Home className="h-6 w-6 text-white" />
-            </div>
-            <p className="text-sm text-white/70 mb-1.5 font-medium">Unit Types</p>
-            <p className="font-bold text-lg md:text-xl">
-              {formattedUnitTypes}
-            </p>
-          </div>
-
-          {/* Payment Plan */}
-          <div className="group bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 text-white hover:bg-white/20 hover:border-white/40 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-            <div className="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mx-auto mb-3 group-hover:bg-primary/30 transition-colors">
-              <Building2 className="h-6 w-6 text-white" />
-            </div>
-            <p className="text-sm text-white/70 mb-1.5 font-medium">Payment Plan</p>
-            <p className="font-bold text-lg md:text-xl">
-              {paymentPlan || "Flexible Plans"}
-            </p>
           </div>
         </div>
       </div>
-
     </section>
   )
 }

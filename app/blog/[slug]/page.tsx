@@ -122,7 +122,7 @@ export async function generateMetadata({
   const { slug } = await params
   const post = await getBlogPost(slug)
   if (!post) return { title: "Post not found" }
-  const canonicalUrl = `https://land2land.in/blog/${slug}`
+  const canonicalUrl = `https://land2land.com/blog/${slug}`
   const authorName = post.author || "Land2Land"
   return {
     title: post.meta_title || `${post.title} | Land2Land Blog`,
@@ -171,7 +171,7 @@ export default async function BlogPostPage({
   })
 
   const schemaMarkup = generateBlogSchema(post, post.author || "Land2Land")
-  const canonicalUrl = `https://land2land.in/blog/${slug}`
+  const canonicalUrl = `https://land2land.com/blog/${slug}`
   const heroImage = post.banner_image || post.cover_image || post.og_image
 
   return (
@@ -524,7 +524,6 @@ export default async function BlogPostPage({
       </main>
 
       <BackToTop />
-      <Footer />
     </>
   )
 }

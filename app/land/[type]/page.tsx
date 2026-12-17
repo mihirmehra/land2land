@@ -6,6 +6,9 @@ import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import LandTypeListings from "@/components/land/land-type-listings"
 import { LAND_TYPE_LIST, getLandTypeBySlug } from "@/lib/land-types-content"
+import { getCategoryFAQs } from "@/lib/category-faqs"
+import CategoryFAQs from "@/components/land/category-faqs"
+import BreadcrumbJsonLd from "@/components/seo/breadcrumb-json-ld"
 
 interface PageProps {
   params: Promise<{ type: string }>
@@ -43,13 +46,20 @@ export default async function LandTypePage({ params }: PageProps) {
   }
 
   const otherTypes = LAND_TYPE_LIST.filter((t) => t.slug !== content.slug)
+  const categoryFAQs = getCategoryFAQs(content.type)
 
   return (
     <main className="min-h-screen flex flex-col">
       <Header />
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://land2land.com/" },
+          { name: content.label, url: `https://land2land.com/land/${content.slug}` },
+        ]}
+      />
 
       {/* Hero */}
-      <section className="relative bg-[#2d5016]">
+      <section className="relative bg-[#125007]">
         <div className="absolute inset-0">
           <img
             src={content.heroImage || "/placeholder.svg"}
@@ -58,7 +68,7 @@ export default async function LandTypePage({ params }: PageProps) {
           />
         </div>
         <div className="relative max-w-7xl mx-auto px-4 py-20 md:py-28">
-          <nav className="text-sm text-white/80 mb-4">
+          <nav aria-label="Breadcrumb" className="text-sm text-white/80 mb-4">
             <Link href="/" className="hover:text-white">
               Home
             </Link>
@@ -70,7 +80,7 @@ export default async function LandTypePage({ params }: PageProps) {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href={`/properties?property_type=${content.type}`}
-              className="inline-flex items-center gap-2 bg-white text-[#2d5016] px-5 py-3 rounded-lg font-semibold hover:bg-white/90 transition"
+              className="inline-flex items-center gap-2 bg-white text-[#125007] px-5 py-3 rounded-lg font-semibold hover:bg-white/90 transition"
             >
               Browse all {content.shortLabel}
               <ArrowRight className="h-4 w-4" />
@@ -97,7 +107,7 @@ export default async function LandTypePage({ params }: PageProps) {
             <ul className="space-y-3">
               {content.highlights.map((h) => (
                 <li key={h} className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <CheckCircle2 className="h-4 w-4 text-[#2d5016] mt-0.5 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#125007] mt-0.5 shrink-0" />
                   <span>{h}</span>
                 </li>
               ))}
@@ -112,7 +122,7 @@ export default async function LandTypePage({ params }: PageProps) {
           <h2 className="text-2xl font-bold text-foreground">Featured {content.label}</h2>
           <Link
             href={`/properties?property_type=${content.type}`}
-            className="text-sm font-semibold text-[#2d5016] hover:underline inline-flex items-center gap-1"
+            className="text-sm font-semibold text-[#125007] hover:underline inline-flex items-center gap-1"
           >
             View all <ArrowRight className="h-4 w-4" />
           </Link>
@@ -120,18 +130,19 @@ export default async function LandTypePage({ params }: PageProps) {
         <LandTypeListings landType={content.type} label={content.label} />
       </section>
 
-      {/* FAQ */}
-      <section className="bg-muted/40 border-t border-border py-14">
-        <div className="max-w-3xl mx-auto px-4">
-          <h2 className="text-2xl font-bold text-foreground mb-6 text-center">Frequently Asked Questions</h2>
-          <div className="space-y-4">
-            {content.faqs.map((faq) => (
-              <div key={faq.question} className="bg-card border border-border rounded-lg p-5">
-                <h3 className="font-semibold text-foreground mb-2">{faq.question}</h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">{faq.answer}</p>
-              </div>
-            ))}
+      {/* Category-specific FAQ */}
+      <section className="border-t border-border bg-muted/40 py-14">
+        <div className="mx-auto max-w-4xl px-4">
+          <div className="mb-8 text-center">
+            <p className="mb-2 text-sm font-semibold uppercase tracking-[0.18em] text-[#125007]">Land2Land guide</p>
+            <h2 className="text-2xl font-bold text-foreground md:text-3xl">Frequently Asked Questions</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Practical answers to help you evaluate {content.label.toLowerCase()}, verify documents, and understand the rules before you buy.
+            </p>
           </div>
+          <CategoryFAQs
+            faqs={categoryFAQs ?? content.faqs.map((faq) => ({ question: faq.question, answer: faq.answer, points: [] }))}
+          />
         </div>
       </section>
 
@@ -143,9 +154,9 @@ export default async function LandTypePage({ params }: PageProps) {
             <Link
               key={t.slug}
               href={`/land/${t.slug}`}
-              className="group border border-border rounded-xl p-5 hover:border-[#2d5016] hover:shadow-md transition text-center"
+              className="group border border-border rounded-xl p-5 hover:border-[#125007] hover:shadow-md transition text-center"
             >
-              <span className="block font-semibold text-foreground group-hover:text-[#2d5016] transition-colors text-sm">
+              <span className="block font-semibold text-foreground group-hover:text-[#125007] transition-colors text-sm">
                 {t.label}
               </span>
               <span className="block text-xs text-muted-foreground mt-1 line-clamp-2">{t.tagline}</span>
@@ -154,7 +165,7 @@ export default async function LandTypePage({ params }: PageProps) {
         </div>
       </section>
 
-      <Footer />
+
     </main>
   )
 }

@@ -33,11 +33,12 @@ export interface PropertyFiltersProps {
 
 const PROPERTY_TYPES = [
   { value: "agricultural", label: "Agricultural Land" },
-  { value: "residential_plot", label: "Residential Plot" },
-  { value: "commercial_plot", label: "Commercial Plot" },
+  { value: "residential_plot", label: "Residential Land" },
+  { value: "commercial_plot", label: "Commercial Land" },
   { value: "industrial", label: "Industrial Land" },
   { value: "farmland", label: "Farmland" },
   { value: "vacant", label: "Vacant / Other Land" },
+  { value: "abadi_land", label: "Abadi Land" },
 ]
 
 const STATUS_OPTIONS = [
@@ -265,16 +266,16 @@ export function PropertyFilters({ onChange, initial = {} }: PropertyFiltersProps
                 />
               </div>
 
-              {/* Seller / Agent */}
+              {/* Seller / Associate */}
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                   <Building2 className="h-3 w-3" />
-                  Seller / Agent
+                  Seller / Associate
                 </label>
                 <Input
                   type="text"
                   name="developer"
-                  placeholder="Seller / agent name"
+                  placeholder="Seller / associate name"
                   className="h-9 bg-background"
                   value={filters.developer || ""}
                   onChange={handleInputChange}

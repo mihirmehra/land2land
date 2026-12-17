@@ -2,11 +2,12 @@ import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import Script from "next/script" // <-- Imported next/script
+import { headers } from "next/headers"
 import "./globals.css"
-import "@/styles/blog-content.css"
 import FrontendLayout from "@/components/layout/frontend-layout"
 import CustomHeadTags from "@/components/layout/custom-head-tags"
 import HeadTagsInjector from "@/components/layout/head-tags-injector"
+import { isMedianUserAgent } from "@/lib/median-server"
 
 // Disable caching for this layout to ensure custom head tags are always fresh
 export const revalidate = 0
@@ -25,33 +26,46 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://land2land.in'),
+  metadataBase: new URL('https://land2land.com'),
   alternates: {
-    canonical: 'https://land2land.in',
+    canonical: 'https://land2land.com',
   },
   title: "Land2Land | Buy & Sell All Types of Land",
-  description: "Buy, sell, and invest in all types of land — agricultural, residential plots, commercial, industrial and farmland across India. Connect with verified sellers and agents on Land2Land.",
+  description: "Buy, sell, and invest in all types of land — agricultural, residential land, commercial, industrial, abadi land and farmland across India. Connect with verified sellers and associates on Land2Land.",
   keywords: [
     "Land for Sale",
     "Agricultural Land",
-    "Residential Plots",
+    "Residential Land",
     "Commercial Land",
     "Industrial Land",
     "Farmland",
+    "Abadi Land",
     "Land Investment",
     "Area Converter",
   ],
   authors: [{ name: "Land2Land" }],
+  applicationName: "Land2Land",
+  appleWebApp: {
+    capable: true,
+    title: "Land2Land",
+    // "black-translucent" extends content under the iOS status bar and
+    // pairs correctly with viewport-fit=cover for the notch / Dynamic Island.
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   verification: {
     google: "HMLmt_V-xGPk7KOvW60EO-cNggppOdM6OHT47vFLdQM",
   },
   icons: {
-    icon: "/fav.png",
+    icon: [{ url: "/favicon-land2land.jpeg", type: "image/jpeg" }],
+    apple: [{ url: "/favicon-land2land.jpeg", type: "image/jpeg" }],
   },
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://land2land.in",
+    url: "https://land2land.com",
     siteName: "Land2Land",
     title: "Land2Land | Buy & Sell All Types of Land",
     description: "Buy, sell, and invest in agricultural, residential, commercial, industrial and farmland across India.",
@@ -75,38 +89,39 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 5,
-  userScalable: true,
+  maximumScale: 1,
+  userScalable: false,
+  // Extend content under the notch / home indicator so safe-area insets apply
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1a1a" },
+    { media: "(prefers-color-scheme: dark)", color: "#ffffff" },
   ],
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const userAgent = (await headers()).get("user-agent")
+  const isMedianApp = isMedianUserAgent(userAgent)
+
   return (
-    <html lang="en">
+    <html lang="en" className={isMedianApp ? "bg-white median-app" : "bg-white"}>
       <head>
-        {/* CRITICAL: Preload LCP images FIRST - before any other resources */}
-        {/* These must be at the very top of <head> for maximum priority */}
-        {/* Mobile LCP image preload */}
-        <link
-          rel="preload"
-          as="image"
-          href="/_next/image?url=%2Fbanners%2Fhome-mob-banner-1.webp&w=640&q=75"
-          media="(max-width: 767px)"
-          fetchPriority="high"
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || []; function gtag(){window.dataLayer.push(arguments);} gtag('js', new Date());`,
+          }}
         />
-        {/* Desktop LCP image preload */}
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M567H7WM" />
+        <link rel="preconnect" href="https://hebbkx1anhila5yf.public.blob.vercel-storage.com" crossOrigin="anonymous" />
         <link
           rel="preload"
           as="image"
-          href="/_next/image?url=%2Fhome-banner-1.webp&w=1200&q=80"
-          media="(min-width: 768px)"
+          href="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Gemini_Generated_Image_rw1mgrrw1mgrrw1m.png-TArvyfomfQGZQ0NmpoSjfG5V1N3hYV.webp"
+          crossOrigin="anonymous"
           fetchPriority="high"
         />
         
@@ -119,18 +134,18 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "RealEstateAgent",
-              "@id": "https://land2land.in/#organization",
+              "@id": "https://land2land.com/#organization",
               name: "Land2Land",
               alternateName: "Land2Land Real Estate",
-              description: "Premium property marketplace connecting buyers, sellers, and agents in Gurgaon and Delhi NCR",
-              url: "https://land2land.in",
+              description: "Premium property marketplace connecting buyers, sellers, and associates in Gurgaon and Delhi NCR",
+              url: "https://land2land.com",
               logo: {
                 "@type": "ImageObject",
-                url: "https://land2land.in/logo.png",
+                url: "https://land2land.com/logo.png",
                 width: 512,
                 height: 512,
               },
-              image: "https://land2land.in/og-image.png",
+              image: "https://land2land.com/og-image.png",
               telephone: "+91-1244765940",
               priceRange: "$$-$$$$",
               address: {
@@ -187,18 +202,18 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "WebSite",
-              "@id": "https://land2land.in/#website",
-              url: "https://land2land.in",
+              "@id": "https://land2land.com/#website",
+              url: "https://land2land.com",
               name: "Land2Land",
               description: "Find the best property in Gurgaon including flats, plots, villas and commercial spaces",
               publisher: {
-                "@id": "https://land2land.in/#organization"
+                "@id": "https://land2land.com/#organization"
               },
               potentialAction: {
                 "@type": "SearchAction",
                 target: {
                   "@type": "EntryPoint",
-                  urlTemplate: "https://land2land.in/properties?search={search_term_string}"
+                  urlTemplate: "https://land2land.com/properties?search={search_term_string}"
                 },
                 "query-input": "required name=search_term_string"
               },
@@ -225,13 +240,29 @@ export default function RootLayout({
 
               gtag('config', 'GT-TWTD7NL7');
               gtag('config', 'G-5DJ4YE3VTN');
+              gtag('config', 'G-SS0TB16N1B');
             `,
           }}
         />
         {/* ------------------------------------------- */}
 
+        {/* Register service worker for offline support and Play Store quality check */}
+        <Script
+          id="sw-register"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                    .catch(function() {});
+                });
+              }
+            `,
+          }}
+        />
         <HeadTagsInjector />
-        <FrontendLayout>
+        <FrontendLayout isMedianApp={isMedianApp}>
           {children}
         </FrontendLayout>
       </body>

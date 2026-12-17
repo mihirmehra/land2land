@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Package, Users, Star, MessageSquare, Building2, MapPin, Zap, ArrowRight, UserPlus } from "lucide-react"
 import PageHeader from "@/components/dashboard/page-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import AgentSubscriptionAnalytics from "@/components/admin/agent-subscription-analytics"
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState({
@@ -60,7 +61,6 @@ export default function AdminDashboardPage() {
     { label: "Manage Properties", href: "/admin/properties", icon: Package },
     { label: "Manage Leads", href: "/admin/leads", icon: UserPlus },
     { label: "Manage Users", href: "/admin/users", icon: Users },
-    { label: "Homepage Sections", href: "/admin/homepage-sections", icon: Building2 },
   ]
 
   const configurations = [
@@ -101,6 +101,8 @@ export default function AdminDashboardPage() {
           )
         })}
       </div>
+
+      <AgentSubscriptionAnalytics />
 
       {/* Quick Actions and Configuration */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

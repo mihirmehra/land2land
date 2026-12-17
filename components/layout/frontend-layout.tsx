@@ -4,8 +4,14 @@ import type React from "react"
 import { Suspense, lazy } from "react"
 import { usePathname } from "next/navigation"
 import MegaMenuHeader from "./mega-menu-header"
+import MedianAppHeader from "@/components/mobile/median-app-header"
 import NavigationProgress from "./navigation-progress"
 import RoutePrefetcher from "./route-prefetcher"
+import MedianBridge from "@/components/mobile/median-bridge"
+import ConnectivityRecoveryController from "@/components/mobile/connectivity-recovery-controller"
+import AndroidAppDownloadPrompt from "@/components/mobile/android-app-download-prompt"
+import PullToRefresh from "@/components/mobile/pull-to-refresh"
+import PageTransition from "./page-transition"
 import { Toaster } from "@/components/ui/sonner"
 
 // Lazy load non-critical below-fold components
@@ -13,7 +19,7 @@ const Footer = lazy(() => import("./footer"))
 const BottomNav = lazy(() => import("./bottom-nav"))
 const WhatsAppButton = lazy(() => import("@/components/ui/whatsapp-button"))
 
-export default function FrontendLayout({ children }: { children: React.ReactNode }) {
+export default function FrontendLayout({ children, isMedianApp }: { children: React.ReactNode; isMedianApp: boolean }) {
   const pathname = usePathname()
   
   // Check if we're on a dashboard page
@@ -21,24 +27,39 @@ export default function FrontendLayout({ children }: { children: React.ReactNode
                          pathname?.startsWith("/builder") || 
                          pathname?.startsWith("/buyer") || 
                          pathname?.startsWith("/dashboard") ||
-                         pathname?.startsWith("/agent")
+                         pathname?.startsWith("/associate")
   
+  const isAuthPage = pathname?.startsWith("/auth")
+
   // Don't render the mega menu header and footer for dashboard pages
   if (isDashboardPage) {
-    return <>{children}</>
+    return (
+      <>
+        <MedianBridge />
+        {pathname !== "/offline" && <ConnectivityRecoveryController />}
+        <PullToRefresh />
+        {children}
+      </>
+    )
   }
   
   return (
     <>
+      {isMedianApp ? <MedianAppHeader /> : <MegaMenuHeader />}
+      <MedianBridge />
+      <ConnectivityRecoveryController />
+      <PullToRefresh />
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>
       <RoutePrefetcher />
-      <MegaMenuHeader />
-      {children}
-      <Suspense fallback={<div className="min-h-[600px] bg-gradient-to-b from-gray-50 to-white" />}>
-        <Footer />
-      </Suspense>
+      <PageTransition>{children}</PageTransition>
+      {!isAuthPage && !isMedianApp && <AndroidAppDownloadPrompt />}
+      {!isAuthPage && !isMedianApp && (
+        <Suspense fallback={<div className="min-h-[600px] bg-gradient-to-b from-gray-50 to-white" />}>
+          <Footer />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <BottomNav />
       </Suspense>

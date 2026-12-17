@@ -1,6 +1,7 @@
 import { cookies } from "next/headers"
 import { MongoClient, ObjectId } from "mongodb"
 import bcrypt from "bcryptjs"
+import { verifySessionToken } from "@/lib/session-token"
 
 const mongoUrl = process.env.MONGODB_URI || ""
 
@@ -10,7 +11,7 @@ export interface User {
   email: string
   password?: string
   phone_number?: string
-  user_type: "customer" | "agent" | "admin"
+  user_type: "customer" | "associate" | "admin"
   profile_picture?: string
   date_joined: Date
   last_login?: Date
@@ -23,7 +24,8 @@ export async function getCurrentUser(): Promise<User | null> {
 
     if (!token) return null
 
-    const decoded = JSON.parse(Buffer.from(token, "base64").toString())
+    const decoded = verifySessionToken(token)
+    if (!decoded || !ObjectId.isValid(decoded.userId)) return null
 
     const client = new MongoClient(mongoUrl)
     try {
@@ -60,9 +62,9 @@ export async function requireAdmin() {
   return user
 }
 
-export async function requireAgent() {
+export async function requireAssociate() {
   const user = await requireAuth()
-  if (user.user_type !== "agent" && user.user_type !== "admin") {
+  if (user.user_type !== "associate" && user.user_type !== "admin") {
     throw new Error("Forbidden")
   }
   return user

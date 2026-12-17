@@ -11,26 +11,27 @@ import { useGeolocation, type GeoLocation } from "@/hooks/use-geolocation"
 
 const PLACEHOLDER_SUGGESTIONS = [
   "Agricultural land in Punjab",
-  "Residential plot near me",
+  "Residential land near me",
   "1 Acre land in Haryana",
-  "Commercial plot on main road",
+  "Commercial land on main road",
   "Industrial land in Gujarat",
   "Land investment in Rajasthan",
-  "Plot near highway",
+  "Land near highway",
   "Farmland with irrigation",
   "Land under 30 lakh",
-  "Corner plot listings",
+  "Corner land listings",
   "Land with water & electricity",
   "Freehold land for sale",
 ]
 
 const CATEGORIES = [
   { name: "Agricultural Land", icon: MapPin, href: "/land/agricultural", color: "bg-green-500/10 text-green-700" },
-  { name: "Residential Plot", icon: Home, href: "/land/residential-plot", color: "bg-emerald-500/10 text-emerald-700" },
-  { name: "Commercial Plot", icon: Building2, href: "/land/commercial-plot", color: "bg-amber-600/10 text-amber-700" },
+  { name: "Residential Land", icon: Home, href: "/land/residential-plot", color: "bg-emerald-500/10 text-emerald-700" },
+  { name: "Commercial Land", icon: Building2, href: "/land/commercial-plot", color: "bg-amber-600/10 text-amber-700" },
   { name: "Industrial Land", icon: Building2, href: "/land/industrial", color: "bg-blue-500/10 text-blue-700" },
   { name: "Farmland", icon: MapPin, href: "/land/farmland", color: "bg-yellow-500/10 text-yellow-700" },
   { name: "Vacant Land", icon: Home, href: "/land/vacant", color: "bg-cyan-500/10 text-cyan-700" },
+  { name: "Abadi Land", icon: Home, href: "/land/abadi-land", color: "bg-orange-500/10 text-orange-700" },
 ]
 
 // Budget categories for quick selection
@@ -52,11 +53,12 @@ const locations = [
 
 const projectTypes = [
   "Agricultural Land",
-  "Residential Plot",
-  "Commercial Plot",
+  "Residential Land",
+  "Commercial Land",
   "Industrial Land",
   "Farmland",
   "Vacant Land",
+  "Abadi Land",
 ]
 
 const projectStatus = ["Available Now", "Clear Title", "Corner Plot", "High ROI Potential"]
@@ -377,21 +379,21 @@ export default function AdvancedSearch() {
   }
 
   return (
-    <div className="relative -mt-10 z-10 max-w-5xl mx-auto px-4">
+    <div className="relative -mt-10 z-10 max-w-8xl mx-auto px-4">
       {/* Fixed min-height to prevent CLS */}
       <div
         className="bg-white rounded-2xl shadow-2xl overflow-hidden min-h-[220px] md:min-h-[200px]"
         ref={searchRef}
       >
         {/* Main Search Area */}
-        <div className="p-6 md:p-8">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="p-2 rounded-lg bg-primary/10">
+        <div className="p-4 md:p-8">
+          <div className="home-search-intro flex items-center gap-2 mb-3 md:mb-4">
+            <div className="home-search-icon p-2 rounded-lg bg-primary/10">
               <Sparkles className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg md:text-xl font-bold text-foreground">Find Verified Land Across India</h2>
-              <p className="text-xs text-muted-foreground">Explore agricultural, residential, commercial & industrial land with verified ownership records and transparent pricing. Buy and sell directly with confidence.</p>
+              <h2 className="home-search-title text-base md:text-xl font-bold text-foreground">Buy, Sell & Invest in Verified Land Across India with Complete Title Clarity</h2>
+              <p className="home-search-description text-xs text-muted-foreground">Browse thousands of verified agricultural, residential, commercial and industrial properties across India. Compare prices, verify ownership records and connect directly with trusted buyers, sellers and real estate professionals.</p>
             </div>
           </div>
 
@@ -401,6 +403,7 @@ export default function AdvancedSearch() {
               <input
                 ref={inputRef}
                 type="text"
+                aria-label="Search land and properties"
                 placeholder={searchTerm ? "" : `Search "${displayedPlaceholder}|"`}
                 value={searchTerm}
                 onChange={(e) => {

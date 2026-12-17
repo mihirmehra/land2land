@@ -1,0 +1,3352 @@
+# Land2Land — Complete Project Codebase Reference
+
+> Regenerated 2026-12-09 from the current Git-tracked project (previous revision: 2026-12-07). Includes every tracked file and represented folder, static symbol indexes for source modules, and derived indexes for features, page routes, API endpoints, MongoDB collections, and environment variable names. This is not a copy of source bodies or a runtime call graph.
+
+## Scope and inventory
+
+- Git-tracked files: **941** (exact paths from `git ls-files`; previous revision: 904).
+- Directories represented by tracked files: **429**; empty directories are not stored by Git.
+- TypeScript/JavaScript-family modules parsed with TypeScript AST: **689**; parser diagnostics: **0**.
+- Python modules parsed: **3**; Python functions: **1**; PHP modules reviewed: **1** (no function declarations).
+- JavaScript/TypeScript function declarations, function expressions, and arrow callbacks: **4,744**; methods, constructors, and accessors: **8**.
+- App Router pages: **180**; API route handler files: **153** exporting **242** HTTP method handlers; MongoDB collection names referenced by string literal: **45**; environment variable names referenced: **25**.
+- Ignored dependencies, lockfiles, build output, `.git`, local env files (such as `.env.development.local`), and runtime files are excluded. Secrets and source bodies are not copied.
+
+## Project overview
+
+Land2Land is a Next.js App Router property and agricultural land marketplace for India. It combines public discovery and editorial routes with buyer, associate (formerly "agent"), builder, and administrator workspaces, server-side API routes, shared persistence/integration utilities, and a native mobile shell (Median.co iOS/Android wrapper).
+
+### Stack and commands
+
+- **Framework:** Next.js 16 (`16.0.10`) App Router, React 19, TypeScript 5, ES modules (`"type": "module"`).
+- **UI:** Tailwind CSS 4 (`@tailwindcss/postcss`, plus a legacy `tailwind.config.ts`), Radix UI primitives under `components/ui/`, Lucide React icons, Sonner/react-toastify toasts, Embla carousels, Vaul drawers, Recharts, Tiptap 3 rich-text editor.
+- **Data fetching:** SWR on the client; Apollo Client + GraphQL tags for admin blog queries (`app/admin/blog/graphql/queries.ts`).
+- **Persistence:** MongoDB 7 driver (`lib/mongodb.ts`, `lib/db.ts`, `lib/utils-db.ts`), with multi-document transactions for subscriptions, credits, and showcases (`runAgentTransaction`).
+- **Content:** `v0-cms` (Markdown entries in `.v0-cms/guides/`, configured by `v0-cms.config.ts`, read through `lib/cms.ts`) for Haryana land guides; MongoDB-backed blog/news.
+- **Integrations:** ImageKit (media uploads), Nodemailer/SMTP (transactional email templates in `lib/email.ts`), 2factor.in voice-call OTP (`lib/otp.ts`), Firebase/Google and Apple social sign-in (`lib/firebase.ts`, `lib/social-auth.ts`, `app/api/auth/{google,apple}`), Razorpay Orders + signature verification (`lib/razorpay.ts`), OneSignal web push, Median native bridge (`lib/median.ts`, `lib/median-server.ts`), Vercel Analytics.
+- **Documents/files:** PDFKit (showcase brochures), `qrcode` (showcase QR codes), `xlsx` + `csv-parse` (admin import/export), `sharp`.
+- **Validation:** Zod 4 schemas (`lib/schemas.ts`), React Hook Form + resolvers, property required-field validation (`lib/property-validation.ts`), safe redirect targets (`lib/safe-internal-href.ts`), link validation (`lib/link-validator.ts`, tests in `lib/link-validator.test.ts`).
+- **Package scripts:** `pnpm dev`, `pnpm build`, `pnpm start`, `pnpm lint`, `pnpm clean-install`.
+- **Routing/configuration:** App Router files under `app/`; root behavior includes `middleware.ts`, `next.config.mjs`, `tsconfig.json`, `tailwind.config.ts`, `postcss.config.mjs`, `components.json` (shadcn), `v0-cms.config.ts`, and `.htaccess` (legacy host rules).
+
+### Authentication and roles
+
+- Sessions are an HMAC-SHA256 signed token (`lib/session-token.ts`: `createSessionToken`, `verifySessionToken`) stored in the `auth_token` cookie and keyed by `AUTH_SECRET` (falls back to `MONGODB_URI` when unset).
+- `lib/auth.ts` exposes `getCurrentUser`, `requireAuth`, `requireAdmin`, `requireAssociate`, `hashPassword`, and `verifyPassword` (bcryptjs). `user_type` values are `customer` (buyer), `associate`, and `admin`; builder routes exist alongside.
+- Sign-in methods: email + password (`/api/auth/login`, `/api/auth/register`), buyer quick registration (`/api/auth/buyer-quick-register`), Google/Apple social sign-in (`/api/auth/google`, `/api/auth/apple`, native via Median), phone OTP verification (`/api/otp/send`, `/api/otp/verify`). `dashboardPathFor(userType)` picks the post-login workspace.
+- Account deletion: `/account/delete` page and `/api/auth/delete-account`.
+
+### Middleware and response headers
+
+- `middleware.ts` (matcher `/properties/:path*`, `/blog`, `/blog/:path*`):
+  - 301 `/blog/*` → `/blogs/*` (query string dropped).
+  - 301 strips query strings from property detail URLs `/properties/{residential|commercial|plots}/{slug}`.
+  - 301 legacy single-segment URLs `/properties/{slug}` → `/properties/{type}/{slug}` using `/api/properties/type-lookup/[slug]` (falls back to `residential`).
+  - Passes through `category`, `location`, `types`, `preview`, and `reviews` sub-routes.
+- `next.config.mjs` `headers()`: `no-store` caching for `/api/*`; private, `Vary: Cookie` caching for `/api/auth/*` and every workspace (`/admin`, `/associate`, `/buyer`, `/builder`, `/dashboard`); immutable one-year caching for `/banners/*` and `home-banner-*` assets.
+
+### Feature domains
+
+- **Public marketplace:** property search (text and voice via `/api/search/voice`, `hooks/use-voice-search.ts`), property details/previews/reviews, residential/commercial/plots/office-space listings, land types (`/land/[type]`), farms, locations and state pages, developers/projects, investments, portfolio, contact, quote, sell, services, career, pricing, and legal/agreement pages.
+- **Land guides (new CMS):** `/guides`, `/guides/[state]`, `/guides/[state]/[policy]` combine static state/policy data (`lib/land-guides.ts`) with published v0-cms Markdown entries (`cms.getEntries("guides")`, `cms.getEntry`). Current entries: Bhu Naksha, buying agricultural land, Gurgaon circle rates, Intkal (mutation), Jamabandi Nakal, and non-farmer agricultural land purchase in Haryana. Rendered with `components/guides/guide-article-card.tsx`.
+- **Tools:** area converter, bigha-to-acre, Gurugram master plan.
+- **Editorial:** blogs (`/blogs`, with `/blog` redirect and preview route), news, property auto-linking in posts (`lib/blog-auto-link.ts`, `/api/admin/blog/auto-link`), JSON-LD schema generation (`lib/schema-markup-generator.ts`, `components/seo/*`), admin-managed head tags and SEO pages.
+- **Buyer workspace (`/buyer`):** inquiries, messages and replies, saved properties, favorites, profile, settings.
+- **Associate workspace (`/associate`, legacy `/agent`):** dashboard, listings (create/edit with required-field validation), leads, RERA requests, reviews, tickets, profile, subscription, rewards, and digital showcases.
+- **Builder workspace (`/builder`):** analytics, leads, messages, properties, profile, settings.
+- **Admin workspace (`/admin`):** properties and review queue, categories, amenities, facilities, locations, states, developers, blog/news, homepage sections, head tags, SEO, import/export, users, associates/agents (credits, subscription, analytics), leads (assign/notes), contacts, quotes, messages, reviews, tickets (reply), RERA requests, subscription plans, reward center (manual + automatic tasks, redemptions), welcome benefit settings, and showcase management.
+- **Subscriptions and paid plans:** `lib/agent-subscriptions.ts` manages plans, subscriptions, credit lots, quota transactions, payments, and admin activity (collections in `SUBSCRIPTION_COLLECTIONS`: `subscription_plans`, `agent_subscriptions`, `agent_credit_lots`, `agent_quota_transactions`, `agent_subscription_payments`, `admin_activity_logs`). Public plan catalog: `/api/subscription/plans` (plan codes `starter`, `growth`, `pro`, `business`, `premium`, `enterprise`), rendered by `components/pricing/showcase-plans.tsx`.
+- **Razorpay checkout:** `/api/agent/subscription/checkout` creates a server-priced Razorpay order for a paid plan; `/api/agent/subscription/checkout/verify` verifies the checkout signature, re-fetches the captured payment, checks it matches the stored order, and activates the plan. Requires `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` (see `.env.example`).
+- **Digital showcases:** associates spend showcase credits to publish a single-listing microsite at `/showcase/[slug]` (`lib/digital-showcases.ts` → `getPublicShowcase`, `listingIsPublic`). Downloadable PDF brochure (`/api/showcase/[slug]/brochure`, Node runtime) and QR code PNG (`/api/showcase/[slug]/qr`). Associates manage them in `components/associate/digital-showcases-panel.tsx` via `/api/associate/showcases`; admins audit and toggle settings in `/admin/showcases` (`components/admin/showcase-management-page.tsx`, `/api/admin/showcases`, audit reason required). Collections: `digital_showcases` (unique `listing_id` and `slug`), `showcase_credit_transactions` (idempotency key), `showcase_site_settings`.
+- **Rewards:** manual reward tasks/submissions/redemptions (`lib/reward-system.ts`) and automatic rewards (`lib/automatic-rewards.ts`, task keys `profile_complete`, `profile_photo`, `verify_mobile`, `rera_approved`, `first_listing_approved`) credited by events.
+- **Welcome benefit:** admin-configurable sign-up benefit for new associates (`/admin/rewards/welcome-benefit`, `/api/admin/welcome-benefit-settings`, collection `welcome_benefit_settings`: enabled flag, photo requirement, 1–365 day validity), applied at registration (`/api/auth/register`, `components/forms/associate-register-form.tsx`) and announced by `components/associate/welcome-benefit-dialog.tsx`.
+- **In-app notifications:** `lib/notifications.ts` (`createUserNotification`, `notifyRoleUsers`, `ensureNotificationIndexes`, collection `notifications`) is called from property, review, enquiry, message, subscription, and reward flows. `/api/notifications` (GET list, PATCH mark-all) and `/api/notifications/[id]` (PATCH one) back `components/mobile/median-notification-center.tsx`.
+- **Mobile app shell (Median):** platform detection (`detectPlatform`, `useAppPlatform`, `isMedianUserAgent`), native header/home/property feed/popular locations, promo carousel, pull-to-refresh, Android download prompt, OneSignal push, and offline handling: `/offline` page, `components/mobile/offline-connection-screen.tsx`, and `components/mobile/connectivity-recovery-controller.tsx`, which probe `/api/health` to recover. Deep-link files served by `/api/well-known/apple-app-site-association` and `/api/well-known/assetlinks`.
+- **Operations:** `/api/health` liveness probe, `/api/upload` and `/api/imagekit-auth` uploads, `/api/reports`, admin import/export with validation and samples (`lib/import-export.ts`), slug regeneration (`/api/admin/properties/regenerate-slugs`), `test-db-connection.ts`, and maintenance scripts in `scripts/`.
+- **SEO/PWA:** `app/robots.ts`, `app/manifest.ts`, `llms.txt`, `site-map` page, Google site verification HTML, breadcrumb/FAQ/real-estate JSON-LD.
+
+## Changes since the previous revision (2026-12-07)
+
+- **37** tracked files added and **0** removed. All existing rows were refreshed (sizes, line counts, imports, exports, function signatures, and line numbers).
+- New sections in this revision: authentication and roles, middleware and response headers, page route index, API endpoint index, MongoDB collection index, and environment variable index.
+
+| Added file | Role |
+|---|---|
+| `.env.example` | Environment variable template (placeholder values only) |
+| `.v0-cms/guides/bhu-naksha-haryana.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `.v0-cms/guides/buy-agricultural-land-haryana.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `.v0-cms/guides/gurgaon-circle-rates.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `.v0-cms/guides/intkal-haryana.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `.v0-cms/guides/jamabandi-nakal-haryana.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `.v0-cms/guides/non-farmer-agricultural-land-haryana.md` | v0-cms Markdown content entry (Haryana land guides collection) |
+| `app/admin/rewards/welcome-benefit/page.tsx` | Next.js App Router page and route implementation |
+| `app/admin/showcases/page.tsx` | Next.js App Router page and route implementation |
+| `app/api/admin/showcases/route.ts` | Next.js App Router API route handler |
+| `app/api/admin/welcome-benefit-settings/route.ts` | Next.js App Router API route handler |
+| `app/api/agent/subscription/checkout/verify/route.ts` | Next.js App Router API route handler |
+| `app/api/associate/showcases/route.ts` | Next.js App Router API route handler |
+| `app/api/health/route.ts` | Next.js App Router API route handler |
+| `app/api/notifications/[id]/route.ts` | Next.js App Router API route handler |
+| `app/api/notifications/route.ts` | Next.js App Router API route handler |
+| `app/api/showcase/[slug]/brochure/route.ts` | Next.js App Router API route handler |
+| `app/api/showcase/[slug]/qr/route.ts` | Next.js App Router API route handler |
+| `app/api/subscription/plans/route.ts` | Next.js App Router API route handler |
+| `app/showcase/[slug]/page.tsx` | Next.js App Router page and route implementation |
+| `components/admin/showcase-management-page.tsx` | Reusable UI or feature component |
+| `components/associate/digital-showcases-panel.tsx` | Reusable UI or feature component |
+| `components/associate/welcome-benefit-dialog.tsx` | Reusable UI or feature component |
+| `components/guides/guide-article-card.tsx` | Reusable UI or feature component |
+| `components/icons/property-category-icons.tsx` | Reusable UI or feature component |
+| `components/mobile/connectivity-recovery-controller.tsx` | Reusable UI or feature component |
+| `components/mobile/median-notification-center.tsx` | Reusable UI or feature component |
+| `components/mobile/median-promo-carousel.tsx` | Reusable UI or feature component |
+| `components/mobile/offline-connection-screen.tsx` | Reusable UI or feature component |
+| `components/pricing/showcase-plans.tsx` | Reusable UI or feature component |
+| `lib/cms.ts` | Shared server, data, validation, or utility module |
+| `lib/digital-showcases.ts` | Shared server, data, validation, or utility module |
+| `lib/notifications.ts` | Shared server, data, validation, or utility module |
+| `lib/property-validation.ts` | Shared server, data, validation, or utility module |
+| `lib/razorpay.ts` | Shared server, data, validation, or utility module |
+| `lib/safe-internal-href.ts` | Shared server, data, validation, or utility module |
+| `v0-cms.config.ts` | v0-cms collection configuration |
+
+## Page route index
+
+Every `page.tsx` under `app/`, mapped to its URL. **Rendering** is `client` when the file starts with `"use client"`, otherwise a Server Component. **Metadata** shows whether the page itself exports `metadata` or `generateMetadata` (a parent layout may also supply metadata). ★ marks routes added since the previous revision.
+
+| URL | File | Rendering | Metadata |
+|---|---|---|---|
+| `/` | `app/page.tsx` | server | — |
+| `/[slug]` | `app/[slug]/page.tsx` | client | — |
+| `/about` | `app/about/page.tsx` | server | metadata |
+| `/account/delete` | `app/account/delete/page.tsx` | server | metadata |
+| `/admin` | `app/admin/page.tsx` | server | — |
+| `/admin/agents` | `app/admin/agents/page.tsx` | server | metadata |
+| `/admin/agents/[id]` | `app/admin/agents/[id]/page.tsx` | server | metadata |
+| `/admin/amenities` | `app/admin/amenities/page.tsx` | client | — |
+| `/admin/amenities/[id]/edit` | `app/admin/amenities/[id]/edit/page.tsx` | client | — |
+| `/admin/amenities/new` | `app/admin/amenities/new/page.tsx` | client | — |
+| `/admin/blog` | `app/admin/blog/page.tsx` | server | metadata |
+| `/admin/blog/[id]/edit` | `app/admin/blog/[id]/edit/page.tsx` | server | metadata |
+| `/admin/blog/new` | `app/admin/blog/new/page.tsx` | server | metadata |
+| `/admin/categories` | `app/admin/categories/page.tsx` | client | — |
+| `/admin/categories/[id]/edit` | `app/admin/categories/[id]/edit/page.tsx` | client | — |
+| `/admin/categories/new` | `app/admin/categories/new/page.tsx` | client | — |
+| `/admin/contacts` | `app/admin/contacts/page.tsx` | server | metadata |
+| `/admin/dashboard` | `app/admin/dashboard/page.tsx` | client | — |
+| `/admin/developers` | `app/admin/developers/page.tsx` | client | — |
+| `/admin/developers/[id]/edit` | `app/admin/developers/[id]/edit/page.tsx` | client | — |
+| `/admin/developers/new` | `app/admin/developers/new/page.tsx` | client | — |
+| `/admin/facilities` | `app/admin/facilities/page.tsx` | client | — |
+| `/admin/facilities/[id]/edit` | `app/admin/facilities/[id]/edit/page.tsx` | client | — |
+| `/admin/facilities/new` | `app/admin/facilities/new/page.tsx` | client | — |
+| `/admin/head-tags` | `app/admin/head-tags/page.tsx` | client | — |
+| `/admin/homepage-sections` | `app/admin/homepage-sections/page.tsx` | client | — |
+| `/admin/homepage-sections/[id]` | `app/admin/homepage-sections/[id]/page.tsx` | server | — |
+| `/admin/import-export` | `app/admin/import-export/page.tsx` | client | — |
+| `/admin/leads` | `app/admin/leads/page.tsx` | server | metadata |
+| `/admin/locations` | `app/admin/locations/page.tsx` | client | — |
+| `/admin/locations/[id]/edit` | `app/admin/locations/[id]/edit/page.tsx` | client | — |
+| `/admin/locations/new` | `app/admin/locations/new/page.tsx` | client | — |
+| `/admin/login` | `app/admin/login/page.tsx` | server | metadata |
+| `/admin/messages` | `app/admin/messages/page.tsx` | server | metadata |
+| `/admin/properties` | `app/admin/properties/page.tsx` | client | — |
+| `/admin/properties/[id]/edit` | `app/admin/properties/[id]/edit/page.tsx` | client | — |
+| `/admin/properties/new` | `app/admin/properties/new/page.tsx` | client | — |
+| `/admin/properties/review` | `app/admin/properties/review/page.tsx` | client | — |
+| `/admin/quotes` | `app/admin/quotes/page.tsx` | server | metadata |
+| `/admin/register` | `app/admin/register/page.tsx` | server | metadata |
+| `/admin/rera-requests` | `app/admin/rera-requests/page.tsx` | client | — |
+| `/admin/rera-requests/[id]` | `app/admin/rera-requests/[id]/page.tsx` | client | — |
+| `/admin/reviews` | `app/admin/reviews/page.tsx` | client | — |
+| `/admin/reward-center` | `app/admin/reward-center/page.tsx` | client | — |
+| `/admin/reward-center/automatic` | `app/admin/reward-center/automatic/page.tsx` | client | — |
+| `/admin/rewards` | `app/admin/rewards/page.tsx` | client | — |
+| `/admin/rewards/welcome-benefit` ★ | `app/admin/rewards/welcome-benefit/page.tsx` | client | — |
+| `/admin/seo` | `app/admin/seo/page.tsx` | client | — |
+| `/admin/seo/pages/[id]/edit` | `app/admin/seo/pages/[id]/edit/page.tsx` | client | — |
+| `/admin/seo/pages/new` | `app/admin/seo/pages/new/page.tsx` | client | — |
+| `/admin/showcases` ★ | `app/admin/showcases/page.tsx` | server | — |
+| `/admin/states` | `app/admin/states/page.tsx` | client | — |
+| `/admin/states/[id]/edit` | `app/admin/states/[id]/edit/page.tsx` | client | — |
+| `/admin/states/new` | `app/admin/states/new/page.tsx` | client | — |
+| `/admin/subscription-plans` | `app/admin/subscription-plans/page.tsx` | server | metadata |
+| `/admin/tickets` | `app/admin/tickets/page.tsx` | client | — |
+| `/admin/tickets/[id]` | `app/admin/tickets/[id]/page.tsx` | client | — |
+| `/admin/tickets/[id]/reply` | `app/admin/tickets/[id]/reply/page.tsx` | client | — |
+| `/admin/users` | `app/admin/users/page.tsx` | client | — |
+| `/agent/dashboard` | `app/agent/dashboard/page.tsx` | client | — |
+| `/agent/leads` | `app/agent/leads/page.tsx` | server | metadata |
+| `/agent/login` | `app/agent/login/page.tsx` | server | metadata |
+| `/agent/profile` | `app/agent/profile/page.tsx` | client | — |
+| `/agent/properties` | `app/agent/properties/page.tsx` | client | — |
+| `/agent/properties/[id]/edit` | `app/agent/properties/[id]/edit/page.tsx` | client | — |
+| `/agent/properties/new` | `app/agent/properties/new/page.tsx` | client | — |
+| `/agent/register` | `app/agent/register/page.tsx` | server | metadata |
+| `/agent/rera` | `app/agent/rera/page.tsx` | client | — |
+| `/agent/rera/[id]` | `app/agent/rera/[id]/page.tsx` | client | — |
+| `/agent/rera/new` | `app/agent/rera/new/page.tsx` | client | — |
+| `/agent/reviews` | `app/agent/reviews/page.tsx` | client | — |
+| `/agent/subscription` | `app/agent/subscription/page.tsx` | server | metadata |
+| `/agent/tickets` | `app/agent/tickets/page.tsx` | client | — |
+| `/agent/tickets/[id]` | `app/agent/tickets/[id]/page.tsx` | client | — |
+| `/agreements/buyer-advisory` | `app/agreements/buyer-advisory/page.tsx` | server | metadata |
+| `/agreements/channel-partner` | `app/agreements/channel-partner/page.tsx` | server | metadata |
+| `/agreements/enquiry-form-terms` | `app/agreements/enquiry-form-terms/page.tsx` | server | metadata |
+| `/agreements/seller-mandate` | `app/agreements/seller-mandate/page.tsx` | server | metadata |
+| `/area-converter` | `app/area-converter/page.tsx` | client | — |
+| `/associate/dashboard` | `app/associate/dashboard/page.tsx` | client | — |
+| `/associate/leads` | `app/associate/leads/page.tsx` | server | metadata |
+| `/associate/login` | `app/associate/login/page.tsx` | server | metadata |
+| `/associate/profile` | `app/associate/profile/page.tsx` | client | — |
+| `/associate/properties` | `app/associate/properties/page.tsx` | client | — |
+| `/associate/properties/[id]/edit` | `app/associate/properties/[id]/edit/page.tsx` | client | — |
+| `/associate/properties/new` | `app/associate/properties/new/page.tsx` | client | — |
+| `/associate/register` | `app/associate/register/page.tsx` | server | metadata |
+| `/associate/rera` | `app/associate/rera/page.tsx` | client | — |
+| `/associate/rera/[id]` | `app/associate/rera/[id]/page.tsx` | client | — |
+| `/associate/rera/new` | `app/associate/rera/new/page.tsx` | client | — |
+| `/associate/reviews` | `app/associate/reviews/page.tsx` | client | — |
+| `/associate/rewards` | `app/associate/rewards/page.tsx` | client | — |
+| `/associate/subscription` | `app/associate/subscription/page.tsx` | server | metadata |
+| `/associate/tickets` | `app/associate/tickets/page.tsx` | client | — |
+| `/associate/tickets/[id]` | `app/associate/tickets/[id]/page.tsx` | client | — |
+| `/auth/login` | `app/auth/login/page.tsx` | server | metadata |
+| `/auth/register` | `app/auth/register/page.tsx` | server | metadata |
+| `/bigha-to-acre` | `app/bigha-to-acre/page.tsx` | server | metadata |
+| `/blog` | `app/blog/page.tsx` | server | metadata |
+| `/blog/[slug]` | `app/blog/[slug]/page.tsx` | server | generateMetadata |
+| `/blog/preview/[slug]` | `app/blog/preview/[slug]/page.tsx` | server | — |
+| `/blogs` | `app/blogs/page.tsx` | server | metadata |
+| `/blogs/[slug]` | `app/blogs/[slug]/page.tsx` | server | generateMetadata |
+| `/builder` | `app/builder/page.tsx` | client | — |
+| `/builder/analytics` | `app/builder/analytics/page.tsx` | client | — |
+| `/builder/leads` | `app/builder/leads/page.tsx` | client | — |
+| `/builder/messages` | `app/builder/messages/page.tsx` | client | — |
+| `/builder/profile` | `app/builder/profile/page.tsx` | client | — |
+| `/builder/properties` | `app/builder/properties/page.tsx` | client | — |
+| `/builder/settings` | `app/builder/settings/page.tsx` | client | — |
+| `/buy` | `app/buy/page.tsx` | server | — |
+| `/buyer` | `app/buyer/page.tsx` | client | — |
+| `/buyer/inquiries` | `app/buyer/inquiries/page.tsx` | client | — |
+| `/buyer/messages` | `app/buyer/messages/page.tsx` | client | — |
+| `/buyer/profile` | `app/buyer/profile/page.tsx` | client | — |
+| `/buyer/saved-properties` | `app/buyer/saved-properties/page.tsx` | client | — |
+| `/buyer/settings` | `app/buyer/settings/page.tsx` | client | — |
+| `/career` | `app/career/page.tsx` | server | metadata |
+| `/contact` | `app/contact/page.tsx` | server | metadata |
+| `/cookie-policy` | `app/cookie-policy/page.tsx` | server | metadata |
+| `/dashboard` | `app/dashboard/page.tsx` | server | — |
+| `/developer/[slug]` | `app/developer/[slug]/page.tsx` | client | — |
+| `/developers` | `app/developers/page.tsx` | client | — |
+| `/disclaimer` | `app/disclaimer/page.tsx` | server | metadata |
+| `/farms` | `app/farms/page.tsx` | client | — |
+| `/favorites` | `app/favorites/page.tsx` | client | — |
+| `/find-agent` | `app/find-agent/page.tsx` | client | — |
+| `/find-associate` | `app/find-associate/page.tsx` | client | — |
+| `/grievance-redressal` | `app/grievance-redressal/page.tsx` | server | metadata |
+| `/guides` | `app/guides/page.tsx` | server | metadata |
+| `/guides/[state]` | `app/guides/[state]/page.tsx` | server | generateMetadata · generateStaticParams |
+| `/guides/[state]/[policy]` | `app/guides/[state]/[policy]/page.tsx` | server | generateMetadata · generateStaticParams |
+| `/gurugram-master-plan` | `app/gurugram-master-plan/page.tsx` | server | metadata |
+| `/how-it-works` | `app/how-it-works/page.tsx` | server | metadata |
+| `/investments` | `app/investments/page.tsx` | client | — |
+| `/land/[type]` | `app/land/[type]/page.tsx` | server | generateMetadata · generateStaticParams |
+| `/location/[slug]` | `app/location/[slug]/page.tsx` | client | — |
+| `/messages` | `app/messages/page.tsx` | client | — |
+| `/news` | `app/news/page.tsx` | client | — |
+| `/news/[slug]` | `app/news/[slug]/page.tsx` | client | — |
+| `/office-space` | `app/office-space/page.tsx` | client | — |
+| `/office-space/[slug]` | `app/office-space/[slug]/page.tsx` | server | generateMetadata |
+| `/offline` | `app/offline/page.tsx` | server | — |
+| `/portfolio` | `app/portfolio/page.tsx` | server | metadata |
+| `/pricing` | `app/pricing/page.tsx` | server | metadata |
+| `/privacy-policy` | `app/privacy-policy/page.tsx` | server | metadata |
+| `/properties` | `app/properties/page.tsx` | client | — |
+| `/properties/[id]` | `app/properties/[id]/page.tsx` | server | generateMetadata |
+| `/properties/[id]/preview` | `app/properties/[id]/preview/page.tsx` | client | — |
+| `/properties/[id]/reviews` | `app/properties/[id]/reviews/page.tsx` | client | — |
+| `/properties/category/[category]` | `app/properties/category/[category]/page.tsx` | client | — |
+| `/properties/commercial` | `app/properties/commercial/page.tsx` | client | — |
+| `/properties/commercial/[slug]` | `app/properties/commercial/[slug]/page.tsx` | server | generateMetadata |
+| `/properties/location/[state]` | `app/properties/location/[state]/page.tsx` | client | — |
+| `/properties/plots` | `app/properties/plots/page.tsx` | client | — |
+| `/properties/plots/[slug]` | `app/properties/plots/[slug]/page.tsx` | server | generateMetadata |
+| `/properties/residential` | `app/properties/residential/page.tsx` | client | — |
+| `/properties/residential/[slug]` | `app/properties/residential/[slug]/page.tsx` | server | generateMetadata |
+| `/properties/types/[type]` | `app/properties/types/[type]/page.tsx` | client | — |
+| `/property-management` | `app/property-management/page.tsx` | client | — |
+| `/quote` | `app/quote/page.tsx` | server | metadata |
+| `/search` | `app/search/page.tsx` | client | — |
+| `/sell` | `app/sell/page.tsx` | client | — |
+| `/services` | `app/services/page.tsx` | server | metadata |
+| `/services/advisory` | `app/services/advisory/page.tsx` | server | metadata |
+| `/services/after-sales` | `app/services/after-sales/page.tsx` | server | metadata |
+| `/services/builder-partnerships` | `app/services/builder-partnerships/page.tsx` | server | metadata |
+| `/services/commercial` | `app/services/commercial/page.tsx` | server | metadata |
+| `/services/home-loans` | `app/services/home-loans/page.tsx` | server | metadata |
+| `/services/investment` | `app/services/investment/page.tsx` | server | metadata |
+| `/services/legal` | `app/services/legal/page.tsx` | server | metadata |
+| `/services/nri` | `app/services/nri/page.tsx` | server | metadata |
+| `/showcase/[slug]` ★ | `app/showcase/[slug]/page.tsx` | server | generateMetadata |
+| `/site-map` | `app/site-map/page.tsx` | server | metadata |
+| `/state-land-portals` | `app/state-land-portals/page.tsx` | server | metadata |
+| `/subscription` | `app/subscription/page.tsx` | server | metadata |
+| `/sunteck-beach-residences` | `app/sunteck-beach-residences/page.tsx` | client | — |
+| `/terms-and-conditions` | `app/terms-and-conditions/page.tsx` | server | metadata |
+| `/tools/emi-calculator` | `app/tools/emi-calculator/page.tsx` | client | — |
+| `/tools/qr-generator` | `app/tools/qr-generator/page.tsx` | client | — |
+
+## API endpoint index
+
+Every `route.ts` under `app/api/`. **Methods** are the exported handlers. **Access** is a static heuristic from role checks (`user_type` comparisons, `requireAdmin`, `requireAssociate`, `getCurrentUser`, session cookie reads); always confirm authorization in the handler itself. **Collections** are MongoDB collection names referenced directly in the handler (shared `lib/` helpers may touch more). ★ marks endpoints added since the previous revision.
+
+| Endpoint | Methods | Access (heuristic) | Flags | Collections used directly |
+|---|---|---|---|---|
+| `/api/admin/agents` | GET | admin, associate | force-dynamic | `agent_subscriptions`, `users` |
+| `/api/admin/agents/[id]` | GET, PATCH | admin | force-dynamic | — |
+| `/api/admin/agents/[id]/credits` | POST | admin | force-dynamic | — |
+| `/api/admin/agents/[id]/subscription` | POST | admin | force-dynamic | — |
+| `/api/admin/agents/analytics` | GET | admin, associate | force-dynamic | `users`, `listings` |
+| `/api/admin/amenities` | GET, POST | admin | — | `amenities` |
+| `/api/admin/amenities/[id]` | GET, PUT, DELETE | admin | — | `amenities` |
+| `/api/admin/automatic-reward-tasks` | GET, POST | admin, associate | force-dynamic | `automatic_reward_tasks`, `automatic_reward_completions`, `users`, `reward_transactions` |
+| `/api/admin/automatic-reward-tasks/[id]` | PATCH | admin, associate | — | `automatic_reward_tasks`, `admin_activity` |
+| `/api/admin/blog/auto-link` | POST | admin | — | — |
+| `/api/admin/blog/categories` | GET, POST, DELETE | admin | — | `blog_categories` |
+| `/api/admin/blog/keywords` | GET, POST | admin | — | `blog_posts`, `blog_keywords` |
+| `/api/admin/blog/posts` | GET, POST | admin | — | `blog_posts` |
+| `/api/admin/blog/posts/[id]` | GET, PUT, DELETE | admin | — | `blog_posts` |
+| `/api/admin/blog/tags` | GET, POST | admin | — | `blog_posts`, `blog_tags` |
+| `/api/admin/buyer-messages` | GET | admin | — | `buyer_messages` |
+| `/api/admin/buyer-messages/[id]` | GET, PATCH | admin | — | `buyer_messages` |
+| `/api/admin/categories` | GET, POST | admin | — | `categories` |
+| `/api/admin/categories/[id]` | GET, PUT, DELETE | admin | — | `categories` |
+| `/api/admin/contacts` | GET | admin | — | `contacts` |
+| `/api/admin/developers` | GET, POST | admin | force-dynamic | `sellers` |
+| `/api/admin/developers/[id]` | GET, PUT, DELETE | admin | force-dynamic | `sellers` |
+| `/api/admin/facilities` | GET, POST | admin | — | `facilities` |
+| `/api/admin/facilities/[id]` | GET, PUT, DELETE | admin | — | `facilities` |
+| `/api/admin/head-tags` | GET, POST | public (no session check detected) | — | `head_tags` |
+| `/api/admin/head-tags/[id]` | GET, PUT, DELETE | public (no session check detected) | — | `head_tags` |
+| `/api/admin/homepage-sections` | GET, POST | admin | — | — |
+| `/api/admin/homepage-sections/[id]` | GET, PUT, PATCH, DELETE | admin | — | — |
+| `/api/admin/homepage-sections/[id]/properties` | POST, DELETE | admin | — | — |
+| `/api/admin/homepage-sections/initialize` | POST | admin | — | — |
+| `/api/admin/import-export/export` | GET | admin | — | — |
+| `/api/admin/import-export/import` | POST | admin | — | `listings` |
+| `/api/admin/import-export/samples` | GET | admin | — | — |
+| `/api/admin/import-export/validate` | POST | admin | — | — |
+| `/api/admin/leads` | GET, POST | admin, associate | — | `leads`, `listings` |
+| `/api/admin/leads/[id]` | GET, PUT, DELETE | admin | — | `leads`, `listings`, `users` |
+| `/api/admin/leads/[id]/assign` | POST, DELETE | admin, associate | — | `users`, `leads` |
+| `/api/admin/leads/[id]/notes` | POST | admin, associate | — | `leads` |
+| `/api/admin/locations` | GET, POST | admin | — | `locations` |
+| `/api/admin/locations/[id]` | GET, PUT, DELETE | admin | — | `locations` |
+| `/api/admin/news` | GET, POST, PUT | admin | — | `news` |
+| `/api/admin/news/[id]` | GET, PUT, DELETE | admin | — | `news` |
+| `/api/admin/properties` | GET, POST | admin, associate | force-dynamic | `listings`, `users` |
+| `/api/admin/properties/[id]` | GET, PUT, DELETE | admin, associate | force-dynamic | `listings`, `users` |
+| `/api/admin/properties/[id]/review` | POST | admin | force-dynamic | — |
+| `/api/admin/properties/regenerate-slugs` | POST | admin | — | `listings` |
+| `/api/admin/properties/review` | GET | admin | force-dynamic | `listings` |
+| `/api/admin/quotes` | GET | admin | — | `quotes` |
+| `/api/admin/rera-requests` | GET | admin | force-dynamic | — |
+| `/api/admin/rera-requests/[id]` | GET, PATCH | admin | force-dynamic | — |
+| `/api/admin/reviews` | GET | admin | — | `reviews` |
+| `/api/admin/reviews/[id]` | PUT, DELETE | admin | — | `reviews`, `admin_activity` |
+| `/api/admin/reward-accounts` | GET, PATCH | admin, associate | force-dynamic | `users` |
+| `/api/admin/reward-redemptions` | GET, PATCH | admin | force-dynamic | `reward_redemptions`, `agent_reward_accounts`, `reward_transactions`, `admin_activity` |
+| `/api/admin/reward-settings` | GET, PUT | admin | force-dynamic | `admin_activity` |
+| `/api/admin/reward-submissions` | GET, PATCH | admin | force-dynamic | `reward_task_submissions` |
+| `/api/admin/reward-tasks` | GET, POST | admin | force-dynamic | `reward_tasks`, `admin_activity` |
+| `/api/admin/reward-tasks/[id]` | PATCH | admin | — | `reward_tasks`, `admin_activity` |
+| `/api/admin/seo/pages` | GET, POST | admin | — | `seo_pages` |
+| `/api/admin/seo/pages/[id]` | GET, PUT, DELETE | admin | — | `seo_pages` |
+| `/api/admin/seo/stats` | GET | admin | — | `blog_posts`, `listings` |
+| `/api/admin/showcases` ★ | GET, PATCH | admin | force-dynamic | `digital_showcases`, `showcase_credit_transactions`, `showcase_site_settings`, `agent_subscriptions`, `admin_activity_logs` |
+| `/api/admin/states` | GET, POST | admin | — | `states` |
+| `/api/admin/states/[id]` | GET, PUT, DELETE | admin | — | `states` |
+| `/api/admin/subscription-plans` | GET, POST | admin | force-dynamic | `subscription_plans` |
+| `/api/admin/subscription-plans/[id]` | PATCH, DELETE | admin | force-dynamic | `subscription_plans` |
+| `/api/admin/subscription-plans/initialize` | POST | admin | force-dynamic | — |
+| `/api/admin/tickets` | GET | admin | — | `tickets` |
+| `/api/admin/tickets/[id]` | GET | admin | — | `tickets` |
+| `/api/admin/tickets/[id]/reply` | POST | admin | — | `tickets` |
+| `/api/admin/users` | GET, POST, DELETE | admin, associate, buyer/customer, builder | — | `users` |
+| `/api/admin/welcome-benefit-settings` ★ | GET, PUT | admin | force-dynamic | `welcome_benefit_settings`, `admin_activity` |
+| `/api/agent/leads` | GET | admin, associate | — | `leads` |
+| `/api/agent/leads/[id]` | GET, PUT | admin, associate | — | `leads`, `listings` |
+| `/api/agent/profile` | PUT | signed-in session | — | `users` |
+| `/api/agent/properties` | GET, POST | admin, associate | — | `listings` |
+| `/api/agent/properties/[id]` | GET, PUT, DELETE | admin, associate | — | `listings` |
+| `/api/agent/rera-requests` | GET, POST | admin, associate | force-dynamic | — |
+| `/api/agent/rera-requests/[id]` | GET, PATCH | admin, associate | force-dynamic | — |
+| `/api/agent/subscription` | GET | associate | force-dynamic | — |
+| `/api/agent/subscription/checkout` | POST | associate | force-dynamic | — |
+| `/api/agent/subscription/checkout/verify` ★ | POST | associate | force-dynamic | — |
+| `/api/agent/subscription/plans` | GET | associate | force-dynamic | `subscription_plans` |
+| `/api/agent/tickets` | GET, POST | associate | — | `tickets` |
+| `/api/agent/tickets/[id]` | GET, POST | associate | — | `tickets` |
+| `/api/agents` | GET | associate | force-dynamic | `users` |
+| `/api/associate/automatic-rewards` | GET | associate | force-dynamic | — |
+| `/api/associate/leads` | GET | admin, associate | — | `leads` |
+| `/api/associate/leads/[id]` | GET, PUT | admin, associate | — | `leads`, `listings` |
+| `/api/associate/profile` | PUT | signed-in session | — | `users` |
+| `/api/associate/properties` | GET, POST | admin, associate | — | `listings` |
+| `/api/associate/properties/[id]` | GET, PUT, DELETE | admin, associate | — | `listings` |
+| `/api/associate/redeem` | POST | associate | force-dynamic | `reward_redemptions`, `agent_reward_accounts`, `reward_transactions` |
+| `/api/associate/rera-requests` | GET, POST | admin, associate | force-dynamic | — |
+| `/api/associate/rera-requests/[id]` | GET, PATCH | admin, associate | force-dynamic | — |
+| `/api/associate/reviews` | GET | admin, associate | — | `listings`, `reviews` |
+| `/api/associate/reward-tasks` | GET, POST | associate | force-dynamic | `reward_tasks`, `reward_task_submissions`, `admin_activity` |
+| `/api/associate/rewards` | GET | associate | force-dynamic | — |
+| `/api/associate/showcases` ★ | GET, POST | associate | force-dynamic | `digital_showcases`, `listings`, `users`, `showcase_site_settings`, `showcase_credit_transactions` |
+| `/api/associate/tickets` | GET, POST | associate | — | `tickets` |
+| `/api/associate/tickets/[id]` | GET, POST | associate | — | `tickets` |
+| `/api/associates` | GET | associate | force-dynamic | `users` |
+| `/api/auth/apple` | POST | associate, buyer/customer | — | `users` |
+| `/api/auth/buyer-quick-register` | POST | buyer/customer | — | `users` |
+| `/api/auth/delete-account` | POST | admin | force-dynamic | `users`, `listings`, `tickets`, `leads` |
+| `/api/auth/google` | POST | associate, buyer/customer | — | `users` |
+| `/api/auth/login` | POST | signed-in session | — | `users` |
+| `/api/auth/logout` | POST | signed-in session | — | — |
+| `/api/auth/me` | GET | signed-in session | force-dynamic | — |
+| `/api/auth/register` | POST | associate, buyer/customer | — | `users`, `welcome_benefit_settings` |
+| `/api/blog/posts` | GET, PUT, DELETE | admin | — | `blog_posts` |
+| `/api/buyer/inquiries` | GET | signed-in session | — | `leads` |
+| `/api/buyer/messages` | GET, POST | signed-in session | — | `buyer_messages` |
+| `/api/buyer/messages/[id]/reply` | POST | signed-in session | — | `buyer_messages` |
+| `/api/callback` | POST | public (no session check detected) | — | `callbacks` |
+| `/api/categories` | GET | public (no session check detected) | — | `categories` |
+| `/api/contact` | POST | public (no session check detected) | — | `contacts` |
+| `/api/developers` | GET | public (no session check detected) | — | `sellers`, `listings` |
+| `/api/developers/[slug]` | GET | public (no session check detected) | — | `sellers`, `listings` |
+| `/api/developers/[slug]/projects` | GET | public (no session check detected) | — | `sellers`, `listings` |
+| `/api/enquiries` | POST | public (no session check detected) | — | `enquiries` |
+| `/api/head-tags` | GET | public (no session check detected) | — | `head_tags` |
+| `/api/health` ★ | GET | public (no session check detected) | force-dynamic | — |
+| `/api/homepage-sections` | GET, POST | public (no session check detected) | — | — |
+| `/api/homepage-sections-with-properties` | GET | public (no session check detected) | force-dynamic | `listings` |
+| `/api/homepage-sections/[id]/properties` | POST, DELETE | admin | — | `homepage_sections` |
+| `/api/imagekit-auth` | GET | public (no session check detected) | — | — |
+| `/api/locations/[slug]` | GET | public (no session check detected) | — | `locations`, `listings` |
+| `/api/news` | GET | public (no session check detected) | — | `news` |
+| `/api/news/[slug]` | GET | public (no session check detected) | — | `news` |
+| `/api/notifications` ★ | GET, PATCH | signed-in session | force-dynamic | — |
+| `/api/notifications/[id]` ★ | PATCH | signed-in session | force-dynamic | — |
+| `/api/otp/send` | POST | public (no session check detected) | — | — |
+| `/api/otp/verify` | POST | public (no session check detected) | — | — |
+| `/api/properties` | GET | public (no session check detected) | force-dynamic | `listings` |
+| `/api/properties/[id]` | GET | public (no session check detected) | — | `listings`, `reviews` |
+| `/api/properties/[id]/reviews` | GET, POST | buyer/customer | force-dynamic | `reviews`, `enquiries`, `listings` |
+| `/api/properties/type-lookup/[slug]` | GET | public (no session check detected) | — | `listings` |
+| `/api/property-enquiry` | POST | associate, buyer/customer | — | `users`, `enquiries`, `listings`, `leads` |
+| `/api/quote` | POST | public (no session check detected) | — | `quotes` |
+| `/api/reports` | POST | signed-in session | — | `content_reports` |
+| `/api/reviews/[id]/actions` | POST | signed-in session | — | `reviews`, `review_votes`, `review_reports` |
+| `/api/search/voice` | GET, POST | public (no session check detected) | force-dynamic | `locations`, `listings`, `sellers` |
+| `/api/sell-enquiry` | POST | public (no session check detected) | — | `sell_enquiries` |
+| `/api/send-eoi` | POST | public (no session check detected) | — | — |
+| `/api/showcase/[slug]/brochure` ★ | GET | public (no session check detected) | runtime=nodejs, force-dynamic | — |
+| `/api/showcase/[slug]/qr` ★ | GET | public (no session check detected) | force-dynamic | — |
+| `/api/states` | GET | public (no session check detected) | — | `states` |
+| `/api/subscription/plans` ★ | GET | public (no session check detected) | force-dynamic | `subscription_plans` |
+| `/api/upload` | POST | public (no session check detected) | — | — |
+| `/api/user/profile` | PUT | associate | — | `users` |
+| `/api/well-known/apple-app-site-association` | GET | public (no session check detected) | — | — |
+| `/api/well-known/assetlinks` | GET | public (no session check detected) | — | — |
+
+## MongoDB collection index
+
+Collection names passed as string literals to `.collection("…")`. Collections reached only through constants (for example `SUBSCRIPTION_COLLECTIONS` in `lib/agent-subscriptions.ts` and `NOTIFICATIONS_COLLECTION` in `lib/notifications.ts`) are described in the feature domains above.
+
+| Collection | Files | Referenced in |
+|---|---:|---|
+| `admin_activity` | 9 | `app/api/admin/automatic-reward-tasks/[id]/route.ts`, `app/api/admin/reviews/[id]/route.ts`, `app/api/admin/reward-redemptions/route.ts`, `app/api/admin/reward-settings/route.ts`, `app/api/admin/reward-tasks/[id]/route.ts`, `app/api/admin/reward-tasks/route.ts`, `app/api/admin/welcome-benefit-settings/route.ts`, `app/api/associate/reward-tasks/route.ts`, … (+1 more) |
+| `admin_activity_logs` | 1 | `app/api/admin/showcases/route.ts` |
+| `agent_reward_accounts` | 4 | `app/api/admin/reward-redemptions/route.ts`, `app/api/associate/redeem/route.ts`, `lib/automatic-rewards.ts`, `lib/reward-system.ts` |
+| `agent_subscriptions` | 2 | `app/api/admin/agents/route.ts`, `app/api/admin/showcases/route.ts` |
+| `amenities` | 2 | `app/api/admin/amenities/[id]/route.ts`, `app/api/admin/amenities/route.ts` |
+| `automatic_reward_completions` | 3 | `app/api/admin/automatic-reward-tasks/route.ts`, `lib/automatic-rewards.ts`, `lib/reward-system.ts` |
+| `automatic_reward_tasks` | 4 | `app/api/admin/automatic-reward-tasks/[id]/route.ts`, `app/api/admin/automatic-reward-tasks/route.ts`, `lib/automatic-rewards.ts`, `lib/reward-system.ts` |
+| `blog_categories` | 1 | `app/api/admin/blog/categories/route.ts` |
+| `blog_keywords` | 1 | `app/api/admin/blog/keywords/route.ts` |
+| `blog_posts` | 12 | `app/api/admin/blog/keywords/route.ts`, `app/api/admin/blog/posts/[id]/route.ts`, `app/api/admin/blog/posts/route.ts`, `app/api/admin/blog/tags/route.ts`, `app/api/admin/seo/stats/route.ts`, `app/api/blog/posts/route.ts`, `app/blog/[slug]/page.tsx`, `app/blog/_actions.ts`, … (+4 more) |
+| `blog_tags` | 1 | `app/api/admin/blog/tags/route.ts` |
+| `buyer_messages` | 4 | `app/api/admin/buyer-messages/[id]/route.ts`, `app/api/admin/buyer-messages/route.ts`, `app/api/buyer/messages/[id]/reply/route.ts`, `app/api/buyer/messages/route.ts` |
+| `callbacks` | 1 | `app/api/callback/route.ts` |
+| `categories` | 3 | `app/api/admin/categories/[id]/route.ts`, `app/api/admin/categories/route.ts`, `app/api/categories/route.ts` |
+| `contacts` | 2 | `app/api/admin/contacts/route.ts`, `app/api/contact/route.ts` |
+| `content_reports` | 1 | `app/api/reports/route.ts` |
+| `digital_showcases` | 4 | `app/api/admin/showcases/route.ts`, `app/api/associate/showcases/route.ts`, `lib/agent-subscriptions.ts`, `lib/digital-showcases.ts` |
+| `enquiries` | 3 | `app/api/enquiries/route.ts`, `app/api/properties/[id]/reviews/route.ts`, `app/api/property-enquiry/route.ts` |
+| `facilities` | 2 | `app/api/admin/facilities/[id]/route.ts`, `app/api/admin/facilities/route.ts` |
+| `head_tags` | 4 | `app/api/admin/head-tags/[id]/route.ts`, `app/api/admin/head-tags/route.ts`, `app/api/head-tags/route.ts`, `components/layout/custom-head-tags.tsx` |
+| `homepage_sections` | 8 | `app/api/admin/homepage-sections/[id]/properties/route.ts`, `app/api/admin/homepage-sections/[id]/route.ts`, `app/api/admin/homepage-sections/initialize/route.ts`, `app/api/admin/homepage-sections/route.ts`, `app/api/homepage-sections-with-properties/route.ts`, `app/api/homepage-sections/[id]/properties/route.ts`, `app/api/homepage-sections/route.ts`, `test-db-connection.ts` |
+| `leads` | 11 | `app/api/admin/leads/[id]/assign/route.ts`, `app/api/admin/leads/[id]/notes/route.ts`, `app/api/admin/leads/[id]/route.ts`, `app/api/admin/leads/route.ts`, `app/api/agent/leads/[id]/route.ts`, `app/api/agent/leads/route.ts`, `app/api/associate/leads/[id]/route.ts`, `app/api/associate/leads/route.ts`, … (+3 more) |
+| `listings` | 39 | `app/api/admin/agents/analytics/route.ts`, `app/api/admin/import-export/import/route.ts`, `app/api/admin/leads/[id]/route.ts`, `app/api/admin/leads/route.ts`, `app/api/admin/properties/[id]/route.ts`, `app/api/admin/properties/regenerate-slugs/route.ts`, `app/api/admin/properties/review/route.ts`, `app/api/admin/properties/route.ts`, … (+31 more) |
+| `locations` | 5 | `app/api/admin/locations/[id]/route.ts`, `app/api/admin/locations/route.ts`, `app/api/locations/[slug]/route.ts`, `app/api/search/voice/route.ts`, `app/sitemap.ts` |
+| `news` | 5 | `app/api/admin/news/[id]/route.ts`, `app/api/admin/news/route.ts`, `app/api/news/[slug]/route.ts`, `app/api/news/route.ts`, `app/sitemap.ts` |
+| `quotes` | 2 | `app/api/admin/quotes/route.ts`, `app/api/quote/route.ts` |
+| `rera_requests` | 1 | `lib/automatic-rewards.ts` |
+| `review_reports` | 1 | `app/api/reviews/[id]/actions/route.ts` |
+| `review_votes` | 1 | `app/api/reviews/[id]/actions/route.ts` |
+| `reviews` | 6 | `app/api/admin/reviews/[id]/route.ts`, `app/api/admin/reviews/route.ts`, `app/api/associate/reviews/route.ts`, `app/api/properties/[id]/reviews/route.ts`, `app/api/properties/[id]/route.ts`, `app/api/reviews/[id]/actions/route.ts` |
+| `reward_redemptions` | 3 | `app/api/admin/reward-redemptions/route.ts`, `app/api/associate/redeem/route.ts`, `lib/reward-system.ts` |
+| `reward_settings` | 3 | `app/api/admin/reward-settings/route.ts`, `app/api/associate/redeem/route.ts`, `lib/reward-system.ts` |
+| `reward_task_submissions` | 3 | `app/api/admin/reward-submissions/route.ts`, `app/api/associate/reward-tasks/route.ts`, `lib/reward-system.ts` |
+| `reward_tasks` | 4 | `app/api/admin/reward-tasks/[id]/route.ts`, `app/api/admin/reward-tasks/route.ts`, `app/api/associate/reward-tasks/route.ts`, `lib/reward-system.ts` |
+| `reward_transactions` | 5 | `app/api/admin/automatic-reward-tasks/route.ts`, `app/api/admin/reward-redemptions/route.ts`, `app/api/associate/redeem/route.ts`, `lib/automatic-rewards.ts`, `lib/reward-system.ts` |
+| `sell_enquiries` | 1 | `app/api/sell-enquiry/route.ts` |
+| `sellers` | 12 | `app/api/admin/developers/[id]/route.ts`, `app/api/admin/developers/route.ts`, `app/api/developers/[slug]/projects/route.ts`, `app/api/developers/[slug]/route.ts`, `app/api/developers/route.ts`, `app/api/search/voice/route.ts`, `app/office-space/[slug]/page.tsx`, `app/properties/[id]/page.tsx`, … (+4 more) |
+| `seo_pages` | 2 | `app/api/admin/seo/pages/[id]/route.ts`, `app/api/admin/seo/pages/route.ts` |
+| `showcase_credit_transactions` | 3 | `app/api/admin/showcases/route.ts`, `app/api/associate/showcases/route.ts`, `lib/agent-subscriptions.ts` |
+| `showcase_site_settings` | 4 | `app/api/admin/showcases/route.ts`, `app/api/associate/showcases/route.ts`, `lib/agent-subscriptions.ts`, `lib/digital-showcases.ts` |
+| `states` | 3 | `app/api/admin/states/[id]/route.ts`, `app/api/admin/states/route.ts`, `app/api/states/route.ts` |
+| `subscription_plans` | 4 | `app/api/admin/subscription-plans/[id]/route.ts`, `app/api/admin/subscription-plans/route.ts`, `app/api/agent/subscription/plans/route.ts`, `app/api/subscription/plans/route.ts` |
+| `tickets` | 8 | `app/api/admin/tickets/[id]/reply/route.ts`, `app/api/admin/tickets/[id]/route.ts`, `app/api/admin/tickets/route.ts`, `app/api/agent/tickets/[id]/route.ts`, `app/api/agent/tickets/route.ts`, `app/api/associate/tickets/[id]/route.ts`, `app/api/associate/tickets/route.ts`, `app/api/auth/delete-account/route.ts` |
+| `users` | 28 | `app/api/admin/agents/analytics/route.ts`, `app/api/admin/agents/route.ts`, `app/api/admin/automatic-reward-tasks/route.ts`, `app/api/admin/leads/[id]/assign/route.ts`, `app/api/admin/leads/[id]/route.ts`, `app/api/admin/properties/[id]/route.ts`, `app/api/admin/properties/route.ts`, `app/api/admin/reward-accounts/route.ts`, … (+20 more) |
+| `welcome_benefit_settings` | 3 | `app/api/admin/welcome-benefit-settings/route.ts`, `app/api/auth/register/route.ts`, `lib/agent-subscriptions.ts` |
+
+## Environment variable index
+
+Names only (never values) of `process.env.*` variables read in source. `NEXT_PUBLIC_*` variables are inlined into client bundles; every other variable must remain server-only.
+
+| Variable | Files | Referenced in |
+|---|---:|---|
+| `ANDROID_PACKAGE_NAME` | 1 | `app/api/well-known/assetlinks/route.ts` |
+| `ANDROID_SHA256_FINGERPRINTS` | 1 | `app/api/well-known/assetlinks/route.ts` |
+| `APPLE_CLIENT_ID` | 1 | `app/api/auth/apple/route.ts` |
+| `APPLE_TEAM_ID` | 1 | `app/api/well-known/apple-app-site-association/route.ts` |
+| `AUTH_SECRET` | 1 | `lib/session-token.ts` |
+| `IMAGEKIT_PRIVATE_KEY` | 3 | `app/api/imagekit-auth/route.ts`, `app/api/upload/route.ts`, `lib/imagekit.ts` |
+| `IOS_BUNDLE_ID` | 1 | `app/api/well-known/apple-app-site-association/route.ts` |
+| `MONGODB_DB` | 3 | `lib/db.ts`, `lib/mongodb.ts`, `scripts/migrate-to-land2land.mjs` |
+| `MONGODB_URI` | 27 | `app/api/admin/blog/auto-link/route.ts`, `app/api/admin/blog/categories/route.ts`, `app/api/admin/blog/posts/[id]/route.ts`, `app/api/admin/blog/posts/route.ts`, `app/api/admin/contacts/route.ts`, `app/api/admin/quotes/route.ts`, … (+21 more) |
+| `NEXT_PUBLIC_APP_URL` | 1 | `app/admin/homepage-sections/[id]/page.tsx` |
+| `NEXT_PUBLIC_BASE_URL` | 1 | `lib/email.ts` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | 1 | `lib/firebase.ts` |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | 1 | `lib/firebase.ts` |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | 1 | `lib/firebase.ts` |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | 1 | `lib/firebase.ts` |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | 2 | `app/api/auth/google/route.ts`, `lib/firebase.ts` |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | 1 | `lib/firebase.ts` |
+| `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` | 1 | `lib/automatic-rewards.ts` |
+| `NODE_ENV` | 9 | `app/admin/homepage-sections/[id]/page.tsx`, `app/api/auth/apple/route.ts`, `app/api/auth/buyer-quick-register/route.ts`, `app/api/auth/google/route.ts`, `app/api/auth/login/route.ts`, `app/api/property-enquiry/route.ts`, … (+3 more) |
+| `OTP_SECRET` | 1 | `lib/otp.ts` |
+| `OTP_SECRET_2` | 1 | `lib/otp.ts` |
+| `RAZORPAY_KEY_ID` | 1 | `lib/razorpay.ts` |
+| `RAZORPAY_KEY_SECRET` | 1 | `lib/razorpay.ts` |
+| `SMTP_PASS` | 3 | `app/api/send-eoi/route.ts`, `lib/email.ts`, `lib/otp.ts` |
+| `SMTP_USER` | 8 | `app/api/auth/register/route.ts`, `app/api/callback/route.ts`, `app/api/contact/route.ts`, `app/api/enquiries/route.ts`, `app/api/property-enquiry/route.ts`, `app/api/quote/route.ts`, … (+2 more) |
+
+## Directory inventory
+
+Recursive tracked-file counts by top-level entry:
+
+| Top-level path | Tracked files |
+|---|---:|
+| `.env.example` | 1 |
+| `.gitignore` | 1 |
+| `.htaccess` | 1 |
+| `.v0-cms/` | 6 |
+| `app/` | 395 |
+| `components.json` | 1 |
+| `components/` | 243 |
+| `cr.md` | 1 |
+| `data/` | 2 |
+| `google2a84e53130347dd4.html` | 1 |
+| `hooks/` | 7 |
+| `info.php` | 1 |
+| `LAND2LAND_ENHANCEMENTS.md` | 1 |
+| `lib/` | 36 |
+| `llms.txt` | 1 |
+| `md.md` | 1 |
+| `middleware.ts` | 1 |
+| `next.config.mjs` | 1 |
+| `package.json` | 1 |
+| `postcss.config.mjs` | 1 |
+| `PROJECT_CODEBASE_REFERENCE.md` | 1 |
+| `property-detail.png` | 1 |
+| `property-details-section.png` | 1 |
+| `propety.json` | 1 |
+| `public/` | 223 |
+| `README.md` | 1 |
+| `scripts/` | 4 |
+| `styles/` | 2 |
+| `tailwind.config.ts` | 1 |
+| `test-db-connection.ts` | 1 |
+| `tsconfig.json` | 1 |
+| `v0-cms.config.ts` | 1 |
+
+Recursive tracked-file counts for all directories:
+
+| Directory | Tracked files below it |
+|---|---:|
+| `.v0-cms/` | 6 |
+| `.v0-cms/guides/` | 6 |
+| `app/` | 395 |
+| `app/[slug]/` | 2 |
+| `app/about/` | 3 |
+| `app/account/` | 1 |
+| `app/account/delete/` | 1 |
+| `app/admin/` | 61 |
+| `app/admin/agents/` | 2 |
+| `app/admin/agents/[id]/` | 1 |
+| `app/admin/amenities/` | 3 |
+| `app/admin/amenities/[id]/` | 1 |
+| `app/admin/amenities/[id]/edit/` | 1 |
+| `app/admin/amenities/new/` | 1 |
+| `app/admin/blog/` | 4 |
+| `app/admin/blog/[id]/` | 1 |
+| `app/admin/blog/[id]/edit/` | 1 |
+| `app/admin/blog/graphql/` | 1 |
+| `app/admin/blog/new/` | 1 |
+| `app/admin/categories/` | 3 |
+| `app/admin/categories/[id]/` | 1 |
+| `app/admin/categories/[id]/edit/` | 1 |
+| `app/admin/categories/new/` | 1 |
+| `app/admin/contacts/` | 1 |
+| `app/admin/dashboard/` | 1 |
+| `app/admin/developers/` | 3 |
+| `app/admin/developers/[id]/` | 1 |
+| `app/admin/developers/[id]/edit/` | 1 |
+| `app/admin/developers/new/` | 1 |
+| `app/admin/facilities/` | 3 |
+| `app/admin/facilities/[id]/` | 1 |
+| `app/admin/facilities/[id]/edit/` | 1 |
+| `app/admin/facilities/new/` | 1 |
+| `app/admin/head-tags/` | 1 |
+| `app/admin/homepage-sections/` | 3 |
+| `app/admin/homepage-sections/[id]/` | 2 |
+| `app/admin/import-export/` | 1 |
+| `app/admin/leads/` | 1 |
+| `app/admin/locations/` | 4 |
+| `app/admin/locations/[id]/` | 1 |
+| `app/admin/locations/[id]/edit/` | 1 |
+| `app/admin/locations/new/` | 1 |
+| `app/admin/login/` | 1 |
+| `app/admin/messages/` | 1 |
+| `app/admin/properties/` | 4 |
+| `app/admin/properties/[id]/` | 1 |
+| `app/admin/properties/[id]/edit/` | 1 |
+| `app/admin/properties/new/` | 1 |
+| `app/admin/properties/review/` | 1 |
+| `app/admin/quotes/` | 1 |
+| `app/admin/register/` | 1 |
+| `app/admin/rera-requests/` | 2 |
+| `app/admin/rera-requests/[id]/` | 1 |
+| `app/admin/reviews/` | 1 |
+| `app/admin/reward-center/` | 2 |
+| `app/admin/reward-center/automatic/` | 1 |
+| `app/admin/rewards/` | 2 |
+| `app/admin/rewards/welcome-benefit/` | 1 |
+| `app/admin/seo/` | 5 |
+| `app/admin/seo/pages/` | 3 |
+| `app/admin/seo/pages/[id]/` | 1 |
+| `app/admin/seo/pages/[id]/edit/` | 1 |
+| `app/admin/seo/pages/new/` | 2 |
+| `app/admin/showcases/` | 1 |
+| `app/admin/states/` | 3 |
+| `app/admin/states/[id]/` | 1 |
+| `app/admin/states/[id]/edit/` | 1 |
+| `app/admin/states/new/` | 1 |
+| `app/admin/subscription-plans/` | 1 |
+| `app/admin/tickets/` | 3 |
+| `app/admin/tickets/[id]/` | 2 |
+| `app/admin/tickets/[id]/reply/` | 1 |
+| `app/admin/users/` | 1 |
+| `app/agent/` | 16 |
+| `app/agent/dashboard/` | 1 |
+| `app/agent/leads/` | 1 |
+| `app/agent/login/` | 1 |
+| `app/agent/profile/` | 1 |
+| `app/agent/properties/` | 3 |
+| `app/agent/properties/[id]/` | 1 |
+| `app/agent/properties/[id]/edit/` | 1 |
+| `app/agent/properties/new/` | 1 |
+| `app/agent/register/` | 1 |
+| `app/agent/rera/` | 3 |
+| `app/agent/rera/[id]/` | 1 |
+| `app/agent/rera/new/` | 1 |
+| `app/agent/reviews/` | 1 |
+| `app/agent/subscription/` | 1 |
+| `app/agent/tickets/` | 2 |
+| `app/agent/tickets/[id]/` | 1 |
+| `app/agreements/` | 4 |
+| `app/agreements/buyer-advisory/` | 1 |
+| `app/agreements/channel-partner/` | 1 |
+| `app/agreements/enquiry-form-terms/` | 1 |
+| `app/agreements/seller-mandate/` | 1 |
+| `app/api/` | 153 |
+| `app/api/admin/` | 72 |
+| `app/api/admin/agents/` | 5 |
+| `app/api/admin/agents/[id]/` | 3 |
+| `app/api/admin/agents/[id]/credits/` | 1 |
+| `app/api/admin/agents/[id]/subscription/` | 1 |
+| `app/api/admin/agents/analytics/` | 1 |
+| `app/api/admin/amenities/` | 2 |
+| `app/api/admin/amenities/[id]/` | 1 |
+| `app/api/admin/automatic-reward-tasks/` | 2 |
+| `app/api/admin/automatic-reward-tasks/[id]/` | 1 |
+| `app/api/admin/blog/` | 6 |
+| `app/api/admin/blog/auto-link/` | 1 |
+| `app/api/admin/blog/categories/` | 1 |
+| `app/api/admin/blog/keywords/` | 1 |
+| `app/api/admin/blog/posts/` | 2 |
+| `app/api/admin/blog/posts/[id]/` | 1 |
+| `app/api/admin/blog/tags/` | 1 |
+| `app/api/admin/buyer-messages/` | 2 |
+| `app/api/admin/buyer-messages/[id]/` | 1 |
+| `app/api/admin/categories/` | 2 |
+| `app/api/admin/categories/[id]/` | 1 |
+| `app/api/admin/contacts/` | 1 |
+| `app/api/admin/developers/` | 2 |
+| `app/api/admin/developers/[id]/` | 1 |
+| `app/api/admin/facilities/` | 2 |
+| `app/api/admin/facilities/[id]/` | 1 |
+| `app/api/admin/head-tags/` | 2 |
+| `app/api/admin/head-tags/[id]/` | 1 |
+| `app/api/admin/homepage-sections/` | 4 |
+| `app/api/admin/homepage-sections/[id]/` | 2 |
+| `app/api/admin/homepage-sections/[id]/properties/` | 1 |
+| `app/api/admin/homepage-sections/initialize/` | 1 |
+| `app/api/admin/import-export/` | 4 |
+| `app/api/admin/import-export/export/` | 1 |
+| `app/api/admin/import-export/import/` | 1 |
+| `app/api/admin/import-export/samples/` | 1 |
+| `app/api/admin/import-export/validate/` | 1 |
+| `app/api/admin/leads/` | 4 |
+| `app/api/admin/leads/[id]/` | 3 |
+| `app/api/admin/leads/[id]/assign/` | 1 |
+| `app/api/admin/leads/[id]/notes/` | 1 |
+| `app/api/admin/locations/` | 2 |
+| `app/api/admin/locations/[id]/` | 1 |
+| `app/api/admin/news/` | 2 |
+| `app/api/admin/news/[id]/` | 1 |
+| `app/api/admin/properties/` | 5 |
+| `app/api/admin/properties/[id]/` | 2 |
+| `app/api/admin/properties/[id]/review/` | 1 |
+| `app/api/admin/properties/regenerate-slugs/` | 1 |
+| `app/api/admin/properties/review/` | 1 |
+| `app/api/admin/quotes/` | 1 |
+| `app/api/admin/rera-requests/` | 2 |
+| `app/api/admin/rera-requests/[id]/` | 1 |
+| `app/api/admin/reviews/` | 2 |
+| `app/api/admin/reviews/[id]/` | 1 |
+| `app/api/admin/reward-accounts/` | 1 |
+| `app/api/admin/reward-redemptions/` | 1 |
+| `app/api/admin/reward-settings/` | 1 |
+| `app/api/admin/reward-submissions/` | 1 |
+| `app/api/admin/reward-tasks/` | 2 |
+| `app/api/admin/reward-tasks/[id]/` | 1 |
+| `app/api/admin/seo/` | 3 |
+| `app/api/admin/seo/pages/` | 2 |
+| `app/api/admin/seo/pages/[id]/` | 1 |
+| `app/api/admin/seo/stats/` | 1 |
+| `app/api/admin/showcases/` | 1 |
+| `app/api/admin/states/` | 2 |
+| `app/api/admin/states/[id]/` | 1 |
+| `app/api/admin/subscription-plans/` | 3 |
+| `app/api/admin/subscription-plans/[id]/` | 1 |
+| `app/api/admin/subscription-plans/initialize/` | 1 |
+| `app/api/admin/tickets/` | 3 |
+| `app/api/admin/tickets/[id]/` | 2 |
+| `app/api/admin/tickets/[id]/reply/` | 1 |
+| `app/api/admin/users/` | 1 |
+| `app/api/admin/welcome-benefit-settings/` | 1 |
+| `app/api/agent/` | 13 |
+| `app/api/agent/leads/` | 2 |
+| `app/api/agent/leads/[id]/` | 1 |
+| `app/api/agent/profile/` | 1 |
+| `app/api/agent/properties/` | 2 |
+| `app/api/agent/properties/[id]/` | 1 |
+| `app/api/agent/rera-requests/` | 2 |
+| `app/api/agent/rera-requests/[id]/` | 1 |
+| `app/api/agent/subscription/` | 4 |
+| `app/api/agent/subscription/checkout/` | 2 |
+| `app/api/agent/subscription/checkout/verify/` | 1 |
+| `app/api/agent/subscription/plans/` | 1 |
+| `app/api/agent/tickets/` | 2 |
+| `app/api/agent/tickets/[id]/` | 1 |
+| `app/api/agents/` | 1 |
+| `app/api/associate/` | 15 |
+| `app/api/associate/automatic-rewards/` | 1 |
+| `app/api/associate/leads/` | 2 |
+| `app/api/associate/leads/[id]/` | 1 |
+| `app/api/associate/profile/` | 1 |
+| `app/api/associate/properties/` | 2 |
+| `app/api/associate/properties/[id]/` | 1 |
+| `app/api/associate/redeem/` | 1 |
+| `app/api/associate/rera-requests/` | 2 |
+| `app/api/associate/rera-requests/[id]/` | 1 |
+| `app/api/associate/reviews/` | 1 |
+| `app/api/associate/reward-tasks/` | 1 |
+| `app/api/associate/rewards/` | 1 |
+| `app/api/associate/showcases/` | 1 |
+| `app/api/associate/tickets/` | 2 |
+| `app/api/associate/tickets/[id]/` | 1 |
+| `app/api/associates/` | 1 |
+| `app/api/auth/` | 8 |
+| `app/api/auth/apple/` | 1 |
+| `app/api/auth/buyer-quick-register/` | 1 |
+| `app/api/auth/delete-account/` | 1 |
+| `app/api/auth/google/` | 1 |
+| `app/api/auth/login/` | 1 |
+| `app/api/auth/logout/` | 1 |
+| `app/api/auth/me/` | 1 |
+| `app/api/auth/register/` | 1 |
+| `app/api/blog/` | 1 |
+| `app/api/blog/posts/` | 1 |
+| `app/api/buyer/` | 3 |
+| `app/api/buyer/inquiries/` | 1 |
+| `app/api/buyer/messages/` | 2 |
+| `app/api/buyer/messages/[id]/` | 1 |
+| `app/api/buyer/messages/[id]/reply/` | 1 |
+| `app/api/callback/` | 1 |
+| `app/api/categories/` | 1 |
+| `app/api/contact/` | 1 |
+| `app/api/developers/` | 3 |
+| `app/api/developers/[slug]/` | 2 |
+| `app/api/developers/[slug]/projects/` | 1 |
+| `app/api/enquiries/` | 1 |
+| `app/api/head-tags/` | 1 |
+| `app/api/health/` | 1 |
+| `app/api/homepage-sections-with-properties/` | 1 |
+| `app/api/homepage-sections/` | 2 |
+| `app/api/homepage-sections/[id]/` | 1 |
+| `app/api/homepage-sections/[id]/properties/` | 1 |
+| `app/api/imagekit-auth/` | 1 |
+| `app/api/locations/` | 1 |
+| `app/api/locations/[slug]/` | 1 |
+| `app/api/news/` | 2 |
+| `app/api/news/[slug]/` | 1 |
+| `app/api/notifications/` | 2 |
+| `app/api/notifications/[id]/` | 1 |
+| `app/api/otp/` | 2 |
+| `app/api/otp/send/` | 1 |
+| `app/api/otp/verify/` | 1 |
+| `app/api/properties/` | 4 |
+| `app/api/properties/[id]/` | 2 |
+| `app/api/properties/[id]/reviews/` | 1 |
+| `app/api/properties/type-lookup/` | 1 |
+| `app/api/properties/type-lookup/[slug]/` | 1 |
+| `app/api/property-enquiry/` | 1 |
+| `app/api/quote/` | 1 |
+| `app/api/reports/` | 1 |
+| `app/api/reviews/` | 1 |
+| `app/api/reviews/[id]/` | 1 |
+| `app/api/reviews/[id]/actions/` | 1 |
+| `app/api/search/` | 1 |
+| `app/api/search/voice/` | 1 |
+| `app/api/sell-enquiry/` | 1 |
+| `app/api/send-eoi/` | 1 |
+| `app/api/showcase/` | 2 |
+| `app/api/showcase/[slug]/` | 2 |
+| `app/api/showcase/[slug]/brochure/` | 1 |
+| `app/api/showcase/[slug]/qr/` | 1 |
+| `app/api/states/` | 1 |
+| `app/api/subscription/` | 1 |
+| `app/api/subscription/plans/` | 1 |
+| `app/api/upload/` | 1 |
+| `app/api/user/` | 1 |
+| `app/api/user/profile/` | 1 |
+| `app/api/well-known/` | 2 |
+| `app/api/well-known/apple-app-site-association/` | 1 |
+| `app/api/well-known/assetlinks/` | 1 |
+| `app/area-converter/` | 2 |
+| `app/associate/` | 18 |
+| `app/associate/dashboard/` | 2 |
+| `app/associate/leads/` | 1 |
+| `app/associate/login/` | 1 |
+| `app/associate/profile/` | 1 |
+| `app/associate/properties/` | 3 |
+| `app/associate/properties/[id]/` | 1 |
+| `app/associate/properties/[id]/edit/` | 1 |
+| `app/associate/properties/new/` | 1 |
+| `app/associate/register/` | 1 |
+| `app/associate/rera/` | 3 |
+| `app/associate/rera/[id]/` | 1 |
+| `app/associate/rera/new/` | 1 |
+| `app/associate/reviews/` | 1 |
+| `app/associate/rewards/` | 1 |
+| `app/associate/subscription/` | 1 |
+| `app/associate/tickets/` | 2 |
+| `app/associate/tickets/[id]/` | 1 |
+| `app/auth/` | 4 |
+| `app/auth/login/` | 2 |
+| `app/auth/register/` | 2 |
+| `app/bigha-to-acre/` | 1 |
+| `app/blog/` | 9 |
+| `app/blog/[slug]/` | 3 |
+| `app/blog/preview/` | 1 |
+| `app/blog/preview/[slug]/` | 1 |
+| `app/blogs/` | 7 |
+| `app/blogs/[slug]/` | 3 |
+| `app/builder/` | 8 |
+| `app/builder/analytics/` | 1 |
+| `app/builder/leads/` | 1 |
+| `app/builder/messages/` | 1 |
+| `app/builder/profile/` | 1 |
+| `app/builder/properties/` | 1 |
+| `app/builder/settings/` | 1 |
+| `app/buy/` | 1 |
+| `app/buyer/` | 8 |
+| `app/buyer/inquiries/` | 1 |
+| `app/buyer/messages/` | 1 |
+| `app/buyer/profile/` | 1 |
+| `app/buyer/saved-properties/` | 1 |
+| `app/buyer/settings/` | 1 |
+| `app/career/` | 2 |
+| `app/contact/` | 3 |
+| `app/cookie-policy/` | 1 |
+| `app/dashboard/` | 2 |
+| `app/developer/` | 2 |
+| `app/developer/[slug]/` | 2 |
+| `app/developers/` | 3 |
+| `app/disclaimer/` | 1 |
+| `app/farms/` | 1 |
+| `app/favorites/` | 2 |
+| `app/find-agent/` | 1 |
+| `app/find-associate/` | 2 |
+| `app/grievance-redressal/` | 1 |
+| `app/guides/` | 3 |
+| `app/guides/[state]/` | 2 |
+| `app/guides/[state]/[policy]/` | 1 |
+| `app/gurugram-master-plan/` | 1 |
+| `app/how-it-works/` | 2 |
+| `app/investments/` | 2 |
+| `app/land/` | 1 |
+| `app/land/[type]/` | 1 |
+| `app/location/` | 2 |
+| `app/location/[slug]/` | 2 |
+| `app/messages/` | 1 |
+| `app/news/` | 5 |
+| `app/news/[slug]/` | 2 |
+| `app/office-space/` | 3 |
+| `app/office-space/[slug]/` | 2 |
+| `app/offline/` | 1 |
+| `app/portfolio/` | 1 |
+| `app/pricing/` | 2 |
+| `app/privacy-policy/` | 1 |
+| `app/properties/` | 19 |
+| `app/properties/[id]/` | 4 |
+| `app/properties/[id]/preview/` | 1 |
+| `app/properties/[id]/reviews/` | 1 |
+| `app/properties/category/` | 1 |
+| `app/properties/category/[category]/` | 1 |
+| `app/properties/commercial/` | 3 |
+| `app/properties/commercial/[slug]/` | 2 |
+| `app/properties/location/` | 1 |
+| `app/properties/location/[state]/` | 1 |
+| `app/properties/plots/` | 3 |
+| `app/properties/plots/[slug]/` | 2 |
+| `app/properties/residential/` | 3 |
+| `app/properties/residential/[slug]/` | 2 |
+| `app/properties/types/` | 1 |
+| `app/properties/types/[type]/` | 1 |
+| `app/property-management/` | 1 |
+| `app/quote/` | 1 |
+| `app/search/` | 2 |
+| `app/sell/` | 2 |
+| `app/services/` | 10 |
+| `app/services/advisory/` | 1 |
+| `app/services/after-sales/` | 1 |
+| `app/services/builder-partnerships/` | 1 |
+| `app/services/commercial/` | 1 |
+| `app/services/home-loans/` | 1 |
+| `app/services/investment/` | 1 |
+| `app/services/legal/` | 1 |
+| `app/services/nri/` | 1 |
+| `app/showcase/` | 1 |
+| `app/showcase/[slug]/` | 1 |
+| `app/site-map/` | 1 |
+| `app/state-land-portals/` | 1 |
+| `app/subscription/` | 1 |
+| `app/sunteck-beach-residences/` | 1 |
+| `app/terms-and-conditions/` | 1 |
+| `app/tools/` | 2 |
+| `app/tools/emi-calculator/` | 1 |
+| `app/tools/qr-generator/` | 1 |
+| `components/` | 243 |
+| `components/account/` | 2 |
+| `components/admin/` | 17 |
+| `components/agent/` | 2 |
+| `components/agreements/` | 1 |
+| `components/associate/` | 6 |
+| `components/auth/` | 3 |
+| `components/blog/` | 8 |
+| `components/blog/block-editor/` | 4 |
+| `components/dashboard/` | 7 |
+| `components/debug/` | 1 |
+| `components/forms/` | 19 |
+| `components/guides/` | 2 |
+| `components/icons/` | 1 |
+| `components/land/` | 2 |
+| `components/layout/` | 13 |
+| `components/location/` | 10 |
+| `components/mobile/` | 13 |
+| `components/pricing/` | 1 |
+| `components/property/` | 24 |
+| `components/rera/` | 1 |
+| `components/search/` | 1 |
+| `components/sections/` | 43 |
+| `components/seo/` | 1 |
+| `components/services/` | 1 |
+| `components/tools/` | 1 |
+| `components/ui/` | 62 |
+| `data/` | 2 |
+| `hooks/` | 7 |
+| `lib/` | 36 |
+| `public/` | 223 |
+| `public/banners/` | 27 |
+| `public/icons/` | 4 |
+| `public/images/` | 18 |
+| `public/images/land/` | 7 |
+| `public/images/state-guides/` | 9 |
+| `public/img/` | 65 |
+| `public/land-types/` | 7 |
+| `public/locations/` | 8 |
+| `public/regions/` | 6 |
+| `public/testimonials/` | 4 |
+| `public/videos/` | 8 |
+| `scripts/` | 4 |
+| `styles/` | 2 |
+
+Root-level tracked files: **23**.
+
+## Complete file and folder structure
+
+Every path below is tracked in Git at generation time. Empty directories are omitted because Git does not track them.
+
+```text
+Land2Land/
+├── .v0-cms/
+│   └── guides/
+│       ├── bhu-naksha-haryana.md
+│       ├── buy-agricultural-land-haryana.md
+│       ├── gurgaon-circle-rates.md
+│       ├── intkal-haryana.md
+│       ├── jamabandi-nakal-haryana.md
+│       └── non-farmer-agricultural-land-haryana.md
+├── app/
+│   ├── [slug]/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── about/
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── account/
+│   │   └── delete/
+│   │       └── page.tsx
+│   ├── admin/
+│   │   ├── agents/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── amenities/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── blog/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── graphql/
+│   │   │   │   └── queries.ts
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── categories/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── contacts/
+│   │   │   └── page.tsx
+│   │   ├── dashboard/
+│   │   │   └── page.tsx
+│   │   ├── developers/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── facilities/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── head-tags/
+│   │   │   └── page.tsx
+│   │   ├── homepage-sections/
+│   │   │   ├── [id]/
+│   │   │   │   ├── loading.tsx
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── import-export/
+│   │   │   └── page.tsx
+│   │   ├── leads/
+│   │   │   └── page.tsx
+│   │   ├── locations/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── login/
+│   │   │   └── page.tsx
+│   │   ├── messages/
+│   │   │   └── page.tsx
+│   │   ├── properties/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   ├── review/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── quotes/
+│   │   │   └── page.tsx
+│   │   ├── register/
+│   │   │   └── page.tsx
+│   │   ├── rera-requests/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── reviews/
+│   │   │   └── page.tsx
+│   │   ├── reward-center/
+│   │   │   ├── automatic/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── rewards/
+│   │   │   ├── welcome-benefit/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── seo/
+│   │   │   ├── pages/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── edit/
+│   │   │   │   │       └── page.tsx
+│   │   │   │   └── new/
+│   │   │   │       ├── loading.tsx
+│   │   │   │       └── page.tsx
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── showcases/
+│   │   │   └── page.tsx
+│   │   ├── states/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── subscription-plans/
+│   │   │   └── page.tsx
+│   │   ├── tickets/
+│   │   │   ├── [id]/
+│   │   │   │   ├── reply/
+│   │   │   │   │   └── page.tsx
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── users/
+│   │   │   └── page.tsx
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── agent/
+│   │   ├── dashboard/
+│   │   │   └── page.tsx
+│   │   ├── leads/
+│   │   │   └── page.tsx
+│   │   ├── login/
+│   │   │   └── page.tsx
+│   │   ├── profile/
+│   │   │   └── page.tsx
+│   │   ├── properties/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── register/
+│   │   │   └── page.tsx
+│   │   ├── rera/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── reviews/
+│   │   │   └── page.tsx
+│   │   ├── subscription/
+│   │   │   └── page.tsx
+│   │   ├── tickets/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   └── layout.tsx
+│   ├── agreements/
+│   │   ├── buyer-advisory/
+│   │   │   └── page.tsx
+│   │   ├── channel-partner/
+│   │   │   └── page.tsx
+│   │   ├── enquiry-form-terms/
+│   │   │   └── page.tsx
+│   │   └── seller-mandate/
+│   │       └── page.tsx
+│   ├── api/
+│   │   ├── admin/
+│   │   │   ├── agents/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   ├── credits/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   ├── subscription/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── analytics/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── amenities/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── automatic-reward-tasks/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── blog/
+│   │   │   │   ├── auto-link/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── categories/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── keywords/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── posts/
+│   │   │   │   │   ├── [id]/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── tags/
+│   │   │   │       └── route.ts
+│   │   │   ├── buyer-messages/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── categories/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── contacts/
+│   │   │   │   └── route.ts
+│   │   │   ├── developers/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── facilities/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── head-tags/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── homepage-sections/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   ├── properties/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── initialize/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── import-export/
+│   │   │   │   ├── export/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── import/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── samples/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── validate/
+│   │   │   │       └── route.ts
+│   │   │   ├── leads/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   ├── assign/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   ├── notes/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── locations/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── news/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── properties/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   ├── review/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── regenerate-slugs/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── review/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── quotes/
+│   │   │   │   └── route.ts
+│   │   │   ├── rera-requests/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── reviews/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-accounts/
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-redemptions/
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-settings/
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-submissions/
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-tasks/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── seo/
+│   │   │   │   ├── pages/
+│   │   │   │   │   ├── [id]/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── stats/
+│   │   │   │       └── route.ts
+│   │   │   ├── showcases/
+│   │   │   │   └── route.ts
+│   │   │   ├── states/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── subscription-plans/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── initialize/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── tickets/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   ├── reply/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── users/
+│   │   │   │   └── route.ts
+│   │   │   └── welcome-benefit-settings/
+│   │   │       └── route.ts
+│   │   ├── agent/
+│   │   │   ├── leads/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── profile/
+│   │   │   │   └── route.ts
+│   │   │   ├── properties/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── rera-requests/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── subscription/
+│   │   │   │   ├── checkout/
+│   │   │   │   │   ├── verify/
+│   │   │   │   │   │   └── route.ts
+│   │   │   │   │   └── route.ts
+│   │   │   │   ├── plans/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   └── tickets/
+│   │   │       ├── [id]/
+│   │   │       │   └── route.ts
+│   │   │       └── route.ts
+│   │   ├── agents/
+│   │   │   └── route.ts
+│   │   ├── associate/
+│   │   │   ├── automatic-rewards/
+│   │   │   │   └── route.ts
+│   │   │   ├── leads/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── profile/
+│   │   │   │   └── route.ts
+│   │   │   ├── properties/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── redeem/
+│   │   │   │   └── route.ts
+│   │   │   ├── rera-requests/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── reviews/
+│   │   │   │   └── route.ts
+│   │   │   ├── reward-tasks/
+│   │   │   │   └── route.ts
+│   │   │   ├── rewards/
+│   │   │   │   └── route.ts
+│   │   │   ├── showcases/
+│   │   │   │   └── route.ts
+│   │   │   └── tickets/
+│   │   │       ├── [id]/
+│   │   │       │   └── route.ts
+│   │   │       └── route.ts
+│   │   ├── associates/
+│   │   │   └── route.ts
+│   │   ├── auth/
+│   │   │   ├── apple/
+│   │   │   │   └── route.ts
+│   │   │   ├── buyer-quick-register/
+│   │   │   │   └── route.ts
+│   │   │   ├── delete-account/
+│   │   │   │   └── route.ts
+│   │   │   ├── google/
+│   │   │   │   └── route.ts
+│   │   │   ├── login/
+│   │   │   │   └── route.ts
+│   │   │   ├── logout/
+│   │   │   │   └── route.ts
+│   │   │   ├── me/
+│   │   │   │   └── route.ts
+│   │   │   └── register/
+│   │   │       └── route.ts
+│   │   ├── blog/
+│   │   │   └── posts/
+│   │   │       └── route.ts
+│   │   ├── buyer/
+│   │   │   ├── inquiries/
+│   │   │   │   └── route.ts
+│   │   │   └── messages/
+│   │   │       ├── [id]/
+│   │   │       │   └── reply/
+│   │   │       │       └── route.ts
+│   │   │       └── route.ts
+│   │   ├── callback/
+│   │   │   └── route.ts
+│   │   ├── categories/
+│   │   │   └── route.ts
+│   │   ├── contact/
+│   │   │   └── route.ts
+│   │   ├── developers/
+│   │   │   ├── [slug]/
+│   │   │   │   ├── projects/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   └── route.ts
+│   │   ├── enquiries/
+│   │   │   └── route.ts
+│   │   ├── head-tags/
+│   │   │   └── route.ts
+│   │   ├── health/
+│   │   │   └── route.ts
+│   │   ├── homepage-sections-with-properties/
+│   │   │   └── route.ts
+│   │   ├── homepage-sections/
+│   │   │   ├── [id]/
+│   │   │   │   └── properties/
+│   │   │   │       └── route.ts
+│   │   │   └── route.ts
+│   │   ├── imagekit-auth/
+│   │   │   └── route.ts
+│   │   ├── locations/
+│   │   │   └── [slug]/
+│   │   │       └── route.ts
+│   │   ├── news/
+│   │   │   ├── [slug]/
+│   │   │   │   └── route.ts
+│   │   │   └── route.ts
+│   │   ├── notifications/
+│   │   │   ├── [id]/
+│   │   │   │   └── route.ts
+│   │   │   └── route.ts
+│   │   ├── otp/
+│   │   │   ├── send/
+│   │   │   │   └── route.ts
+│   │   │   └── verify/
+│   │   │       └── route.ts
+│   │   ├── properties/
+│   │   │   ├── [id]/
+│   │   │   │   ├── reviews/
+│   │   │   │   │   └── route.ts
+│   │   │   │   └── route.ts
+│   │   │   ├── type-lookup/
+│   │   │   │   └── [slug]/
+│   │   │   │       └── route.ts
+│   │   │   └── route.ts
+│   │   ├── property-enquiry/
+│   │   │   └── route.ts
+│   │   ├── quote/
+│   │   │   └── route.ts
+│   │   ├── reports/
+│   │   │   └── route.ts
+│   │   ├── reviews/
+│   │   │   └── [id]/
+│   │   │       └── actions/
+│   │   │           └── route.ts
+│   │   ├── search/
+│   │   │   └── voice/
+│   │   │       └── route.ts
+│   │   ├── sell-enquiry/
+│   │   │   └── route.ts
+│   │   ├── send-eoi/
+│   │   │   └── route.ts
+│   │   ├── showcase/
+│   │   │   └── [slug]/
+│   │   │       ├── brochure/
+│   │   │       │   └── route.ts
+│   │   │       └── qr/
+│   │   │           └── route.ts
+│   │   ├── states/
+│   │   │   └── route.ts
+│   │   ├── subscription/
+│   │   │   └── plans/
+│   │   │       └── route.ts
+│   │   ├── upload/
+│   │   │   └── route.ts
+│   │   ├── user/
+│   │   │   └── profile/
+│   │   │       └── route.ts
+│   │   └── well-known/
+│   │       ├── apple-app-site-association/
+│   │       │   └── route.ts
+│   │       └── assetlinks/
+│   │           └── route.ts
+│   ├── area-converter/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── associate/
+│   │   ├── dashboard/
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── leads/
+│   │   │   └── page.tsx
+│   │   ├── login/
+│   │   │   └── page.tsx
+│   │   ├── profile/
+│   │   │   └── page.tsx
+│   │   ├── properties/
+│   │   │   ├── [id]/
+│   │   │   │   └── edit/
+│   │   │   │       └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── register/
+│   │   │   └── page.tsx
+│   │   ├── rera/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   ├── new/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── reviews/
+│   │   │   └── page.tsx
+│   │   ├── rewards/
+│   │   │   └── page.tsx
+│   │   ├── subscription/
+│   │   │   └── page.tsx
+│   │   ├── tickets/
+│   │   │   ├── [id]/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   └── layout.tsx
+│   ├── auth/
+│   │   ├── login/
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   └── register/
+│   │       ├── loading.tsx
+│   │       └── page.tsx
+│   ├── bigha-to-acre/
+│   │   └── page.tsx
+│   ├── blog/
+│   │   ├── [slug]/
+│   │   │   ├── _blog-detail-components.tsx
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── preview/
+│   │   │   └── [slug]/
+│   │   │       └── page.tsx
+│   │   ├── _actions.ts
+│   │   ├── _components.tsx
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── blogs/
+│   │   ├── [slug]/
+│   │   │   ├── _blog-detail-components.tsx
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── _actions.ts
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── builder/
+│   │   ├── analytics/
+│   │   │   └── page.tsx
+│   │   ├── leads/
+│   │   │   └── page.tsx
+│   │   ├── messages/
+│   │   │   └── page.tsx
+│   │   ├── profile/
+│   │   │   └── page.tsx
+│   │   ├── properties/
+│   │   │   └── page.tsx
+│   │   ├── settings/
+│   │   │   └── page.tsx
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── buy/
+│   │   └── page.tsx
+│   ├── buyer/
+│   │   ├── inquiries/
+│   │   │   └── page.tsx
+│   │   ├── messages/
+│   │   │   └── page.tsx
+│   │   ├── profile/
+│   │   │   └── page.tsx
+│   │   ├── saved-properties/
+│   │   │   └── page.tsx
+│   │   ├── settings/
+│   │   │   └── page.tsx
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── career/
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── contact/
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── cookie-policy/
+│   │   └── page.tsx
+│   ├── dashboard/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── developer/
+│   │   └── [slug]/
+│   │       ├── loading.tsx
+│   │       └── page.tsx
+│   ├── developers/
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── disclaimer/
+│   │   └── page.tsx
+│   ├── farms/
+│   │   └── page.tsx
+│   ├── favorites/
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── find-agent/
+│   │   └── page.tsx
+│   ├── find-associate/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── grievance-redressal/
+│   │   └── page.tsx
+│   ├── guides/
+│   │   ├── [state]/
+│   │   │   ├── [policy]/
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   └── page.tsx
+│   ├── gurugram-master-plan/
+│   │   └── page.tsx
+│   ├── how-it-works/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── investments/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── land/
+│   │   └── [type]/
+│   │       └── page.tsx
+│   ├── location/
+│   │   └── [slug]/
+│   │       ├── loading.tsx
+│   │       └── page.tsx
+│   ├── messages/
+│   │   └── page.tsx
+│   ├── news/
+│   │   ├── [slug]/
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── office-space/
+│   │   ├── [slug]/
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   └── page.tsx
+│   ├── offline/
+│   │   └── page.tsx
+│   ├── portfolio/
+│   │   └── page.tsx
+│   ├── pricing/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── privacy-policy/
+│   │   └── page.tsx
+│   ├── properties/
+│   │   ├── [id]/
+│   │   │   ├── preview/
+│   │   │   │   └── page.tsx
+│   │   │   ├── reviews/
+│   │   │   │   └── page.tsx
+│   │   │   ├── loading.tsx
+│   │   │   └── page.tsx
+│   │   ├── category/
+│   │   │   └── [category]/
+│   │   │       └── page.tsx
+│   │   ├── commercial/
+│   │   │   ├── [slug]/
+│   │   │   │   ├── loading.tsx
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── location/
+│   │   │   └── [state]/
+│   │   │       └── page.tsx
+│   │   ├── plots/
+│   │   │   ├── [slug]/
+│   │   │   │   ├── loading.tsx
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── residential/
+│   │   │   ├── [slug]/
+│   │   │   │   ├── loading.tsx
+│   │   │   │   └── page.tsx
+│   │   │   └── page.tsx
+│   │   ├── types/
+│   │   │   └── [type]/
+│   │   │       └── page.tsx
+│   │   ├── layout.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── property-management/
+│   │   └── page.tsx
+│   ├── quote/
+│   │   └── page.tsx
+│   ├── search/
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── sell/
+│   │   ├── layout.tsx
+│   │   └── page.tsx
+│   ├── services/
+│   │   ├── advisory/
+│   │   │   └── page.tsx
+│   │   ├── after-sales/
+│   │   │   └── page.tsx
+│   │   ├── builder-partnerships/
+│   │   │   └── page.tsx
+│   │   ├── commercial/
+│   │   │   └── page.tsx
+│   │   ├── home-loans/
+│   │   │   └── page.tsx
+│   │   ├── investment/
+│   │   │   └── page.tsx
+│   │   ├── legal/
+│   │   │   └── page.tsx
+│   │   ├── nri/
+│   │   │   └── page.tsx
+│   │   ├── loading.tsx
+│   │   └── page.tsx
+│   ├── showcase/
+│   │   └── [slug]/
+│   │       └── page.tsx
+│   ├── site-map/
+│   │   └── page.tsx
+│   ├── state-land-portals/
+│   │   └── page.tsx
+│   ├── subscription/
+│   │   └── page.tsx
+│   ├── sunteck-beach-residences/
+│   │   └── page.tsx
+│   ├── terms-and-conditions/
+│   │   └── page.tsx
+│   ├── tools/
+│   │   ├── emi-calculator/
+│   │   │   └── page.tsx
+│   │   └── qr-generator/
+│   │       └── page.tsx
+│   ├── globals.css
+│   ├── layout.tsx
+│   ├── loading.tsx
+│   ├── manifest.ts
+│   ├── page.tsx
+│   ├── robots.ts
+│   ├── sitemap.ts
+│   └── test-page.tsx
+├── components/
+│   ├── account/
+│   │   ├── delete-account-section.tsx
+│   │   └── profile-image-upload.tsx
+│   ├── admin/
+│   │   ├── admin-nav.tsx
+│   │   ├── agent-detail-page.tsx
+│   │   ├── agent-management-page.tsx
+│   │   ├── agent-subscription-analytics.tsx
+│   │   ├── blog-post-form.tsx
+│   │   ├── blog-posts-list.tsx
+│   │   ├── buyer-messages-client.tsx
+│   │   ├── contacts-list.tsx
+│   │   ├── import-export-dialog.tsx
+│   │   ├── leads-list.tsx
+│   │   ├── property-filters.tsx
+│   │   ├── property-review-card.tsx
+│   │   ├── quotes-list.tsx
+│   │   ├── section-property-editor.tsx
+│   │   ├── showcase-management-page.tsx
+│   │   ├── subscription-plan-management-page.tsx
+│   │   └── wordpress-blog-editor.tsx
+│   ├── agent/
+│   │   ├── agent-dashboard-nav.tsx
+│   │   └── leads-list.tsx
+│   ├── agreements/
+│   │   └── agreement-layout.tsx
+│   ├── associate/
+│   │   ├── agent-subscription-page.tsx
+│   │   ├── agent-subscription-summary-card.tsx
+│   │   ├── associate-dashboard-nav.tsx
+│   │   ├── digital-showcases-panel.tsx
+│   │   ├── leads-list.tsx
+│   │   └── welcome-benefit-dialog.tsx
+│   ├── auth/
+│   │   ├── apple-sign-in-button.tsx
+│   │   ├── google-sign-in-button.tsx
+│   │   └── list-land-promo.tsx
+│   ├── blog/
+│   │   ├── block-editor/
+│   │   │   ├── editor-canvas.tsx
+│   │   │   ├── floating-toolbar.tsx
+│   │   │   ├── index.tsx
+│   │   │   └── sidebar-inspector.tsx
+│   │   ├── blog-grid.tsx
+│   │   ├── editor-toolbar.tsx
+│   │   ├── rich-text-editor.tsx
+│   │   └── table-of-contents.tsx
+│   ├── dashboard/
+│   │   ├── dashboard-bottom-nav.tsx
+│   │   ├── dashboard-header.tsx
+│   │   ├── dashboard-layout-wrapper.tsx
+│   │   ├── dashboard-nav.tsx
+│   │   ├── dashboard-sidebar.tsx
+│   │   ├── page-header.tsx
+│   │   └── unified-sidebar.tsx
+│   ├── debug/
+│   │   └── LinkValidatorDebug.tsx
+│   ├── forms/
+│   │   ├── admin-login-form.tsx
+│   │   ├── admin-register-form.tsx
+│   │   ├── agent-login-form.tsx
+│   │   ├── agent-register-form.tsx
+│   │   ├── agreement-checkbox.tsx
+│   │   ├── associate-login-form.tsx
+│   │   ├── associate-register-form.tsx
+│   │   ├── contact-form.tsx
+│   │   ├── document-upload-field.tsx
+│   │   ├── login-form.tsx
+│   │   ├── property-form-multistep.tsx
+│   │   ├── property-form-office-space.tsx
+│   │   ├── property-form-step-1.tsx
+│   │   ├── property-form-step-2.tsx
+│   │   ├── property-form-step-3.tsx
+│   │   ├── property-form-step-4.tsx
+│   │   ├── property-form-wrapper.tsx
+│   │   ├── quote-form.tsx
+│   │   └── register-form.tsx
+│   ├── guides/
+│   │   ├── guide-article-card.tsx
+│   │   └── guide-ui.tsx
+│   ├── icons/
+│   │   └── property-category-icons.tsx
+│   ├── land/
+│   │   ├── category-faqs.tsx
+│   │   └── land-type-listings.tsx
+│   ├── layout/
+│   │   ├── bottom-nav.tsx
+│   │   ├── custom-head-tags.tsx
+│   │   ├── footer.tsx
+│   │   ├── frontend-layout.tsx
+│   │   ├── head-tags-injector.tsx
+│   │   ├── header-search.tsx
+│   │   ├── header.tsx
+│   │   ├── mega-menu-header.tsx
+│   │   ├── navigation-progress.tsx
+│   │   ├── page-transition.tsx
+│   │   ├── product-mega-menu-content.tsx
+│   │   ├── protected-route.tsx
+│   │   └── route-prefetcher.tsx
+│   ├── location/
+│   │   ├── connectivity-section.tsx
+│   │   ├── faq-section.tsx
+│   │   ├── featured-projects-section.tsx
+│   │   ├── index.ts
+│   │   ├── location-filter-pills.tsx
+│   │   ├── location-rich-hero.tsx
+│   │   ├── nearby-infrastructure-section.tsx
+│   │   ├── price-trends-section.tsx
+│   │   ├── sector-breakdown-section.tsx
+│   │   └── why-premium-section.tsx
+│   ├── mobile/
+│   │   ├── android-app-download-prompt.tsx
+│   │   ├── connectivity-recovery-controller.tsx
+│   │   ├── hide-in-ios-app.tsx
+│   │   ├── median-app-header.tsx
+│   │   ├── median-bridge.tsx
+│   │   ├── median-home-page.tsx
+│   │   ├── median-notification-center.tsx
+│   │   ├── median-popular-locations.tsx
+│   │   ├── median-promo-carousel.tsx
+│   │   ├── median-property-feed.tsx
+│   │   ├── offline-connection-screen.tsx
+│   │   ├── onesignal-web-push.tsx
+│   │   └── pull-to-refresh.tsx
+│   ├── pricing/
+│   │   └── showcase-plans.tsx
+│   ├── property/
+│   │   ├── brochure-download.tsx
+│   │   ├── developer-projects.tsx
+│   │   ├── enquiry-form.tsx
+│   │   ├── floor-plan-tabs.tsx
+│   │   ├── hero-banner.tsx
+│   │   ├── index.ts
+│   │   ├── listing-under-review.tsx
+│   │   ├── location-connectivity.tsx
+│   │   ├── location-hero.tsx
+│   │   ├── luxury-property-card.tsx
+│   │   ├── master-plan-section.tsx
+│   │   ├── office-space-detail-client.tsx
+│   │   ├── office-space-details.tsx
+│   │   ├── phone-verification.tsx
+│   │   ├── project-highlights.tsx
+│   │   ├── property-card.tsx
+│   │   ├── property-detail-client.tsx
+│   │   ├── property-faq.tsx
+│   │   ├── property-reviews.tsx
+│   │   ├── property-skeleton.tsx
+│   │   ├── report-content-dialog.tsx
+│   │   ├── special-section.tsx
+│   │   ├── units-section.tsx
+│   │   └── verification-scorecard.tsx
+│   ├── rera/
+│   │   └── rera-status-badge.tsx
+│   ├── search/
+│   │   └── search-content.tsx
+│   ├── sections/
+│   │   ├── advanced-search.tsx
+│   │   ├── banner-image.tsx
+│   │   ├── banner-slider.tsx
+│   │   ├── categories.tsx
+│   │   ├── category-section.tsx
+│   │   ├── cta.tsx
+│   │   ├── dynamic-sections.tsx
+│   │   ├── faqs.tsx
+│   │   ├── farm-testimonials.tsx
+│   │   ├── featured-developers.tsx
+│   │   ├── featured-listings.tsx
+│   │   ├── featured-office-spaces.tsx
+│   │   ├── featured-video-properties.tsx
+│   │   ├── handpicked-selections.tsx
+│   │   ├── hero.tsx
+│   │   ├── how-it-works.tsx
+│   │   ├── investment-opportunities.tsx
+│   │   ├── land-types-browse.tsx
+│   │   ├── list-your-land.tsx
+│   │   ├── luxury-showcase.tsx
+│   │   ├── new-properties.tsx
+│   │   ├── popular-locations.tsx
+│   │   ├── popular-regions.tsx
+│   │   ├── popular-states.tsx
+│   │   ├── promo-banners.tsx
+│   │   ├── property-types.tsx
+│   │   ├── recently-viewed.tsx
+│   │   ├── recommended-properties.tsx
+│   │   ├── recommended-property.tsx
+│   │   ├── search-map-promo.tsx
+│   │   ├── seller-roadblocks.tsx
+│   │   ├── services.tsx
+│   │   ├── state-documents.tsx
+│   │   ├── state-portal-finder.tsx
+│   │   ├── stats-bar.tsx
+│   │   ├── testimonials.tsx
+│   │   ├── trending-land-properties.tsx
+│   │   ├── trending-locations.tsx
+│   │   ├── trending-tabs-section.tsx
+│   │   ├── unit-converter-promo.tsx
+│   │   ├── verified-properties.tsx
+│   │   ├── why-choose-us.tsx
+│   │   └── youtube-facade.tsx
+│   ├── seo/
+│   │   └── breadcrumb-json-ld.tsx
+│   ├── services/
+│   │   └── service-enquiry-form.tsx
+│   ├── tools/
+│   │   └── bigha-acre-converter.tsx
+│   ├── ui/
+│   │   ├── accordion.tsx
+│   │   ├── alert-dialog.tsx
+│   │   ├── alert.tsx
+│   │   ├── aspect-ratio.tsx
+│   │   ├── avatar.tsx
+│   │   ├── badge.tsx
+│   │   ├── breadcrumb.tsx
+│   │   ├── button-group.tsx
+│   │   ├── button.tsx
+│   │   ├── calendar.tsx
+│   │   ├── card.tsx
+│   │   ├── carousel.tsx
+│   │   ├── chart.tsx
+│   │   ├── checkbox.tsx
+│   │   ├── collapsible.tsx
+│   │   ├── combo-select.tsx
+│   │   ├── command.tsx
+│   │   ├── context-menu.tsx
+│   │   ├── dialog.tsx
+│   │   ├── drawer.tsx
+│   │   ├── dropdown-menu.tsx
+│   │   ├── empty.tsx
+│   │   ├── field.tsx
+│   │   ├── form.tsx
+│   │   ├── hover-card.tsx
+│   │   ├── input-group.tsx
+│   │   ├── input-otp.tsx
+│   │   ├── input.tsx
+│   │   ├── item.tsx
+│   │   ├── kbd.tsx
+│   │   ├── label.tsx
+│   │   ├── menubar.tsx
+│   │   ├── navigation-menu.tsx
+│   │   ├── pagination.tsx
+│   │   ├── popover.tsx
+│   │   ├── popup-confirm.tsx
+│   │   ├── progress.tsx
+│   │   ├── radio-group.tsx
+│   │   ├── resizable.tsx
+│   │   ├── scroll-area.tsx
+│   │   ├── select.tsx
+│   │   ├── separator.tsx
+│   │   ├── sheet.tsx
+│   │   ├── sidebar.tsx
+│   │   ├── skeleton.tsx
+│   │   ├── slider.tsx
+│   │   ├── sonner.tsx
+│   │   ├── spinner.tsx
+│   │   ├── switch.tsx
+│   │   ├── table.tsx
+│   │   ├── tabs.tsx
+│   │   ├── textarea.tsx
+│   │   ├── toast-provider.tsx
+│   │   ├── toast.tsx
+│   │   ├── toaster.tsx
+│   │   ├── toggle-group.tsx
+│   │   ├── toggle.tsx
+│   │   ├── tooltip.tsx
+│   │   ├── use-mobile.tsx
+│   │   ├── use-toast.ts
+│   │   ├── user-avatar.tsx
+│   │   └── whatsapp-button.tsx
+│   └── theme-provider.tsx
+├── data/
+│   ├── golf-course-road-properties.json
+│   └── location-content.ts
+├── hooks/
+│   ├── use-geolocation.ts
+│   ├── use-mobile.ts
+│   ├── use-mobile.tsx
+│   ├── use-recently-viewed.ts
+│   ├── use-toast.ts
+│   ├── use-voice-search.ts
+│   └── useValidateLink.ts
+├── lib/
+│   ├── agent-subscriptions.ts
+│   ├── agreement-links.ts
+│   ├── api-client.ts
+│   ├── auth.ts
+│   ├── automatic-rewards.ts
+│   ├── blog-auto-link.ts
+│   ├── category-faqs.ts
+│   ├── cms.ts
+│   ├── db.ts
+│   ├── digital-showcases.ts
+│   ├── email.ts
+│   ├── firebase.ts
+│   ├── imagekit.ts
+│   ├── import-export.ts
+│   ├── land-guides.ts
+│   ├── land-types-content.ts
+│   ├── link-validator.test.ts
+│   ├── link-validator.ts
+│   ├── median-server.ts
+│   ├── median.ts
+│   ├── models.ts
+│   ├── modern-polyfill.js
+│   ├── mongodb.ts
+│   ├── notifications.ts
+│   ├── otp.ts
+│   ├── property-validation.ts
+│   ├── razorpay.ts
+│   ├── reward-system.ts
+│   ├── safe-internal-href.ts
+│   ├── schema-markup-generator.ts
+│   ├── schemas.ts
+│   ├── session-token.ts
+│   ├── social-auth.ts
+│   ├── utils-api.ts
+│   ├── utils-db.ts
+│   └── utils.ts
+├── public/
+│   ├── banners/
+│   │   ├── banner-agricultural.png
+│   │   ├── banner-agricultural.webp
+│   │   ├── banner-all.png
+│   │   ├── banner-all.webp
+│   │   ├── banner-commercial.png
+│   │   ├── banner-commercial.webp
+│   │   ├── banner-farmland.png
+│   │   ├── banner-farmland.webp
+│   │   ├── banner-industrial.png
+│   │   ├── banner-industrial.webp
+│   │   ├── banner-residential.png
+│   │   ├── banner-residential.webp
+│   │   ├── home-mob-banner-1.jpg
+│   │   ├── home-mob-banner-1.webp
+│   │   ├── home-mob-banner-2.jpg
+│   │   ├── home-mob-banner-2.webp
+│   │   ├── home-mob-banner-3.jpg
+│   │   ├── home-mob-banner-3.webp
+│   │   ├── home-mob-banner-4.jpg
+│   │   ├── home-mob-banner-4.webp
+│   │   ├── home-mob-banner-5.webp
+│   │   ├── home-mob-banner-6.webp
+│   │   ├── home-mob-banner-7.webp
+│   │   ├── land-banner-1.png
+│   │   ├── land-banner-2.png
+│   │   ├── land-banner-3.png
+│   │   └── land-banner-4.png
+│   ├── icons/
+│   │   ├── icon-192.jpeg
+│   │   ├── icon-192.png
+│   │   ├── icon-512.jpeg
+│   │   └── icon-512.png
+│   ├── images/
+│   │   ├── land/
+│   │   │   ├── abadi-hero.png
+│   │   │   ├── agricultural-hero.png
+│   │   │   ├── commercial-hero.png
+│   │   │   ├── farmland-hero.png
+│   │   │   ├── industrial-hero.png
+│   │   │   ├── residential-hero.png
+│   │   │   └── vacant-hero.png
+│   │   ├── state-guides/
+│   │   │   ├── gujarat.png
+│   │   │   ├── haryana.png
+│   │   │   ├── karnataka.png
+│   │   │   ├── maharashtra.png
+│   │   │   ├── punjab.png
+│   │   │   ├── rajasthan.png
+│   │   │   ├── tamil-nadu.png
+│   │   │   ├── telangana.png
+│   │   │   └── uttar-pradesh.png
+│   │   ├── fav.png
+│   │   └── logo.png
+│   ├── img/
+│   │   ├── img215.jpg
+│   │   ├── img228.jpg
+│   │   ├── img232.jpg
+│   │   ├── img238.jpg
+│   │   ├── img241.jpg
+│   │   ├── img256.jpg
+│   │   ├── img288.jpg
+│   │   ├── img291.jpg
+│   │   ├── img294.jpg
+│   │   ├── img351.jpg
+│   │   ├── img359.jpg
+│   │   ├── img385.jpg
+│   │   ├── img388.jpg
+│   │   ├── img389.jpg
+│   │   ├── img390.jpg
+│   │   ├── img394.jpg
+│   │   ├── img397.jpg
+│   │   ├── img400.jpg
+│   │   ├── img403.jpg
+│   │   ├── img404.jpg
+│   │   ├── img408.jpg
+│   │   ├── img411.jpg
+│   │   ├── img419.jpg
+│   │   ├── img431.jpg
+│   │   ├── img441.jpg
+│   │   ├── img442.jpg
+│   │   ├── img443.jpg
+│   │   ├── img444.jpg
+│   │   ├── img461.jpg
+│   │   ├── img463.jpg
+│   │   ├── img469.jpg
+│   │   ├── img472.jpg
+│   │   ├── img478.jpg
+│   │   ├── img482.jpg
+│   │   ├── img483.jpg
+│   │   ├── img484.jpg
+│   │   ├── img491.jpg
+│   │   ├── img492.jpg
+│   │   ├── img495.jpg
+│   │   ├── img498.jpg
+│   │   ├── img501.jpg
+│   │   ├── img504.jpg
+│   │   ├── img507.jpg
+│   │   ├── img510.jpg
+│   │   ├── img513.jpg
+│   │   ├── img517.jpg
+│   │   ├── img519.jpg
+│   │   ├── img522.jpg
+│   │   ├── img523.jpg
+│   │   ├── img527.jpg
+│   │   ├── img531.jpg
+│   │   ├── img534.jpg
+│   │   ├── img537.jpg
+│   │   ├── img540.jpg
+│   │   ├── img541.jpg
+│   │   ├── img609.jpg
+│   │   ├── img677.jpg
+│   │   ├── img747.jpg
+│   │   ├── img817.jpg
+│   │   ├── img853.jpg
+│   │   ├── img860.jpg
+│   │   ├── img863.jpg
+│   │   ├── img866.jpg
+│   │   ├── img869.jpg
+│   │   └── img9.jpg
+│   ├── land-types/
+│   │   ├── abadi.png
+│   │   ├── agricultural.png
+│   │   ├── commercial.png
+│   │   ├── farmland.png
+│   │   ├── industrial.png
+│   │   ├── na-plot.png
+│   │   └── residential.png
+│   ├── locations/
+│   │   ├── dwarka-expressway.jpg
+│   │   ├── golf-course-extension.jpg
+│   │   ├── golf-course-road.jpg
+│   │   ├── manesar.jpg
+│   │   ├── new-gurgaon.jpg
+│   │   ├── nh-48.jpg
+│   │   ├── sohna.jpg
+│   │   └── southern-peripheral-road.jpg
+│   ├── regions/
+│   │   ├── haryana.png
+│   │   ├── maharashtra.png
+│   │   ├── mp.png
+│   │   ├── punjab.png
+│   │   ├── rajasthan.png
+│   │   └── up.png
+│   ├── testimonials/
+│   │   ├── 1.png
+│   │   ├── 2.png
+│   │   ├── 3.png
+│   │   └── 4.png
+│   ├── videos/
+│   │   ├── ashiana-aaroham.mp4
+│   │   ├── elie-saab.mp4
+│   │   ├── gic-manesar.mp4
+│   │   ├── signature-sarvam.mp4
+│   │   ├── silverglades-the-legacy-sector-63a-gurgaon.mp4
+│   │   ├── sobha-crescent-sector-63a-gurgaon.mp4
+│   │   ├── sunteck-oceonpolis.mp4
+│   │   └── tarc-Ishva.mp4
+│   ├── apple-icon.png
+│   ├── apple-touch-icon-median.png
+│   ├── apple-touch-icon.png
+│   ├── banner-agricultural.webp
+│   ├── banner-all.webp
+│   ├── banner-commercial.webp
+│   ├── banner-farmland.webp
+│   ├── banner-industrial.webp
+│   ├── banner-residential.webp
+│   ├── banner-slide-1.png
+│   ├── banner-slide-2.png
+│   ├── banner-slide-3.png
+│   ├── banner-slide-4.png
+│   ├── blog-banner.jpg
+│   ├── cozy-family-house.png
+│   ├── dwarka-expressway-gurugram-modern-properties.jpg
+│   ├── executive-apartment-interior-luxury.jpg
+│   ├── fav.png
+│   ├── favicon-16x16.png
+│   ├── favicon-32x32.png
+│   ├── favicon-64x64.png
+│   ├── favicon.ico
+│   ├── golf-course-extension-road-properties.jpg
+│   ├── golf-course-road-gurugram-luxury-properties.jpg
+│   ├── google2a84e53130347dd4.html
+│   ├── google6f4a1e619e90c33a.html
+│   ├── googlec8f150c9f14d99a9.html
+│   ├── home-banner-1.jpg
+│   ├── home-banner-1.webp
+│   ├── home-banner-2.jpg
+│   ├── home-banner-2.webp
+│   ├── home-banner-3.jpg
+│   ├── home-banner-3.webp
+│   ├── home-banner-4.jpg
+│   ├── home-banner-4.webp
+│   ├── home-banner-5.webp
+│   ├── home-banner-6.webp
+│   ├── home-banner-7.webp
+│   ├── icon-dark-32x32.png
+│   ├── icon-light-32x32.png
+│   ├── icon.svg
+│   ├── indian-businessman-portrait.png
+│   ├── indian-businesswoman-portrait.png
+│   ├── land-plot-aerial-view.jpg
+│   ├── llms.txt
+│   ├── logo.png
+│   ├── luxury-modern-real-estate-property-aerial-view-wit.jpg
+│   ├── luxury-penthouse-interior-modern-design.jpg
+│   ├── luxury-penthouse-interior.png
+│   ├── modern-apartment-living.png
+│   ├── modern-city-skyline.png
+│   ├── modern-luxury-property-aerial-view.jpg
+│   ├── modern-luxury-property-exterior-sunset.jpg
+│   ├── modern-luxury-villa-exterior-pool.jpg
+│   ├── modern-luxury-villa.png
+│   ├── modern-office-building.png
+│   ├── modern-residential-apartment.png
+│   ├── new-gurgaon-properties-development.jpg
+│   ├── new-slide-1.png
+│   ├── new-slide-2.png
+│   ├── new-slide-3.png
+│   ├── new-slide-4.png
+│   ├── nh-48-highway-properties-gurugram.jpg
+│   ├── og-image.png
+│   ├── OneSignalSDKWorker.js
+│   ├── open-book-knowledge.png
+│   ├── placeholder-logo.png
+│   ├── placeholder-logo.svg
+│   ├── placeholder-user.jpg
+│   ├── placeholder.jpg
+│   ├── placeholder.svg
+│   ├── professional-indian-business-executive-portrait.jpg
+│   ├── sohna-road-gurugram-properties.jpg
+│   ├── southern-peripheral-road-gurugram-properties.jpg
+│   ├── village-cta-bg.png
+│   └── village-fields-texture.png
+├── scripts/
+│   ├── find-agent-refs.py
+│   ├── find-agent-substrings.py
+│   ├── migrate-to-land2land.mjs
+│   └── replace-agent-with-associate.py
+├── styles/
+│   ├── blog-content.css
+│   └── globals.css
+├── .env.example
+├── .gitignore
+├── .htaccess
+├── components.json
+├── cr.md
+├── google2a84e53130347dd4.html
+├── info.php
+├── LAND2LAND_ENHANCEMENTS.md
+├── llms.txt
+├── md.md
+├── middleware.ts
+├── next.config.mjs
+├── package.json
+├── postcss.config.mjs
+├── PROJECT_CODEBASE_REFERENCE.md
+├── property-detail.png
+├── property-details-section.png
+├── propety.json
+├── README.md
+├── tailwind.config.ts
+├── test-db-connection.ts
+├── tsconfig.json
+└── v0-cms.config.ts
+```
+
+## Complete file-by-file reference
+
+One row per tracked file. Source rows list exported declaration names, up to 12 direct imports, and every statically detected function-like declaration, method, constructor, and accessor with source line and parameter signature. Other files include type, size, and line count where applicable, plus inferred purpose.
+
+| File | Type / size / lines | Role, exports, imports, functions, and methods |
+|---|---|---|
+| `.env.example` | Extensionless/config file · 241 bytes · 4 lines | Environment variable template (placeholder values only) |
+| `.gitignore` | Extensionless/config file · 463 bytes · 34 lines | Project configuration, source, or static asset |
+| `.htaccess` | Extensionless/config file · 1,138 bytes · 33 lines | Project configuration, source, or static asset |
+| `.v0-cms/guides/bhu-naksha-haryana.md` | Markdown documentation · 8,680 bytes · 97 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: Haryana Bhu Naksha 2026: View & Download Maps Online<br>status: published |
+| `.v0-cms/guides/buy-agricultural-land-haryana.md` | Markdown documentation · 9,255 bytes · 103 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: How to Buy Agricultural Land in Haryana: Rules & Checklist<br>status: published |
+| `.v0-cms/guides/gurgaon-circle-rates.md` | Markdown documentation · 14,042 bytes · 214 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: Circle Rate in Gurgaon 2027: Collector Rates and Stamp Duty<br>status: published |
+| `.v0-cms/guides/intkal-haryana.md` | Markdown documentation · 8,290 bytes · 86 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: Intkal Kya Hota Hai? Meaning and Mutation Status in Haryana<br>status: published |
+| `.v0-cms/guides/jamabandi-nakal-haryana.md` | Markdown documentation · 9,187 bytes · 99 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: Check Jamabandi Online in Haryana by Name: Step-by-Step<br>status: published |
+| `.v0-cms/guides/non-farmer-agricultural-land-haryana.md` | Markdown documentation · 9,854 bytes · 88 lines | v0-cms Markdown content entry (Haryana land guides collection)<br>title: Can a Non-Farmer Buy Agricultural Land in Haryana?<br>status: published |
+| `app/[slug]/layout.tsx` | TSX / React · 6,933 bytes · 225 lines | Next.js App Router layout and route metadata<br>imports: next, @/data/location-content<br>exports: generateMetadata, default export<br>functions/methods (6): L51 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L107 function generateFAQSchema(slug: string); L117 callback (inline callback)(faq); L129 function generateRealEstateSchema(slug: string); L154 function generateBreadcrumbSchema(slug: string); L184 async function SlugLayout({ children, params, }: { children: React.ReactNode params: Promise<{ slug: string }> }) |
+| `app/[slug]/page.tsx` | TSX / React · 29,771 bytes · 723 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/ui/button, @/components/ui/skeleton, @/lib/utils, @/components/property/location-hero, @/components/property/luxury-property-card, @/components/ui/whatsapp-button, @/components/layout/header, @/components/layout/footer, … (15 total)<br>exports: default export<br>functions/methods (29): L39 callback fetcher(url: string); L39 callback (inline callback)(res); L164 function SlugPage(); L181 callback (inline callback)(); L187 callback (inline callback)(); L198 callback (inline callback)(); L201 async callback fetchLocationData(); L222 callback buildTypeQueryString(); L230 callback (inline callback)(v); L237 callback (inline callback)(c); L257 callback (inline callback)(); L327 callback onChange(e); L335 callback (inline callback)(opt); L345 callback onClick(); L357 callback onClick(); L375 callback (inline callback)(_, i); L387 callback (inline callback)(property); L393 callback (inline callback)(property); L441 callback onClick(); L454 callback (inline callback)(_, i); L464 callback onClick(); L482 callback onClick(); L598 callback onChange(e); L605 callback (inline callback)(opt); L615 callback onClick(); L629 callback onClick(); L652 callback (inline callback)(_, i); L669 callback (inline callback)(property); L675 callback (inline callback)(property) |
+| `app/about/layout.tsx` | TSX / React · 321 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function AboutLayout({ children }: { children: React.ReactNode }) |
+| `app/about/loading.tsx` | TSX / React · 571 bytes · 15 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/about/page.tsx` | TSX / React · 20,299 bytes · 383 lines | Next.js App Router page and route implementation<br>imports: next, next/script, lucide-react, @/components/layout/header, @/components/layout/footer, @/lib/schema-markup-generator<br>exports: metadata, default export<br>functions/methods (9): L68 function AboutPage(); L85 callback (inline callback)(schema, index); L143 callback (inline callback)(item, idx); L243 callback (inline callback)(item, idx); L259 callback (inline callback)(value, idx); L287 callback (inline callback)(item, idx); L305 callback (inline callback)(item, idx); L323 callback (inline callback)(item, idx); L350 callback (inline callback)(item, idx) |
+| `app/account/delete/page.tsx` | TSX / React · 4,838 bytes · 101 lines | Next.js App Router page and route implementation<br>imports: next, next/link, lucide-react<br>exports: metadata, default export<br>functions/methods (1): L13 function DeleteAccountInfoPage() |
+| `app/admin/agents/[id]/page.tsx` | TSX / React · 445 bytes · 12 lines | Next.js App Router page and route implementation<br>imports: next, @/components/admin/agent-detail-page<br>exports: metadata, default export<br>functions/methods (1): L9 async function AdminAgentDetailsPage({ params }: { params: Promise<{ id: string }> }) |
+| `app/admin/agents/page.tsx` | TSX / React · 366 bytes · 11 lines | Next.js App Router page and route implementation<br>imports: next, @/components/admin/agent-management-page<br>exports: metadata, default export<br>functions/methods (1): L9 function AdminAgentsPage() |
+| `app/admin/amenities/[id]/edit/page.tsx` | TSX / React · 3,663 bytes · 121 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (7): L9 function AdminEditAmenityPage(); L20 callback (inline callback)(); L21 async callback loadAmenity(); L36 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L38 callback (inline callback)(prev); L41 async callback handleSubmit(e: React.FormEvent); L114 callback onClick() |
+| `app/admin/amenities/new/page.tsx` | TSX / React · 2,719 bytes · 86 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (5): L8 function AdminAddAmenityPage(); L16 callback handleChange(e: any); L18 callback (inline callback)(prev); L21 async callback handleSubmit(e: any); L79 callback onClick() |
+| `app/admin/amenities/page.tsx` | TSX / React · 4,061 bytes · 109 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/components/admin/import-export-dialog<br>exports: default export<br>functions/methods (7): L8 function AdminAmenitiesPage(); L12 async callback loadAmenities(); L24 callback (inline callback)(); L28 async callback handleDelete(id: string); L33 callback (inline callback)(a); L79 callback (inline callback)(amenity); L94 callback onClick() |
+| `app/admin/blog/[id]/edit/page.tsx` | TSX / React · 704 bytes · 30 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/app/blogs/_actions, @/components/admin/wordpress-blog-editor<br>exports: metadata, default export<br>functions/methods (1): L11 async function EditBlogPostPage({ params, }: { params: Promise<{ id: string }> }) |
+| `app/admin/blog/graphql/queries.ts` | TypeScript · 1,874 bytes · 101 lines | Route-local helper module (components, server actions, or queries)<br>imports: @apollo/client<br>exports: GET_BLOG_POST, UPDATE_BLOG_POST, DELETE_BLOG_POST, GET_ALL_BLOG_POSTS |
+| `app/admin/blog/new/page.tsx` | TSX / React · 447 bytes · 18 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/wordpress-blog-editor<br>exports: metadata, default export<br>functions/methods (1): L10 async function NewBlogPostPage() |
+| `app/admin/blog/page.tsx` | TSX / React · 945 bytes · 33 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/blog-posts-list<br>exports: metadata, default export<br>functions/methods (1): L10 async function AdminBlogPage() |
+| `app/admin/categories/[id]/edit/page.tsx` | TSX / React · 4,390 bytes · 142 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (7): L9 function AdminEditCategoryPage(); L21 callback (inline callback)(); L22 async callback loadCategory(); L37 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L39 callback (inline callback)(prev); L48 async callback handleSubmit(e: React.FormEvent); L135 callback onClick() |
+| `app/admin/categories/new/page.tsx` | TSX / React · 3,621 bytes · 103 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (5): L8 function AdminAddCategoryPage(); L17 callback handleChange(e: any); L23 callback (inline callback)(prev); L26 async callback handleSubmit(e: any); L96 callback onClick() |
+| `app/admin/categories/page.tsx` | TSX / React · 4,719 bytes · 137 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/components/admin/import-export-dialog, @/hooks/use-toast, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (7): L10 function AdminCategoriesPage(); L15 async callback loadCategories(); L32 callback (inline callback)(); L36 async callback handleDelete(id: string); L41 callback (inline callback)(c); L107 callback (inline callback)(category); L123 callback onClick() |
+| `app/admin/contacts/page.tsx` | TSX / React · 880 bytes · 31 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/contacts-list<br>exports: metadata, default export<br>functions/methods (1): L10 async function ContactsPage() |
+| `app/admin/dashboard/page.tsx` | TSX / React · 5,918 bytes · 159 lines | Next.js App Router page and route implementation<br>imports: react, next/link, lucide-react, @/components/dashboard/page-header, @/components/ui/card, @/components/admin/agent-subscription-analytics<br>exports: default export<br>functions/methods (6): L10 function AdminDashboardPage(); L21 callback (inline callback)(); L22 async callback loadStats(); L81 callback (inline callback)(stat); L114 callback (inline callback)(action); L138 callback (inline callback)(config) |
+| `app/admin/developers/[id]/edit/page.tsx` | TSX / React · 8,980 bytes · 264 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, lucide-react, @/components/dashboard/page-header, @/components/ui/skeleton, sonner<br>exports: default export<br>functions/methods (13): L11 function EditDeveloperPage(); L25 callback (inline callback)(); L26 async callback loadDeveloper(); L59 callback handleChange(e: any); L61 callback (inline callback)(prev); L64 async callback handleImageUpload(e: any); L70 callback (inline callback)(e); L89 callback (inline callback)(prev); L105 callback handleRemoveLogo(); L107 callback (inline callback)(prev); L113 async callback handleSubmit(e: any); L203 callback onClick(); L257 callback onClick() |
+| `app/admin/developers/new/page.tsx` | TSX / React · 7,416 bytes · 207 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, lucide-react, @/components/dashboard/page-header, sonner<br>exports: default export<br>functions/methods (11): L10 function AdminAddDeveloperPage(); L22 callback handleChange(e: any); L24 callback (inline callback)(prev); L27 async callback handleImageUpload(e: any); L33 callback (inline callback)(e); L51 callback (inline callback)(prev); L67 callback handleRemoveLogo(); L69 callback (inline callback)(prev); L75 async callback handleSubmit(e: any); L145 callback onClick(); L200 callback onClick() |
+| `app/admin/developers/page.tsx` | TSX / React · 5,640 bytes · 134 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/components/admin/import-export-dialog<br>exports: default export<br>functions/methods (7): L8 function AdminDevelopersPage(); L12 async callback loadDevelopers(); L30 callback (inline callback)(); L34 async callback handleDelete(id: string); L39 callback (inline callback)(d); L90 callback (inline callback)(developer); L116 callback onClick() |
+| `app/admin/facilities/[id]/edit/page.tsx` | TSX / React · 3,678 bytes · 121 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (7): L9 function AdminEditFacilityPage(); L20 callback (inline callback)(); L21 async callback loadFacility(); L36 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L38 callback (inline callback)(prev); L41 async callback handleSubmit(e: React.FormEvent); L114 callback onClick() |
+| `app/admin/facilities/new/page.tsx` | TSX / React · 2,725 bytes · 86 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (5): L8 function AdminAddFacilityPage(); L16 callback handleChange(e: any); L18 callback (inline callback)(prev); L21 async callback handleSubmit(e: any); L79 callback onClick() |
+| `app/admin/facilities/page.tsx` | TSX / React · 4,090 bytes · 109 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/components/admin/import-export-dialog<br>exports: default export<br>functions/methods (7): L8 function AdminFacilitiesPage(); L12 async callback loadFacilities(); L24 callback (inline callback)(); L28 async callback handleDelete(id: string); L33 callback (inline callback)(f); L79 callback (inline callback)(facility); L94 callback onClick() |
+| `app/admin/head-tags/page.tsx` | TSX / React · 17,567 bytes · 470 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/card, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/components/ui/badge, @/components/ui/switch, @/components/ui/label, @/components/ui/select, @/components/ui/table, @/hooks/use-toast, @/components/dashboard/page-header, … (13 total)<br>exports: default export<br>functions/methods (23): L38 function HeadTagsManagementPage(); L52 callback (inline callback)(); L56 async callback fetchTags(); L71 callback validateTag(content: string); L105 async callback handleAddTag(); L139 async callback handleToggleActive(id: string, currentStatus: boolean); L148 callback (inline callback)(tag); L158 async callback handleDelete(id: string); L165 callback (inline callback)(tag); L173 callback copyToClipboard(text: string); L178 callback getTagTypeColor(type: string); L188 callback (inline callback)(t); L262 callback onChange(e); L273 callback onValueChange(value); L279 callback (inline callback)(type); L296 callback onChange(e); L305 callback onCheckedChange(checked); L353 callback onClick(); L368 callback (inline callback)(tag); L415 callback (inline callback)(tag); L420 callback onCheckedChange(); L444 callback onClick(); L453 callback onClick() |
+| `app/admin/homepage-sections/[id]/loading.tsx` | TSX / React · 52 bytes · 3 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/admin/homepage-sections/[id]/page.tsx` | TSX / React · 7,167 bytes · 193 lines | Next.js App Router page and route implementation<br>imports: @/components/layout/header, @/components/admin/admin-nav, @/components/admin/section-property-editor, @/components/ui/button, next/link, react, lucide-react<br>exports: default export<br>functions/methods (3): L19 async function SectionHeader({ sectionId }: { sectionId: string }); L35 callback (inline callback)(); L166 async function SectionDetailsPage({ params }: Props) |
+| `app/admin/homepage-sections/page.tsx` | TSX / React · 25,231 bytes · 693 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/input, @/hooks/use-toast, next/link, lucide-react, @/lib/utils, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (27): L177 function HomepageSectionsPage(); L186 callback (inline callback)(); L190 async callback loadSections(); L214 callback (inline callback)(s, idx); L237 async callback initializeDefaultSections(); L277 async callback toggleActive(id: string, isActive: boolean); L285 callback (inline callback)(s); L301 callback startEditing(section: Section); L307 callback cancelEditing(); L313 async callback saveSection(id: string); L335 callback (inline callback)(s); L367 async callback deleteSection(id: string); L383 callback (inline callback)(s); L458 callback (inline callback)(section); L465 callback onChange(e); L471 callback onChange(e); L512 callback onClick(); L540 callback onClick(); L560 callback onClick(); L577 callback onClick(); L595 callback (inline callback)(section); L601 callback onChange(e); L607 callback onChange(e); L614 callback onClick(); L640 callback onClick(); L663 callback onClick(); L678 callback onClick() |
+| `app/admin/import-export/page.tsx` | TSX / React · 9,677 bytes · 255 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/card, @/hooks/use-toast, lucide-react<br>exports: default export<br>functions/methods (9): L30 function ImportExportPage(); L36 async callback handleFileSelect(e: React.ChangeEvent<HTMLInputElement>); L66 async callback downloadSample(format: "csv" \\| "xlsx"); L106 callback onChange(e); L109 callback (inline callback)(type); L144 callback onClick(); L153 callback onClick(); L210 callback (inline callback)([field, accuracy]); L240 callback (inline callback)(error, idx) |
+| `app/admin/layout.tsx` | TSX / React · 970 bytes · 36 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function AdminLayout({ children }: { children: React.ReactNode }) |
+| `app/admin/leads/page.tsx` | TSX / React · 987 bytes · 32 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/leads-list<br>exports: metadata, default export<br>functions/methods (1): L11 async function LeadsPage() |
+| `app/admin/locations/[id]/edit/page.tsx` | TSX / React · 10,734 bytes · 286 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/textarea, @/components/ui/card, @/components/ui/select, @/components/ui/switch, @/components/ui/skeleton, @/hooks/use-toast, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (17): L18 function EditLocationPage(); L40 callback (inline callback)(); L41 async callback fetchLocation(); L71 async callback handleSubmit(e: React.FormEvent); L150 callback onChange(e); L157 callback onValueChange(v); L176 callback onChange(e); L184 callback onChange(e); L194 callback onChange(e); L204 callback onChange(e); L214 callback onChange(e); L222 callback onChange(e); L235 callback onChange(e); L243 callback onChange(e); L252 callback onChange(e); L268 callback onCheckedChange(v); L276 callback onClick() |
+| `app/admin/locations/loading.tsx` | TSX / React · 52 bytes · 3 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/admin/locations/new/page.tsx` | TSX / React · 8,609 bytes · 220 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/textarea, @/components/ui/card, @/components/ui/select, @/components/ui/switch, @/hooks/use-toast, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (14): L17 function NewLocationPage(); L35 async callback handleSubmit(e: React.FormEvent); L85 callback onChange(e); L93 callback onValueChange(v); L112 callback onChange(e); L121 callback onChange(e); L132 callback onChange(e); L143 callback onChange(e); L154 callback onChange(e); L163 callback onChange(e); L177 callback onChange(e); L186 callback onChange(e); L202 callback onCheckedChange(v); L210 callback onClick() |
+| `app/admin/locations/page.tsx` | TSX / React · 7,236 bytes · 184 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/ui/button, @/components/ui/input, @/components/ui/card, @/components/ui/table, @/components/ui/badge, @/hooks/use-toast, @/components/dashboard/page-header, lucide-react, next/navigation<br>exports: default export<br>functions/methods (7): L26 function AdminLocationsPage(); L33 async callback fetchLocations(); L47 callback (inline callback)(); L51 async callback handleDelete(id: string); L97 callback onChange(e); L129 callback (inline callback)(location); L168 callback onClick() |
+| `app/admin/login/page.tsx` | TSX / React · 1,589 bytes · 42 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/admin-login-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AdminLoginPage() |
+| `app/admin/messages/page.tsx` | TSX / React · 928 bytes · 31 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/buyer-messages-client<br>exports: metadata, default export<br>functions/methods (1): L11 async function AdminMessagesPage() |
+| `app/admin/page.tsx` | TSX / React · 115 bytes · 5 lines | Next.js App Router page and route implementation<br>imports: next/navigation<br>exports: default export<br>functions/methods (1): L3 function AdminPage() |
+| `app/admin/properties/[id]/edit/page.tsx` | TSX / React · 3,584 bytes · 118 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/forms/property-form-multistep, @/hooks/use-toast, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (3): L10 function AdminEditPropertyPage(); L19 callback (inline callback)(); L20 async callback fetchProperty() |
+| `app/admin/properties/new/page.tsx` | TSX / React · 514 bytes · 18 lines | Next.js App Router page and route implementation<br>imports: @/components/forms/property-form-multistep, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (1): L6 function AdminAddPropertyPage() |
+| `app/admin/properties/page.tsx` | TSX / React · 13,286 bytes · 341 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/ui/button, lucide-react, @/components/admin/import-export-dialog, @/hooks/use-toast, @/components/admin/property-filters, @/components/dashboard/page-header, @/lib/utils<br>exports: default export<br>functions/methods (19): L13 function AdminPropertiesPage(); L21 callback buildQuery(filters: any); L36 async callback loadProperties(newFilters = filters); L46 callback (inline callback)(p: any); L67 callback (inline callback)(); L72 callback handleFilterChange(newFilters: any); L77 async callback handleDelete(id: string, showConfirm = true); L88 callback (inline callback)(p); L94 callback (inline callback)(); L113 async callback handleBulkDelete(); L145 async callback handleRegenerateSlugs(); L182 callback onClick(); L232 callback onChange(e); L232 callback (inline callback)(p); L271 callback (inline callback)(property: any); L279 callback onChange(e); L283 callback (inline callback)(id); L294 callback onError(e); L325 callback onClick() |
+| `app/admin/properties/review/page.tsx` | TSX / React · 3,993 bytes · 110 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react, @/components/admin/property-review-card<br>exports: default export<br>functions/methods (9): L9 function AdminReviewQueuePage(); L15 async callback (inline callback)(status: Tab); L29 callback (inline callback)(); L33 callback handleReviewed(id: string); L35 callback (inline callback)(prev); L35 callback (inline callback)(p); L60 callback (inline callback)(t); L66 callback onClick(); L103 callback (inline callback)(property) |
+| `app/admin/quotes/page.tsx` | TSX / React · 858 bytes · 31 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/admin/quotes-list<br>exports: metadata, default export<br>functions/methods (1): L10 async function QuotesPage() |
+| `app/admin/register/page.tsx` | TSX / React · 2,506 bytes · 54 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/admin-register-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AdminRegisterPage() |
+| `app/admin/rera-requests/[id]/page.tsx` | TSX / React · 22,359 bytes · 578 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, @/components/ui/textarea, @/components/ui/dialog, lucide-react, @/components/rera/rera-status-badge, @/lib/models<br>exports: default export<br>functions/methods (44): L44 function formatDate(d: string \\| Date \\| undefined); L55 function AdminReraDetailPage({ params }: { params: Promise<{ id: string }> }); L77 async callback load(); L94 callback (inline callback)(); L99 async callback patch(payload: Record<string, unknown>); L124 async callback requestDocuments(); L126 callback (inline callback)(d); L127 callback (inline callback)(d); L139 async callback approve(); L147 async callback reject(); L173 callback (inline callback)(d); L256 callback (inline callback)(d); L276 callback (inline callback)(d); L281 callback (inline callback)(d); L282 callback (inline callback)(d); L310 callback (inline callback)(item, idx); L317 callback onChange(e); L318 callback (inline callback)(prev); L319 callback (inline callback)(d, i); L328 callback onChange(e); L329 callback (inline callback)(prev); L330 callback (inline callback)(d, i); L340 callback onChange(e); L341 callback (inline callback)(prev); L342 callback (inline callback)(d, i); L354 callback onClick(); L354 callback (inline callback)(prev); L354 callback (inline callback)(_, i); L367 callback onClick(); L368 callback (inline callback)(prev); L378 callback onChange(e); L405 callback (inline callback)(s); L415 callback onClick(); L425 callback onClick(); L434 callback onClick(); L448 callback onChange(e); L457 callback onClick(); L469 callback (inline callback)(ev, idx); L510 callback onChange(e); L516 callback onClick(); L538 callback onChange(e); L544 callback onClick(); L558 function BackLink(); L570 function Detail({ label, value }: { label: string; value?: string }) |
+| `app/admin/rera-requests/page.tsx` | TSX / React · 5,520 bytes · 140 lines | Next.js App Router page and route implementation<br>imports: next/link, react, lucide-react, @/components/rera/rera-status-badge, @/lib/models<br>exports: default export<br>functions/methods (6): L20 function AdminReraQueuePage(); L26 async callback (inline callback)(status: Tab); L43 callback (inline callback)(); L64 callback (inline callback)(t); L70 callback onClick(); L102 callback (inline callback)(r) |
+| `app/admin/reviews/page.tsx` | TSX / React · 4,933 bytes · 130 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (11): L6 function AdminReviewsPage(); L10 callback (inline callback)(); L11 async callback loadReviews(); L26 async callback handleApprove(id: string); L34 callback (inline callback)(r); L41 async callback handleReject(id: string); L45 callback (inline callback)(r); L85 callback (inline callback)(review); L90 callback (inline callback)(_, i); L107 callback onClick(); L116 callback onClick() |
+| `app/admin/reward-center/automatic/page.tsx` | TSX / React · 12,068 bytes · 84 lines | Next.js App Router page and route implementation<br>imports: react, swr, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/input, @/components/ui/label, @/components/ui/textarea<br>exports: default export<br>functions/methods (17): L16 async callback fetcher(url: string); L24 function AutomaticRewardManagementPage(); L30 async function createTask(event: React.FormEvent<HTMLFormElement>); L41 async function updateTask(task: AutomaticTask, patch: Record<string, unknown>); L51 callback onClick(); L56 callback onChange(e); L57 callback onChange(e); L58 callback onChange(e); L59 callback onChange(e); L60 callback onChange(e); L61 callback onChange(e); L62 callback onChange(e); L67 callback (inline callback)(task); L70 callback onSubmit(event); L77 callback onClick(); L78 callback (inline callback)(entry); L78 callback (inline callback)(user) |
+| `app/admin/reward-center/page.tsx` | TSX / React · 10,256 bytes · 88 lines | Next.js App Router page and route implementation<br>imports: react, swr, lucide-react, @/components/ui/button, @/components/ui/card, @/components/ui/input, @/components/ui/label, @/components/ui/textarea, @/components/ui/badge<br>exports: default export<br>functions/methods (22): L16 function AdminRewardCenterPage(); L17 async callback (inline callback)(url: string); L22 async callback (inline callback)(url: string); L34 async callback load(); L36 async function createTask(event: React.FormEvent<HTMLFormElement>); L47 async function taskStatus(task: RewardTask, status: "active" \\| "paused" \\| "archived"); L57 async function review(item: Submission, action: "approved" \\| "rejected" \\| "revision_requested"); L69 callback onClick(); L73 callback onChange(e); L74 callback onChange(e); L75 callback onChange(e); L76 callback onChange(e); L77 callback onChange(e); L78 callback onChange(e); L82 callback (inline callback)(item); L82 callback (inline callback)(url); L82 callback onClick(); L82 callback onClick(); L82 callback onClick(); L85 callback (inline callback)(task); L85 callback onClick(); L85 callback onClick() |
+| `app/admin/rewards/page.tsx` | TSX / React · 9,174 bytes · 87 lines | Next.js App Router page and route implementation<br>imports: react, swr, next/link, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/input, @/components/ui/label<br>exports: default export<br>functions/methods (19): L17 function AdminRewardsPage(); L18 async callback (inline callback)(url: string); L23 async callback (inline callback)(url: string); L28 async callback (inline callback)(url: string); L40 callback (inline callback)(); L44 async callback load(); L46 async function saveSettings(event: React.FormEvent<HTMLFormElement>); L56 async function adjust(account: Account, action: "grant" \\| "deduct"); L70 async function redeem(item: Redemption, action: "approve" \\| "reject"); L81 callback onClick(); L83 callback onChange(e); L83 callback onChange(e); L83 callback onChange(e); L84 callback (inline callback)(item); L84 callback onClick(); L84 callback onClick(); L85 callback (inline callback)(account); L85 callback onClick(); L85 callback onClick() |
+| `app/admin/rewards/welcome-benefit/page.tsx` | TSX / React · 5,831 bytes · 111 lines | Next.js App Router page and route implementation<br>imports: react, swr, next/link, lucide-react, @/components/ui/button, @/components/ui/card, @/components/ui/checkbox, @/components/ui/input, @/components/ui/label<br>exports: default export<br>functions/methods (10): L19 async callback fetcher(url: string); L25 function WelcomeBenefitSettingsPage(); L31 callback (inline callback)(); L35 async function save(event: FormEvent<HTMLFormElement>); L79 callback onCheckedChange(checked); L79 callback (inline callback)(current); L92 callback onChange(event); L92 callback (inline callback)(current); L96 callback onCheckedChange(checked); L96 callback (inline callback)(current) |
+| `app/admin/seo/loading.tsx` | TSX / React · 52 bytes · 3 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/admin/seo/page.tsx` | TSX / React · 26,575 bytes · 598 lines | Next.js App Router page and route implementation<br>imports: next/navigation, react, next/link, @/components/ui/card, @/components/ui/tabs, @/components/ui/button, @/components/ui/input, @/components/ui/badge, @/components/ui/table, @/hooks/use-toast, @/components/dashboard/page-header, lucide-react<br>exports: default export, Loading<br>functions/methods (15): L41 function SEOManagementPage(); L50 callback (inline callback)(); L51 async callback fetchData(); L77 async callback handleDelete(id: string); L83 callback (inline callback)(p); L91 callback (inline callback)(p); L211 callback onClick(); L234 callback (inline callback)(page); L293 callback onChange(e); L324 callback (inline callback)(page); L372 callback onClick(); L572 callback (inline callback)(p); L573 callback (inline callback)(p); L575 callback (inline callback)(item, i); L596 function Loading() |
+| `app/admin/seo/pages/[id]/edit/page.tsx` | TSX / React · 10,894 bytes · 291 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/textarea, @/components/ui/card, @/components/ui/select, @/components/ui/skeleton, @/hooks/use-toast, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (16): L17 function EditSEOPage(); L38 callback (inline callback)(); L39 async callback fetchPage(); L68 async callback handleSubmit(e: React.FormEvent); L145 callback onChange(e); L152 callback onValueChange(v); L171 callback onChange(e); L180 callback onChange(e); L190 callback onChange(e); L207 callback onChange(e); L215 callback onChange(e); L224 callback onChange(e); L242 callback onChange(e); L248 callback onValueChange(v); L271 callback onChange(e); L283 callback onClick() |
+| `app/admin/seo/pages/new/loading.tsx` | TSX / React · 52 bytes · 3 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/admin/seo/pages/new/page.tsx` | TSX / React · 12,041 bytes · 348 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/textarea, @/components/ui/card, @/components/ui/select, @/hooks/use-toast, @/components/dashboard/page-header, ./loading<br>exports: default export<br>functions/methods (16): L17 function NewSEOPageForm(); L113 callback handleLoadTemplate(); L120 async callback handleSubmit(e: React.FormEvent); L171 callback onChange(e); L179 callback onValueChange(v); L198 callback onChange(e); L208 callback onChange(e); L219 callback onChange(e); L237 callback onChange(e); L245 callback onChange(e); L254 callback onChange(e); L272 callback onChange(e); L279 callback onValueChange(v); L309 callback onChange(e); L324 callback onClick(); L332 function NewSEOPage() |
+| `app/admin/showcases/page.tsx` | TSX / React · 168 bytes · 5 lines | Next.js App Router page and route implementation<br>imports: @/components/admin/showcase-management-page<br>exports: default export<br>functions/methods (1): L3 function AdminShowcasesRoute() |
+| `app/admin/states/[id]/edit/page.tsx` | TSX / React · 3,780 bytes · 128 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (7): L9 function AdminEditStatePage(); L20 callback (inline callback)(); L21 async callback loadState(); L36 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L38 callback (inline callback)(prev); L47 async callback handleSubmit(e: React.FormEvent); L121 callback onClick() |
+| `app/admin/states/new/page.tsx` | TSX / React · 2,791 bytes · 90 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header<br>exports: default export<br>functions/methods (5): L8 function AdminAddStatePage(); L16 callback handleChange(e: any); L22 callback (inline callback)(prev); L25 async callback handleSubmit(e: any); L83 callback onClick() |
+| `app/admin/states/page.tsx` | TSX / React · 3,985 bytes · 109 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/components/admin/import-export-dialog<br>exports: default export<br>functions/methods (7): L8 function AdminStatesPage(); L12 async callback loadStates(); L24 callback (inline callback)(); L28 async callback handleDelete(id: string); L33 callback (inline callback)(s); L79 callback (inline callback)(state); L94 callback onClick() |
+| `app/admin/subscription-plans/page.tsx` | TSX / React · 410 bytes · 11 lines | Next.js App Router page and route implementation<br>imports: next, @/components/admin/subscription-plan-management-page<br>exports: metadata, default export<br>functions/methods (1): L9 function AdminSubscriptionPlansPage() |
+| `app/admin/tickets/[id]/page.tsx` | TSX / React · 13,322 bytes · 343 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, @/components/ui/button, @/components/ui/skeleton, lucide-react<br>exports: default export<br>functions/methods (10): L21 function AdminTicketDetailPage(); L31 callback (inline callback)(); L32 async callback loadTicket(); L48 async callback handleSubmitReply(e: React.FormEvent); L78 callback getPriorityColor(priority: string); L88 callback getStatusColor(status: string); L98 callback getStatusIcon(status: string); L248 callback (inline callback)(reply: any, index: number); L298 callback onChange(e); L313 callback onChange(e) |
+| `app/admin/tickets/[id]/reply/page.tsx` | TSX / React · 4,229 bytes · 127 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/ui/button, @/components/dashboard/page-header, @/components/ui/skeleton<br>exports: default export<br>functions/methods (8): L9 function AdminTicketReplyPage(); L21 callback (inline callback)(); L22 async callback loadTicket(); L27 callback (inline callback)(prev); L38 callback handleChange(e: any); L40 callback (inline callback)(prev); L43 async callback handleSubmit(e: any); L120 callback onClick() |
+| `app/admin/tickets/page.tsx` | TSX / React · 8,984 bytes · 210 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (14): L8 function AdminTicketsPage(); L13 callback (inline callback)(); L14 async callback loadTickets(); L29 callback getPriorityColor(priority: string); L39 callback getStatusColor(status: string); L49 callback getStatusIcon(status: string); L64 callback (inline callback)(t); L65 callback (inline callback)(t); L66 callback (inline callback)(t); L67 callback (inline callback)(t); L70 callback (inline callback)(t); L138 callback (inline callback)(tab); L141 callback onClick(); L165 callback (inline callback)(ticket) |
+| `app/admin/users/page.tsx` | TSX / React · 24,079 bytes · 578 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react, @/components/ui/button, @/components/ui/user-avatar, sonner<br>exports: default export<br>functions/methods (36): L20 function AdminUsersPage(); L40 callback resetForm(); L45 async callback handleAddUser(e: React.FormEvent); L67 callback (inline callback)(prev); L82 async callback (inline callback)(showRefreshIndicator = false); L102 callback (inline callback)(); L106 callback handleRefresh(); L111 async callback handleDelete(userId: string, username: string); L122 callback (inline callback)(u); L134 callback (inline callback)(user); L146 callback (inline callback)(u); L149 callback formatPhone(phone?: string); L159 callback getUserTypeBadge(type: string); L192 callback onClick(); L209 callback onChange(e); L218 callback onClick(); L231 callback onClick(); L240 callback (inline callback)(type); L243 callback onClick(); L320 callback onClick(); L330 callback (inline callback)(user); L387 callback onClick(); L411 callback (inline callback)(u); L417 callback (inline callback)(u); L423 callback (inline callback)(u); L435 callback onClick(); L439 callback onClick(e); L453 callback onClick(); L471 callback onChange(e); L485 callback onChange(e); L499 callback onChange(e); L514 callback onChange(e); L520 callback onClick(); L536 callback onChange(e); L539 callback (inline callback)(type); L553 callback onClick() |
+| `app/agent/dashboard/page.tsx` | TSX / React · 8,458 bytes · 173 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/associate/agent-subscription-summary-card<br>exports: default export<br>functions/methods (7): L8 function AssociateDashboardPage(); L25 callback (inline callback)(); L26 async callback loadData(); L48 callback (inline callback)(sum: number, review: any); L54 callback (inline callback)(property: any); L55 callback (inline callback)(property: any); L62 callback (inline callback)(submission: any) |
+| `app/agent/layout.tsx` | TSX / React · 936 bytes · 32 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function AssociateLayout({ children }: { children: React.ReactNode }) |
+| `app/agent/leads/page.tsx` | TSX / React · 1,029 bytes · 32 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/associate/leads-list<br>exports: metadata, default export<br>functions/methods (1): L11 async function AssociateLeadsPage() |
+| `app/agent/login/page.tsx` | TSX / React · 1,879 bytes · 48 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/associate-login-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AssociateLoginPage() |
+| `app/agent/profile/page.tsx` | TSX / React · 4,860 bytes · 143 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/input, lucide-react, @/components/account/profile-image-upload, @/components/account/delete-account-section<br>exports: default export<br>functions/methods (5): L11 function AssociateProfilePage(); L18 callback (inline callback)(); L19 async callback loadUser(); L43 async callback handleSubmit(e: React.FormEvent); L127 callback onChange(e) |
+| `app/agent/properties/[id]/edit/page.tsx` | TSX / React · 1,872 bytes · 60 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/forms/property-form-wrapper, @/components/forms/property-form-multistep<br>exports: default export<br>functions/methods (3): L8 function EditPropertyPage({ params }: { params: Promise<{ id: string }> }); L14 callback (inline callback)(); L15 async callback loadProperty() |
+| `app/agent/properties/new/page.tsx` | TSX / React · 490 bytes · 15 lines | Next.js App Router page and route implementation<br>imports: @/components/forms/property-form-wrapper, @/components/forms/property-form-multistep<br>exports: default export<br>functions/methods (1): L6 function AssociateAddPropertyPage() |
+| `app/agent/properties/page.tsx` | TSX / React · 10,226 bytes · 243 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/lib/utils<br>exports: default export<br>functions/methods (14): L21 function getReviewStatus(p: any); L34 function AssociatePropertiesPage(); L39 callback (inline callback)(); L45 callback (inline callback)(); L46 async callback loadProperties(); L61 async callback handleDelete(id: string); L66 callback (inline callback)(p); L76 callback (inline callback)(p); L77 callback (inline callback)(p); L78 callback (inline callback)(p); L100 callback onClick(); L122 callback (inline callback)(s); L158 callback (inline callback)(property); L207 callback onClick() |
+| `app/agent/register/page.tsx` | TSX / React · 1,612 bytes · 42 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/associate-register-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AssociateRegisterPage() |
+| `app/agent/rera/[id]/page.tsx` | TSX / React · 11,341 bytes · 303 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/rera/rera-status-badge, @/components/forms/document-upload-field, @/lib/models<br>exports: default export<br>functions/methods (14): L25 function formatDate(d: string \\| Date \\| undefined); L36 function AssociateReraDetailPage({ params }: { params: Promise<{ id: string }> }); L46 async callback load(); L67 callback (inline callback)(); L72 async callback submitDocuments(); L78 callback (inline callback)(d); L79 callback (inline callback)(d); L123 callback (inline callback)(d); L124 callback (inline callback)(d); L200 callback (inline callback)(d); L206 callback onChange(file); L207 callback (inline callback)(prev); L266 callback (inline callback)(ev, idx); L295 function Detail({ label, value }: { label: string; value?: string }) |
+| `app/agent/rera/new/page.tsx` | TSX / React · 11,383 bytes · 322 lines | Next.js App Router page and route implementation<br>imports: next/link, react, next/navigation, @/components/ui/button, lucide-react, @/lib/models<br>exports: default export<br>functions/methods (20): L23 function NewReraRequestPage(); L43 callback (inline callback)(); L44 async callback load(); L61 callback set(key: keyof typeof form, value: string); L62 callback (inline callback)(prev); L65 callback onSelectListing(id: string); L67 callback (inline callback)(x); L74 async callback handleSubmit(e: React.FormEvent); L151 callback onChange(e); L156 callback (inline callback)(l); L178 callback onChange(e); L190 callback onChange(e); L194 callback (inline callback)(t); L208 callback onChange(e); L221 callback onChange(e); L234 callback onChange(e); L247 callback onChange(e); L266 callback onChange(e); L278 callback onChange(e); L290 callback onChange(e) |
+| `app/agent/rera/page.tsx` | TSX / React · 5,219 bytes · 129 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/rera/rera-status-badge, @/lib/models<br>exports: default export<br>functions/methods (5): L10 function AssociateReraPage(); L14 callback (inline callback)(); L15 async callback load(); L32 callback (inline callback)(r); L92 callback (inline callback)(r) |
+| `app/agent/reviews/page.tsx` | TSX / React · 5,266 bytes · 126 lines | Next.js App Router page and route implementation<br>imports: lucide-react, react<br>exports: default export<br>functions/methods (8): L6 function AssociateReviewsPage(); L10 callback (inline callback)(); L11 async callback loadReviews(); L26 callback (inline callback)(sum, r); L48 callback (inline callback)(_, i); L78 callback (inline callback)(r); L97 callback (inline callback)(review); L101 callback (inline callback)(_, i) |
+| `app/agent/subscription/page.tsx` | TSX / React · 368 bytes · 11 lines | Next.js App Router page and route implementation<br>imports: next, @/components/associate/agent-subscription-page<br>exports: metadata, default export<br>functions/methods (1): L9 function AgentSubscriptionAliasPage() |
+| `app/agent/tickets/[id]/page.tsx` | TSX / React · 11,921 bytes · 310 lines | Next.js App Router page and route implementation<br>imports: next/link, react, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (11): L31 function AssociateTicketDetailPage(); L39 callback (inline callback)(); L43 async callback loadTicket(); L55 async callback handleSubmitReply(e: React.FormEvent); L77 callback getPriorityColor(priority: string); L87 callback getStatusColor(status: string); L97 callback getStatusIcon(status: string); L112 callback getAllReplies(); L132 callback (inline callback)(a, b); L226 callback (inline callback)(reply); L282 callback onChange(e) |
+| `app/agent/tickets/page.tsx` | TSX / React · 11,999 bytes · 276 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/ui/dialog<br>exports: default export<br>functions/methods (16): L15 function AssociateTicketsPage(); L27 callback (inline callback)(); L31 async callback loadTickets(); L43 async callback handleSubmit(e: React.FormEvent); L64 callback (inline callback)(t); L65 callback (inline callback)(t); L66 callback (inline callback)(t); L68 callback getStatusIcon(status: string); L82 callback getPriorityColor(priority: string); L117 callback onChange(e); L128 callback onChange(e); L142 callback onChange(e); L156 callback onChange(e); L164 callback onClick(); L233 callback onClick(); L240 callback (inline callback)(ticket) |
+| `app/agreements/buyer-advisory/page.tsx` | TSX / React · 13,696 bytes · 287 lines | Next.js App Router page and route implementation<br>imports: next, @/components/agreements/agreement-layout, @/components/layout/header<br>exports: metadata, default export<br>functions/methods (1): L18 function BuyerAdvisoryAgreementPage() |
+| `app/agreements/channel-partner/page.tsx` | TSX / React · 11,658 bytes · 250 lines | Next.js App Router page and route implementation<br>imports: next, @/components/agreements/agreement-layout, @/components/layout/header<br>exports: metadata, default export<br>functions/methods (1): L20 function ChannelPartnerAgreementPage() |
+| `app/agreements/enquiry-form-terms/page.tsx` | TSX / React · 17,022 bytes · 369 lines | Next.js App Router page and route implementation<br>imports: next, @/components/agreements/agreement-layout, @/components/layout/header<br>exports: metadata, default export<br>functions/methods (1): L17 function EnquiryFormTermsPage() |
+| `app/agreements/seller-mandate/page.tsx` | TSX / React · 14,610 bytes · 294 lines | Next.js App Router page and route implementation<br>imports: next, @/components/agreements/agreement-layout, @/components/layout/header<br>exports: metadata, default export<br>functions/methods (1): L18 function SellerMandateAgreementPage() |
+| `app/api/admin/agents/[id]/credits/route.ts` | TypeScript · 1,561 bytes · 33 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, POST<br>functions/methods (1): L10 async function POST(request: NextRequest, { params }: RouteContext) |
+| `app/api/admin/agents/[id]/route.ts` | TypeScript · 2,242 bytes · 52 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (2): L16 async function GET(_request: NextRequest, { params }: RouteContext); L31 async function PATCH(request: NextRequest, { params }: RouteContext) |
+| `app/api/admin/agents/[id]/subscription/route.ts` | TypeScript · 2,515 bytes · 56 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, POST<br>functions/methods (1): L15 async function POST(request: NextRequest, { params }: RouteContext) |
+| `app/api/admin/agents/analytics/route.ts` | TypeScript · 6,595 bytes · 118 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET<br>functions/methods (12): L9 async function GET(request: NextRequest); L65 callback (inline callback)(subscription); L72 callback (inline callback)(sub); L73 callback (inline callback)(sub); L74 callback (inline callback)(code); L76 callback (inline callback)(sub); L78 callback (inline callback)(item); L80 callback (inline callback)(sub); L81 callback (inline callback)(sub); L82 callback (inline callback)(sum, sub); L90 callback (inline callback)(sum, lot); L98 callback (inline callback)(subscription) |
+| `app/api/admin/agents/route.ts` | TypeScript · 3,065 bytes · 67 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET<br>functions/methods (3): L9 function escapeRegex(value: string); L13 async function GET(request: NextRequest); L60 callback (inline callback)(user) |
+| `app/api/admin/amenities/[id]/route.ts` | TypeScript · 2,475 bytes · 84 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L26 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L61 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/amenities/route.ts` | TypeScript · 1,234 bytes · 38 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L5 async function GET(); L17 async function POST(req: NextRequest) |
+| `app/api/admin/automatic-reward-tasks/[id]/route.ts` | TypeScript · 3,636 bytes · 56 lines | Next.js App Router API route handler<br>imports: mongodb, next/server, @/lib/auth, @/lib/mongodb<br>exports: PATCH<br>functions/methods (2): L8 async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }); L29 callback (inline callback)(role: unknown) |
+| `app/api/admin/automatic-reward-tasks/route.ts` | TypeScript · 5,487 bytes · 61 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/automatic-rewards, @/lib/reward-system<br>exports: dynamic, GET, POST<br>functions/methods (10): L11 async function GET(); L19 async callback (inline callback)(task); L24 callback (inline callback)(entry); L27 callback (inline callback)(entry); L30 callback (inline callback)(user); L31 callback (inline callback)(entry); L32 callback (inline callback)(user); L32 callback (inline callback)(entry); L40 async function POST(request: Request); L50 callback (inline callback)(role: unknown) |
+| `app/api/admin/blog/auto-link/route.ts` | TypeScript · 1,426 bytes · 42 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/blog-auto-link<br>exports: POST<br>functions/methods (1): L17 async function POST(request: Request) |
+| `app/api/admin/blog/categories/route.ts` | TypeScript · 5,598 bytes · 209 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth<br>exports: GET, POST, DELETE<br>functions/methods (5): L6 function slugify(text: string); L15 async function GET(); L37 callback (inline callback)(cat); L61 async function POST(request: Request); L149 async function DELETE(request: Request) |
+| `app/api/admin/blog/keywords/route.ts` | TypeScript · 3,315 bytes · 113 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth<br>exports: GET, POST<br>functions/methods (6): L4 async function GET(); L16 callback (inline callback)(post); L18 callback (inline callback)(k: string); L19 callback (inline callback)(keyword: string); L26 callback (inline callback)(keyword); L52 async function POST(request: Request) |
+| `app/api/admin/blog/posts/[id]/route.ts` | TypeScript · 11,523 bytes · 371 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth, @/lib/blog-auto-link<br>exports: GET, PUT, DELETE<br>functions/methods (6): L7 function slugify(text: string); L17 function extractExcerptFromContent(htmlContent: string, maxLength: number = 200); L42 callback (inline callback)(p); L55 async function GET(request: Request, { params }: { params: Promise<{ id: string }> }); L118 async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }); L306 async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/blog/posts/route.ts` | TypeScript · 7,510 bytes · 237 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth, @/lib/blog-auto-link<br>exports: GET, POST<br>functions/methods (6): L7 function slugify(text: string); L17 function extractExcerptFromContent(htmlContent: string, maxLength: number = 200); L42 callback (inline callback)(p); L55 async function GET(); L76 callback (inline callback)(post); L102 async function POST(request: Request) |
+| `app/api/admin/blog/tags/route.ts` | TypeScript · 3,151 bytes · 116 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth<br>exports: GET, POST<br>functions/methods (5): L4 async function GET(); L16 callback (inline callback)(post); L18 callback (inline callback)(tag: string); L29 callback (inline callback)(tag); L55 async function POST(request: Request) |
+| `app/api/admin/buyer-messages/[id]/route.ts` | TypeScript · 3,607 bytes · 114 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb, @/lib/notifications<br>exports: GET, PATCH<br>functions/methods (2): L9 async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }); L41 async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/buyer-messages/route.ts` | TypeScript · 2,298 bytes · 65 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET<br>functions/methods (2): L7 async function GET(request: NextRequest); L47 callback (inline callback)(t) |
+| `app/api/admin/categories/[id]/route.ts` | TypeScript · 2,517 bytes · 85 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L26 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L62 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/categories/route.ts` | TypeScript · 1,303 bytes · 39 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L5 async function GET(); L17 async function POST(req: NextRequest) |
+| `app/api/admin/contacts/route.ts` | TypeScript · 1,202 bytes · 42 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth<br>exports: GET<br>functions/methods (1): L6 async function GET(request: Request) |
+| `app/api/admin/developers/[id]/route.ts` | TypeScript · 3,115 bytes · 93 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: dynamic, revalidate, GET, PUT, DELETE<br>functions/methods (3): L10 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L33 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L73 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/developers/route.ts` | TypeScript · 1,722 bytes · 54 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (2): L9 async function GET(); L26 async function POST(req: NextRequest) |
+| `app/api/admin/facilities/[id]/route.ts` | TypeScript · 2,490 bytes · 84 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L26 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L61 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/facilities/route.ts` | TypeScript · 1,245 bytes · 38 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L5 async function GET(); L17 async function POST(req: NextRequest) |
+| `app/api/admin/head-tags/[id]/route.ts` | TypeScript · 3,286 bytes · 107 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, mongodb<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L33 async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L83 async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/head-tags/route.ts` | TypeScript · 2,997 bytes · 90 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, mongodb<br>exports: GET, POST<br>functions/methods (3): L6 async function GET(); L16 callback (inline callback)(tag); L29 async function POST(request: NextRequest) |
+| `app/api/admin/homepage-sections/[id]/properties/route.ts` | TypeScript · 2,364 bytes · 67 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/schemas, mongodb<br>exports: POST, DELETE<br>functions/methods (2): L6 async function POST(req: Request, { params }: { params: Promise<{ id: string }> }); L41 async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/homepage-sections/[id]/route.ts` | TypeScript · 3,839 bytes · 116 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, @/lib/schemas<br>exports: GET, PUT, PATCH, DELETE<br>functions/methods (4): L10 async function GET(req: Request, context: Context); L40 async function PUT(req: Request, context: Context); L66 async function PATCH(req: Request, context: Context); L91 async function DELETE(req: Request, context: Context) |
+| `app/api/admin/homepage-sections/initialize/route.ts` | TypeScript · 5,503 bytes · 182 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/schemas<br>exports: POST<br>functions/methods (4): L120 async function POST(); L151 callback (inline callback)(s); L170 callback (inline callback)(id); L175 callback (inline callback)(id) |
+| `app/api/admin/homepage-sections/route.ts` | TypeScript · 2,158 bytes · 61 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/schemas<br>exports: GET, POST<br>functions/methods (3): L5 async function GET(); L28 callback (inline callback)(s); L44 async function POST(req: Request) |
+| `app/api/admin/import-export/export/route.ts` | TypeScript · 1,909 bytes · 52 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, next/server, @/lib/import-export<br>exports: GET<br>functions/methods (2): L6 async function GET(req: NextRequest); L25 callback (inline callback)({ _id, ...rest }) |
+| `app/api/admin/import-export/import/route.ts` | TypeScript · 7,694 bytes · 243 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, next/server, @/lib/import-export<br>exports: POST<br>functions/methods (8): L12 async function findOrCreateConfigEntry(db: any, collection: string, name: string, additionalFields: Record<string, any> = {}); L46 async function processPropertyConfigFields(db: any, record: any); L91 callback (inline callback)(a: string); L110 callback (inline callback)(f: string); L129 async function POST(req: NextRequest); L166 callback (inline callback)(r); L172 callback (inline callback)(r); L172 callback (inline callback)(r) |
+| `app/api/admin/import-export/samples/route.ts` | TypeScript · 7,372 bytes · 214 lines | Next.js App Router API route handler<br>imports: @/lib/auth, next/server, xlsx<br>exports: GET<br>functions/methods (3): L156 async function GET(req: NextRequest); L189 callback (inline callback)(record: any); L191 callback (inline callback)(header) |
+| `app/api/admin/import-export/validate/route.ts` | TypeScript · 1,397 bytes · 39 lines | Next.js App Router API route handler<br>imports: @/lib/auth, next/server, @/lib/import-export<br>exports: POST<br>functions/methods (1): L5 async function POST(req: NextRequest) |
+| `app/api/admin/leads/[id]/assign/route.ts` | TypeScript · 3,760 bytes · 135 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: POST, DELETE<br>functions/methods (2): L8 async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L89 async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/leads/[id]/notes/route.ts` | TypeScript · 2,472 bytes · 78 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: POST<br>functions/methods (1): L8 async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/leads/[id]/route.ts` | TypeScript · 5,195 bytes · 184 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: GET, PUT, DELETE<br>functions/methods (3): L8 async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L93 async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L153 async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/leads/route.ts` | TypeScript · 5,215 bytes · 152 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb, @/lib/models<br>exports: GET, POST<br>functions/methods (3): L9 async function GET(request: NextRequest); L65 callback (inline callback)(lead); L98 async function POST(request: NextRequest) |
+| `app/api/admin/locations/[id]/route.ts` | TypeScript · 3,639 bytes · 117 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L31 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L90 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/locations/route.ts` | TypeScript · 2,704 bytes · 89 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (3): L5 async function GET(req: NextRequest); L29 callback (inline callback)(l); L41 async function POST(req: NextRequest) |
+| `app/api/admin/news/[id]/route.ts` | TypeScript · 2,403 bytes · 84 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L26 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L61 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/news/route.ts` | TypeScript · 2,139 bytes · 75 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, mongodb<br>exports: GET, POST, PUT<br>functions/methods (3): L5 async function GET(); L22 async function POST(req: Request); L45 async function PUT(req: Request) |
+| `app/api/admin/properties/[id]/review/route.ts` | TypeScript · 3,181 bytes · 74 lines | Next.js App Router API route handler<br>imports: @/lib/auth, mongodb, next/server, @/lib/agent-subscriptions, @/lib/mongodb, @/lib/automatic-rewards, @/lib/notifications<br>exports: dynamic, revalidate, POST<br>functions/methods (2): L17 async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L25 callback (inline callback)() |
+| `app/api/admin/properties/[id]/route.ts` | TypeScript · 8,728 bytes · 236 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server, @/lib/agent-subscriptions, @/lib/property-validation, @/lib/notifications<br>exports: dynamic, revalidate, GET, PUT, DELETE<br>functions/methods (3): L13 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L71 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L212 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/properties/regenerate-slugs/route.ts` | TypeScript · 1,724 bytes · 57 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: POST<br>functions/methods (1): L5 async function POST(req: NextRequest) |
+| `app/api/admin/properties/review/route.ts` | TypeScript · 2,980 bytes · 81 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: dynamic, revalidate, GET<br>functions/methods (2): L11 async function GET(req: NextRequest); L67 callback (inline callback)(p) |
+| `app/api/admin/properties/route.ts` | TypeScript · 6,952 bytes · 209 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server, @/lib/property-validation, @/lib/notifications<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (4): L12 async function GET(req: NextRequest); L93 callback (inline callback)(p); L100 callback (inline callback)(p: any); L117 async function POST(req: NextRequest) |
+| `app/api/admin/quotes/route.ts` | TypeScript · 1,196 bytes · 42 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth<br>exports: GET<br>functions/methods (1): L6 async function GET(request: Request) |
+| `app/api/admin/rera-requests/[id]/route.ts` | TypeScript · 7,092 bytes · 197 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, mongodb, @/lib/automatic-rewards, next/server<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (6): L18 async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }); L53 async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L74 callback (inline callback)(); L101 callback (inline callback)(d); L102 callback (inline callback)(d, idx); L116 callback (inline callback)(d: ReraRequestedDocument) |
+| `app/api/admin/rera-requests/route.ts` | TypeScript · 1,977 bytes · 58 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, next/server<br>exports: dynamic, revalidate, GET<br>functions/methods (2): L11 async function GET(req: NextRequest); L51 callback (inline callback)(r) |
+| `app/api/admin/reviews/[id]/route.ts` | TypeScript · 2,822 bytes · 56 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: PUT, DELETE<br>functions/methods (2): L6 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L33 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/reviews/route.ts` | TypeScript · 675 bytes · 20 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET<br>functions/methods (1): L5 async function GET() |
+| `app/api/admin/reward-accounts/route.ts` | TypeScript · 2,149 bytes · 39 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET, PATCH<br>functions/methods (2): L8 async function GET(); L27 async function PATCH(request: Request) |
+| `app/api/admin/reward-redemptions/route.ts` | TypeScript · 7,965 bytes · 98 lines | Next.js App Router API route handler<br>imports: next/server, mongodb, @/lib/auth, @/lib/mongodb, @/lib/reward-system, @/lib/agent-subscriptions<br>exports: dynamic, GET, PATCH<br>functions/methods (5): L10 async function GET(); L27 async function PATCH(request: Request); L48 async callback (inline callback)(transactionDb, session); L64 async callback (inline callback)(transactionDb, session); L77 async callback (inline callback)(transactionDb, session) |
+| `app/api/admin/reward-settings/route.ts` | TypeScript · 3,005 bytes · 39 lines | Next.js App Router API route handler<br>imports: next/server, mongodb, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET, PUT<br>functions/methods (2): L9 async function GET(); L21 async function PUT(request: Request) |
+| `app/api/admin/reward-submissions/route.ts` | TypeScript · 2,195 bytes · 38 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET, PATCH<br>functions/methods (2): L8 async function GET(); L26 async function PATCH(request: Request) |
+| `app/api/admin/reward-tasks/[id]/route.ts` | TypeScript · 1,488 bytes · 24 lines | Next.js App Router API route handler<br>imports: mongodb, next/server, @/lib/auth, @/lib/mongodb<br>exports: PATCH<br>functions/methods (1): L6 async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/reward-tasks/route.ts` | TypeScript · 3,354 bytes · 44 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET, POST<br>functions/methods (4): L8 async function GET(); L21 async function POST(request: Request); L37 callback (inline callback)(id: unknown); L37 callback (inline callback)(id: string) |
+| `app/api/admin/seo/pages/[id]/route.ts` | TypeScript · 3,673 bytes · 112 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L35 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L85 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/seo/pages/route.ts` | TypeScript · 2,493 bytes · 76 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (3): L5 async function GET(req: NextRequest); L26 callback (inline callback)(p); L38 async function POST(req: NextRequest) |
+| `app/api/admin/seo/stats/route.ts` | TypeScript · 2,274 bytes · 63 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb<br>exports: GET<br>functions/methods (1): L4 async function GET() |
+| `app/api/admin/showcases/route.ts` | TypeScript · 9,535 bytes · 105 lines | Next.js App Router API route handler<br>imports: node:crypto, mongodb, next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (7): L11 async function GET(); L37 callback (inline callback)(row); L37 callback (inline callback)(row); L37 callback (inline callback)(row); L44 async function PATCH(request: Request); L56 async callback (inline callback)(); L62 callback (inline callback)(template: unknown) |
+| `app/api/admin/states/[id]/route.ts` | TypeScript · 2,430 bytes · 84 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, PUT, DELETE<br>functions/methods (3): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L26 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L61 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/states/route.ts` | TypeScript · 1,229 bytes · 38 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L5 async function GET(); L17 async function POST(req: NextRequest) |
+| `app/api/admin/subscription-plans/[id]/route.ts` | TypeScript · 3,949 bytes · 87 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, next/server, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, PATCH, DELETE<br>functions/methods (5): L18 function errorResponse(error: unknown); L26 async function PATCH(request: Request, { params }: RouteContext); L34 async callback (inline callback)(db, session); L59 async function DELETE(_request: Request, { params }: RouteContext); L66 async callback (inline callback)(db, session) |
+| `app/api/admin/subscription-plans/initialize/route.ts` | TypeScript · 1,489 bytes · 39 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, next/server, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, POST<br>functions/methods (2): L17 async function POST(); L25 async callback (inline callback)(transactionDb, session) |
+| `app/api/admin/subscription-plans/route.ts` | TypeScript · 2,610 bytes · 63 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, next/server, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (4): L17 function errorResponse(error: unknown); L28 async function GET(); L41 async function POST(request: Request); L47 async callback (inline callback)(db, session) |
+| `app/api/admin/tickets/[id]/reply/route.ts` | TypeScript · 1,486 bytes · 48 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: POST<br>functions/methods (1): L6 async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/tickets/[id]/route.ts` | TypeScript · 917 bytes · 26 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET<br>functions/methods (1): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/admin/tickets/route.ts` | TypeScript · 675 bytes · 20 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET<br>functions/methods (1): L5 async function GET() |
+| `app/api/admin/users/route.ts` | TypeScript · 5,111 bytes · 172 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, bcryptjs, next/server, mongodb<br>exports: GET, POST, DELETE<br>functions/methods (4): L10 async function GET(); L35 callback (inline callback)(u); L47 async function POST(request: NextRequest); L130 async function DELETE(request: NextRequest) |
+| `app/api/admin/welcome-benefit-settings/route.ts` | TypeScript · 2,562 bytes · 73 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb<br>exports: dynamic, GET, PUT<br>functions/methods (3): L14 async function requireAdmin(); L19 async function GET(); L32 async function PUT(request: Request) |
+| `app/api/agent/leads/[id]/route.ts` | TypeScript · 4,330 bytes · 133 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: GET, PUT<br>functions/methods (2): L8 async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L67 async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/agent/leads/route.ts` | TypeScript · 4,320 bytes · 119 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, @/lib/models<br>exports: GET<br>functions/methods (2): L8 async function GET(request: NextRequest); L81 callback (inline callback)(lead) |
+| `app/api/agent/profile/route.ts` | TypeScript · 987 bytes · 35 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: PUT<br>functions/methods (1): L6 async function PUT(req: NextRequest) |
+| `app/api/agent/properties/[id]/route.ts` | TypeScript · 6,327 bytes · 154 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server, @/lib/property-validation, @/lib/agent-subscriptions<br>exports: GET, PUT, DELETE<br>functions/methods (3): L8 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L38 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L131 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/agent/properties/route.ts` | TypeScript · 3,864 bytes · 104 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, @/lib/property-validation, @/lib/notifications<br>exports: GET, POST<br>functions/methods (2): L7 async function GET(req: NextRequest); L35 async function POST(req: NextRequest) |
+| `app/api/agent/rera-requests/[id]/route.ts` | TypeScript · 4,385 bytes · 117 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, mongodb, next/server<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (8): L10 async function loadOwnedRequest(id: string, user: any, db: any); L26 async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }); L50 async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L65 callback (inline callback)(); L75 callback (inline callback)(u); L78 callback (inline callback)(d); L88 callback (inline callback)(d); L89 callback (inline callback)(d) |
+| `app/api/agent/rera-requests/route.ts` | TypeScript · 5,614 bytes · 140 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, mongodb, next/server<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (4): L14 async function GET(); L30 callback (inline callback)(r); L39 async function POST(req: NextRequest); L46 callback (inline callback)() |
+| `app/api/agent/subscription/checkout/route.ts` | TypeScript · 4,122 bytes · 92 lines | Next.js App Router API route handler<br>imports: node:crypto, next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions, @/lib/razorpay<br>exports: dynamic, revalidate, POST<br>functions/methods (1): L11 async function POST(request: Request) |
+| `app/api/agent/subscription/checkout/verify/route.ts` | TypeScript · 3,438 bytes · 73 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions, @/lib/razorpay<br>exports: dynamic, revalidate, POST<br>functions/methods (1): L10 async function POST(request: Request) |
+| `app/api/agent/subscription/plans/route.ts` | TypeScript · 1,189 bytes · 25 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET<br>functions/methods (1): L9 async function GET() |
+| `app/api/agent/subscription/route.ts` | TypeScript · 1,002 bytes · 22 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET<br>functions/methods (1): L9 async function GET() |
+| `app/api/agent/tickets/[id]/route.ts` | TypeScript · 2,471 bytes · 80 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, POST<br>functions/methods (2): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L31 async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/agent/tickets/route.ts` | TypeScript · 2,035 bytes · 63 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L6 async function GET(); L27 async function POST(req: NextRequest) |
+| `app/api/agents/route.ts` | TypeScript · 1,341 bytes · 40 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: dynamic, GET<br>functions/methods (2): L8 async function GET(); L26 callback (inline callback)(a) |
+| `app/api/associate/automatic-rewards/route.ts` | TypeScript · 752 bytes · 19 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/automatic-rewards<br>exports: dynamic, GET<br>functions/methods (1): L8 async function GET() |
+| `app/api/associate/leads/[id]/route.ts` | TypeScript · 3,938 bytes · 129 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: GET, PUT<br>functions/methods (2): L8 async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L65 async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/associate/leads/route.ts` | TypeScript · 3,761 bytes · 109 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, @/lib/models<br>exports: GET<br>functions/methods (2): L8 async function GET(request: NextRequest); L72 callback (inline callback)(lead) |
+| `app/api/associate/profile/route.ts` | TypeScript · 987 bytes · 35 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: PUT<br>functions/methods (1): L6 async function PUT(req: NextRequest) |
+| `app/api/associate/properties/[id]/route.ts` | TypeScript · 5,503 bytes · 151 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server, @/lib/property-validation, @/lib/agent-subscriptions<br>exports: GET, PUT, DELETE<br>functions/methods (3): L8 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L37 async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L126 async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/associate/properties/route.ts` | TypeScript · 3,335 bytes · 97 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, @/lib/property-validation, @/lib/notifications<br>exports: GET, POST<br>functions/methods (2): L7 async function GET(req: NextRequest); L32 async function POST(req: NextRequest) |
+| `app/api/associate/redeem/route.ts` | TypeScript · 4,222 bytes · 46 lines | Next.js App Router API route handler<br>imports: next/server, mongodb, @/lib/auth, @/lib/mongodb, @/lib/reward-system, @/lib/agent-subscriptions<br>exports: dynamic, POST<br>functions/methods (2): L10 async function POST(request: Request); L18 async callback (inline callback)(db, session) |
+| `app/api/associate/rera-requests/[id]/route.ts` | TypeScript · 4,085 bytes · 114 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, mongodb, next/server<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (8): L10 async function loadOwnedRequest(id: string, user: any, db: any); L26 async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }); L48 async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L63 callback (inline callback)(); L73 callback (inline callback)(u); L76 callback (inline callback)(d); L85 callback (inline callback)(d); L86 callback (inline callback)(d) |
+| `app/api/associate/rera-requests/route.ts` | TypeScript · 5,050 bytes · 134 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, @/lib/models, mongodb, next/server<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (4): L13 async function GET(); L29 callback (inline callback)(r); L37 async function POST(req: NextRequest); L44 callback (inline callback)() |
+| `app/api/associate/reviews/route.ts` | TypeScript · 1,516 bytes · 46 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET<br>functions/methods (4): L5 async function GET(); L21 callback (inline callback)(p); L35 callback (inline callback)(p); L36 callback (inline callback)(r) |
+| `app/api/associate/reward-tasks/route.ts` | TypeScript · 5,389 bytes · 61 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET, POST<br>functions/methods (5): L8 async function GET(); L19 callback (inline callback)(submission); L20 callback (inline callback)(task); L26 async function POST(request: Request); L33 callback (inline callback)(item: unknown) |
+| `app/api/associate/rewards/route.ts` | TypeScript · 1,141 bytes · 31 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/auth, @/lib/mongodb, @/lib/reward-system<br>exports: dynamic, GET<br>functions/methods (2): L8 async function GET(); L23 callback (inline callback)(task) |
+| `app/api/associate/showcases/route.ts` | TypeScript · 8,535 bytes · 157 lines | Next.js App Router API route handler<br>imports: node:crypto, mongodb, qrcode, next/server, @/lib/auth, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (5): L12 callback isVisibleListing(listing: Record<string, any>); L18 async function GET(); L35 callback (inline callback)(record); L46 async function POST(request: Request); L65 async callback (inline callback)() |
+| `app/api/associate/tickets/[id]/route.ts` | TypeScript · 2,309 bytes · 78 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, next/server<br>exports: GET, POST<br>functions/methods (2): L6 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }); L31 async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/associate/tickets/route.ts` | TypeScript · 1,972 bytes · 63 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET, POST<br>functions/methods (2): L6 async function GET(); L27 async function POST(req: NextRequest) |
+| `app/api/associates/route.ts` | TypeScript · 1,301 bytes · 40 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: dynamic, GET<br>functions/methods (2): L8 async function GET(); L26 callback (inline callback)(a) |
+| `app/api/auth/apple/route.ts` | TypeScript · 5,534 bytes · 136 lines | Next.js App Router API route handler<br>imports: node:crypto, next/headers, mongodb, @/lib/session-token<br>exports: POST<br>functions/methods (5): L20 async function verifyAppleIdentityToken(token: string); L30 callback (inline callback)(key); L39 callback (inline callback)(value); L46 callback (inline callback)(audience); L53 async function POST(request: Request) |
+| `app/api/auth/buyer-quick-register/route.ts` | TypeScript · 4,470 bytes · 144 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, bcryptjs, next/headers, next/server, @/lib/session-token<br>exports: POST<br>functions/methods (1): L19 async function POST(request: Request) |
+| `app/api/auth/delete-account/route.ts` | TypeScript · 3,024 bytes · 82 lines | Next.js App Router API route handler<br>imports: next/headers, next/server, mongodb, @/lib/auth<br>exports: dynamic, revalidate, POST<br>functions/methods (2): L18 async function POST(); L65 callback (inline callback)() |
+| `app/api/auth/google/route.ts` | TypeScript · 7,898 bytes · 239 lines | Next.js App Router API route handler<br>imports: node:crypto, mongodb, next/headers, @/lib/session-token<br>exports: POST<br>functions/methods (6): L19 constructor(message: string, readonly status: number = 401); L38 function decodeFirebaseTokenPart(part: string); L46 async function verifyFirebaseIdToken(token: string); L57 callback (inline callback)(key); L95 async function handleGoogleAuth(payload: GoogleAuthPayload); L179 async function POST(request: Request) |
+| `app/api/auth/login/route.ts` | TypeScript · 2,508 bytes · 93 lines | Next.js App Router API route handler<br>imports: mongodb, bcryptjs, next/headers, @/lib/session-token<br>exports: POST<br>functions/methods (2): L8 async function loginUser(email: string, password: string); L50 async function POST(request: Request) |
+| `app/api/auth/logout/route.ts` | TypeScript · 353 bytes · 17 lines | Next.js App Router API route handler<br>imports: next/headers<br>exports: POST<br>functions/methods (1): L3 async function POST() |
+| `app/api/auth/me/route.ts` | TypeScript · 1,588 bytes · 55 lines | Next.js App Router API route handler<br>imports: @/lib/auth<br>exports: dynamic, revalidate, GET<br>functions/methods (1): L18 async function GET() |
+| `app/api/auth/register/route.ts` | TypeScript · 4,935 bytes · 158 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, bcryptjs, next/server, @/lib/email<br>exports: POST<br>functions/methods (1): L12 async function POST(request: Request) |
+| `app/api/blog/posts/route.ts` | TypeScript · 10,561 bytes · 347 lines | Next.js App Router API route handler<br>imports: mongodb, @/lib/auth<br>exports: GET, PUT, DELETE<br>functions/methods (6): L6 function slugify(text: string); L16 function extractExcerptFromContent(htmlContent: string, maxLength: number = 200); L41 callback (inline callback)(p); L54 async function GET(request: Request, { params }: { params: Promise<{ id: string }> }); L117 async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }); L282 async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/buyer/inquiries/route.ts` | TypeScript · 2,200 bytes · 58 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server<br>exports: GET<br>functions/methods (2): L7 async function GET(request: NextRequest); L38 callback (inline callback)(l) |
+| `app/api/buyer/messages/[id]/reply/route.ts` | TypeScript · 1,947 bytes · 65 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb<br>exports: POST<br>functions/methods (1): L8 async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/buyer/messages/route.ts` | TypeScript · 3,276 bytes · 96 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, next/server, mongodb, @/lib/notifications<br>exports: GET, POST<br>functions/methods (3): L9 async function GET(request: NextRequest); L24 callback (inline callback)(t); L34 async function POST(request: NextRequest) |
+| `app/api/callback/route.ts` | TypeScript · 6,053 bytes · 143 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, @/lib/email<br>exports: POST<br>functions/methods (2): L8 function callbackAdminTemplate({ name, phone, message }: { name: string; phone: string; message: string }); L90 async function POST(request: Request) |
+| `app/api/categories/route.ts` | TypeScript · 470 bytes · 14 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (1): L4 async function GET() |
+| `app/api/contact/route.ts` | TypeScript · 1,858 bytes · 72 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, @/lib/email<br>exports: POST<br>functions/methods (1): L11 async function POST(request: Request) |
+| `app/api/developers/[slug]/projects/route.ts` | TypeScript · 4,109 bytes · 133 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, mongodb<br>exports: GET<br>functions/methods (2): L5 async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }); L111 callback (inline callback)(p) |
+| `app/api/developers/[slug]/route.ts` | TypeScript · 3,872 bytes · 121 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, mongodb<br>exports: GET<br>functions/methods (2): L5 async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }); L93 callback (inline callback)(p) |
+| `app/api/developers/route.ts` | TypeScript · 943 bytes · 30 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (2): L4 async function GET(); L13 async callback (inline callback)(dev) |
+| `app/api/enquiries/route.ts` | TypeScript · 4,116 bytes · 162 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, @/lib/email<br>exports: POST<br>functions/methods (1): L13 async function POST(req: NextRequest) |
+| `app/api/head-tags/route.ts` | TypeScript · 678 bytes · 26 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb<br>exports: GET<br>functions/methods (2): L5 async function GET(); L15 callback (inline callback)(tag) |
+| `app/api/health/route.ts` | TypeScript · 153 bytes · 5 lines | Next.js App Router API route handler<br>exports: dynamic, GET<br>functions/methods (1): L3 function GET() |
+| `app/api/homepage-sections-with-properties/route.ts` | TypeScript · 4,424 bytes · 150 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/schemas, mongodb<br>exports: dynamic, revalidate, GET<br>functions/methods (6): L10 function getDominantCategory(properties: any[]); L39 function buildFilterParams(section: any, properties: any[]); L101 async function GET(); L113 async callback (inline callback)(section); L121 callback (inline callback)(id); L136 callback (inline callback)(prop) |
+| `app/api/homepage-sections/[id]/properties/route.ts` | TypeScript · 2,002 bytes · 54 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, @/lib/auth, mongodb<br>exports: POST, DELETE<br>functions/methods (2): L6 async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }); L31 async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string; propertyId?: string }> }) |
+| `app/api/homepage-sections/route.ts` | TypeScript · 1,124 bytes · 36 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/schemas<br>exports: GET, POST<br>functions/methods (2): L4 async function GET(); L21 async function POST(req: Request) |
+| `app/api/imagekit-auth/route.ts` | TypeScript · 647 bytes · 21 lines | Next.js App Router API route handler<br>imports: @/lib/imagekit, next/server<br>exports: GET<br>functions/methods (1): L4 async function GET() |
+| `app/api/locations/[slug]/route.ts` | TypeScript · 6,607 bytes · 186 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (5): L4 async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }); L22 callback (inline callback)(word: string); L54 callback (inline callback)(p: string); L58 callback (inline callback)(phrase: string); L167 callback (inline callback)(p) |
+| `app/api/news/[slug]/route.ts` | TypeScript · 667 bytes · 22 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (1): L4 async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) |
+| `app/api/news/route.ts` | TypeScript · 1,010 bytes · 35 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (1): L4 async function GET(req: NextRequest) |
+| `app/api/notifications/[id]/route.ts` | TypeScript · 1,866 bytes · 45 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, @/lib/notifications, next/server<br>exports: dynamic, revalidate, PATCH<br>functions/methods (1): L12 async function PATCH(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/notifications/route.ts` | TypeScript · 3,055 bytes · 73 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, @/lib/notifications, @/lib/safe-internal-href, next/server<br>exports: dynamic, revalidate, GET, PATCH<br>functions/methods (4): L13 async function GET(request: NextRequest); L32 callback (inline callback)(item); L51 async function PATCH(request: NextRequest); L56 callback (inline callback)() |
+| `app/api/otp/send/route.ts` | TypeScript · 945 bytes · 31 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/otp<br>exports: POST<br>functions/methods (1): L4 async function POST(req: NextRequest) |
+| `app/api/otp/verify/route.ts` | TypeScript · 813 bytes · 30 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/otp<br>exports: POST<br>functions/methods (1): L4 async function POST(req: NextRequest) |
+| `app/api/properties/[id]/reviews/route.ts` | TypeScript · 4,224 bytes · 61 lines | Next.js App Router API route handler<br>imports: @/lib/auth, @/lib/mongodb, mongodb, next/server<br>exports: dynamic, GET, POST<br>functions/methods (3): L8 async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }); L29 callback (inline callback)(sum, review); L35 async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/properties/[id]/route.ts` | TypeScript · 1,509 bytes · 47 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, mongodb, next/server<br>exports: GET<br>functions/methods (1): L5 async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/properties/route.ts` | TypeScript · 11,679 bytes · 370 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, mongodb<br>exports: dynamic, revalidate, GET<br>functions/methods (6): L9 async function GET(req: NextRequest); L90 callback (inline callback)(pt); L98 callback (inline callback)(pc); L106 callback (inline callback)(ts); L114 callback (inline callback)(pt); L352 callback (inline callback)(p) |
+| `app/api/properties/type-lookup/[slug]/route.ts` | TypeScript · 1,509 bytes · 47 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb<br>exports: GET<br>functions/methods (3): L11 function getPropertyTypeSlug(propertyType: string); L16 callback (inline callback)(t); L23 async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) |
+| `app/api/property-enquiry/route.ts` | TypeScript · 9,602 bytes · 309 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, mongodb, bcryptjs, next/headers, @/lib/email, @/lib/models, @/lib/otp, @/lib/session-token, @/lib/notifications<br>exports: POST<br>functions/methods (2): L22 async function autoRegisterBuyer(name: string, phone: string, req: NextRequest); L100 async function POST(req: NextRequest) |
+| `app/api/quote/route.ts` | TypeScript · 2,151 bytes · 88 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, @/lib/email<br>exports: POST<br>functions/methods (1): L11 async function POST(request: Request) |
+| `app/api/reports/route.ts` | TypeScript · 1,549 bytes · 41 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, @/lib/auth<br>exports: POST<br>functions/methods (2): L8 async function POST(request: Request); L10 callback (inline callback)() |
+| `app/api/reviews/[id]/actions/route.ts` | TypeScript · 2,700 bytes · 46 lines | Next.js App Router API route handler<br>imports: mongodb, next/server, @/lib/auth, @/lib/mongodb<br>exports: POST<br>functions/methods (1): L6 async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) |
+| `app/api/search/voice/route.ts` | TypeScript · 29,778 bytes · 877 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: dynamic, revalidate, GET, POST<br>functions/methods (43): L153 function normalizeText(text: string); L161 function tokenize(text: string); L166 function fuzzyMatch(query: string, target: string, threshold = 0.6); L184 function levenshteinDistance(a: string, b: string); L185 callback (inline callback)(); L205 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number); L216 function toRad(deg: number); L249 async function parseVoiceQuery(query: string, db: any); L328 callback (inline callback)(alias); L409 callback (inline callback)(kw); L416 callback (inline callback)(kw); L423 callback (inline callback)(kw); L430 callback (inline callback)(kw); L437 callback (inline callback)(kw); L444 callback (inline callback)(kw); L471 callback (inline callback)(t); L482 callback (inline callback)(t); L495 callback (inline callback)(d); L504 callback (inline callback)(t); L514 function buildMongoQuery(parsed: ParsedQuery); L525 callback (inline callback)(loc); L537 callback (inline callback)(c); L542 callback (inline callback)(sector); L548 callback (inline callback)(c); L553 callback (inline callback)(type); L559 callback (inline callback)(c); L589 callback (inline callback)(s); L594 callback (inline callback)(c); L601 callback (inline callback)(s); L608 callback (inline callback)(d); L614 callback (inline callback)(amenity); L621 callback (inline callback)(c); L627 callback (inline callback)(type); L635 callback (inline callback)(landmark); L642 callback (inline callback)(c); L684 function filterByDistance(properties: any[], userLocation: UserLocation, maxDistanceKm: number); L692 callback (inline callback)(property); L708 callback (inline callback)(property); L709 callback (inline callback)(a, b); L713 function formatDistance(km: number); L724 async function GET(req: NextRequest); L793 callback (inline callback)(p); L845 async function POST(req: NextRequest) |
+| `app/api/sell-enquiry/route.ts` | TypeScript · 3,238 bytes · 118 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server, @/lib/email<br>exports: POST<br>functions/methods (1): L11 async function POST(request: Request) |
+| `app/api/send-eoi/route.ts` | TypeScript · 2,513 bytes · 65 lines | Next.js App Router API route handler<br>imports: next/server, nodemailer<br>exports: POST<br>functions/methods (1): L5 async function POST(request: Request) |
+| `app/api/showcase/[slug]/brochure/route.ts` | TypeScript · 6,724 bytes · 103 lines | Next.js App Router API route handler<br>imports: pdfkit, qrcode, next/server, @/lib/mongodb, @/lib/digital-showcases<br>exports: runtime, dynamic, revalidate, GET<br>functions/methods (12): L11 async function fetchSafeImage(value: unknown); L25 async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }); L33 callback (inline callback)(item, index, all); L34 callback (inline callback)(item); L39 callback (inline callback)(chunk); L40 callback (inline callback)(resolve, reject); L41 callback (inline callback)(); L68 callback (inline callback)(item: unknown); L69 callback (inline callback)(item: unknown); L69 callback (inline callback)(item: string); L70 callback (inline callback)(item: unknown); L70 callback (inline callback)(item: string) |
+| `app/api/showcase/[slug]/qr/route.ts` | TypeScript · 953 bytes · 16 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, @/lib/digital-showcases<br>exports: dynamic, revalidate, GET<br>functions/methods (1): L8 async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) |
+| `app/api/states/route.ts` | TypeScript · 450 bytes · 14 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, next/server<br>exports: GET<br>functions/methods (1): L4 async function GET() |
+| `app/api/subscription/plans/route.ts` | TypeScript · 1,213 bytes · 18 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/mongodb, @/lib/agent-subscriptions<br>exports: dynamic, revalidate, GET<br>functions/methods (4): L8 async function GET(); L12 callback (inline callback)(plan); L12 callback (inline callback)(plan); L13 callback (inline callback)(plan) |
+| `app/api/upload/route.ts` | TypeScript · 1,469 bytes · 49 lines | Next.js App Router API route handler<br>imports: next/server, @/lib/imagekit<br>exports: POST<br>functions/methods (1): L4 async function POST(req: NextRequest) |
+| `app/api/user/profile/route.ts` | TypeScript · 4,081 bytes · 94 lines | Next.js App Router API route handler<br>imports: @/lib/mongodb, @/lib/auth, mongodb, @/lib/otp, @/lib/automatic-rewards, @/lib/agent-subscriptions, next/server<br>exports: PUT<br>functions/methods (3): L13 async function PUT(req: NextRequest); L78 callback (inline callback)(entry); L78 callback (inline callback)(credit) |
+| `app/api/well-known/apple-app-site-association/route.ts` | TypeScript · 972 bytes · 33 lines | Next.js App Router API route handler<br>exports: dynamic, GET<br>functions/methods (1): L7 function GET() |
+| `app/api/well-known/assetlinks/route.ts` | TypeScript · 1,010 bytes · 31 lines | Next.js App Router API route handler<br>exports: dynamic, GET<br>functions/methods (2): L7 function GET(); L11 callback (inline callback)(f) |
+| `app/area-converter/layout.tsx` | TSX / React · 341 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function AreaConverterLayout({ children }: { children: React.ReactNode }) |
+| `app/area-converter/page.tsx` | TSX / React · 10,541 bytes · 263 lines | Next.js App Router page and route implementation<br>imports: react, @/components/layout/header, @/components/layout/footer, lucide-react<br>exports: default export<br>functions/methods (14): L47 function AreaConverterPage(); L54 callback handleConvert(); L69 callback handleSwap(); L76 callback handleCopy(index: number); L81 callback (inline callback)(); L84 callback handleClear(); L110 callback onChange(e); L116 callback (inline callback)(unit); L129 callback onChange(e); L154 callback onChange(e); L160 callback (inline callback)(unit); L196 callback (inline callback)(row, idx); L204 callback onClick(); L212 callback (inline callback)(conv, cidx) |
+| `app/associate/dashboard/loading.tsx` | TSX / React · 2,414 bytes · 60 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (4): L1 function AssociateDashboardLoading(); L13 callback (inline callback)(i); L27 callback (inline callback)(i); L44 callback (inline callback)(i) |
+| `app/associate/dashboard/page.tsx` | TSX / React · 7,116 bytes · 143 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/associate/agent-subscription-summary-card<br>exports: default export<br>functions/methods (7): L7 function AssociateDashboardPage(); L23 callback (inline callback)(); L24 async callback loadData(); L39 callback (inline callback)(sum: number, review: any); L42 callback (inline callback)(p: any); L43 callback (inline callback)(p: any); L50 callback (inline callback)(submission: any) |
+| `app/associate/layout.tsx` | TSX / React · 974 bytes · 36 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function AssociateLayout({ children }: { children: React.ReactNode }) |
+| `app/associate/leads/page.tsx` | TSX / React · 997 bytes · 32 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/lib/auth, @/components/associate/leads-list<br>exports: metadata, default export<br>functions/methods (1): L11 async function AssociateLeadsPage() |
+| `app/associate/login/page.tsx` | TSX / React · 1,830 bytes · 48 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/associate-login-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AssociateLoginPage() |
+| `app/associate/profile/page.tsx` | TSX / React · 8,506 bytes · 219 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/input, lucide-react, @/components/account/profile-image-upload, @/components/account/delete-account-section, @/components/property/phone-verification, sonner, @/components/associate/welcome-benefit-dialog<br>exports: default export<br>functions/methods (12): L16 function AssociateProfilePage(); L28 callback (inline callback)(); L29 async callback loadUser(); L49 async callback handleSubmit(e: React.FormEvent); L67 callback (inline callback)(reward: { task_title?: string; points?: number }); L68 callback (inline callback)(sum: number, reward: { points?: number }); L69 callback (inline callback)(prev: any); L154 callback onChange(e); L166 callback onPhoneChange(value); L168 callback onUnverified(); L213 callback onOpenChange(open); L213 callback (inline callback)(current) |
+| `app/associate/properties/[id]/edit/page.tsx` | TSX / React · 1,802 bytes · 60 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, @/components/forms/property-form-wrapper, @/components/forms/property-form-multistep<br>exports: default export<br>functions/methods (3): L8 function EditPropertyPage({ params }: { params: Promise<{ id: string }> }); L14 callback (inline callback)(); L15 async callback loadProperty() |
+| `app/associate/properties/new/page.tsx` | TSX / React · 475 bytes · 15 lines | Next.js App Router page and route implementation<br>imports: @/components/forms/property-form-wrapper, @/components/forms/property-form-multistep<br>exports: default export<br>functions/methods (1): L6 function AssociateAddPropertyPage() |
+| `app/associate/properties/page.tsx` | TSX / React · 10,115 bytes · 246 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react, react, @/lib/utils, @/components/associate/digital-showcases-panel<br>exports: default export<br>functions/methods (14): L22 function getReviewStatus(p: any); L35 function AssociatePropertiesPage(); L40 callback (inline callback)(); L46 callback (inline callback)(); L47 async callback loadProperties(); L62 async callback handleDelete(id: string); L67 callback (inline callback)(p); L77 callback (inline callback)(p); L78 callback (inline callback)(p); L79 callback (inline callback)(p); L101 callback onClick(); L123 callback (inline callback)(s); L161 callback (inline callback)(property); L210 callback onClick() |
+| `app/associate/register/page.tsx` | TSX / React · 1,568 bytes · 42 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/associate-register-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L12 function AssociateRegisterPage() |
+| `app/associate/rera/[id]/page.tsx` | TSX / React · 10,985 bytes · 302 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/rera/rera-status-badge, @/components/forms/document-upload-field, @/lib/models<br>exports: default export<br>functions/methods (14): L25 function formatDate(d: string \\| Date \\| undefined); L36 function AssociateReraDetailPage({ params }: { params: Promise<{ id: string }> }); L45 async callback load(); L66 callback (inline callback)(); L71 async callback submitDocuments(); L77 callback (inline callback)(d); L78 callback (inline callback)(d); L122 callback (inline callback)(d); L123 callback (inline callback)(d); L199 callback (inline callback)(d); L205 callback onChange(file); L206 callback (inline callback)(prev); L265 callback (inline callback)(ev, idx); L294 function Detail({ label, value }: { label: string; value?: string }) |
+| `app/associate/rera/new/page.tsx` | TSX / React · 11,016 bytes · 321 lines | Next.js App Router page and route implementation<br>imports: next/link, react, next/navigation, @/components/ui/button, lucide-react, @/lib/models<br>exports: default export<br>functions/methods (20): L23 function NewAssociateReraRequestPage(); L43 callback (inline callback)(); L44 async callback load(); L61 callback set(key: keyof typeof form, value: string); L62 callback (inline callback)(prev); L64 callback onSelectListing(id: string); L66 callback (inline callback)(x); L73 async callback handleSubmit(e: React.FormEvent); L150 callback onChange(e); L155 callback (inline callback)(l); L177 callback onChange(e); L189 callback onChange(e); L193 callback (inline callback)(t); L207 callback onChange(e); L220 callback onChange(e); L233 callback onChange(e); L246 callback onChange(e); L265 callback onChange(e); L277 callback onChange(e); L289 callback onChange(e) |
+| `app/associate/rera/page.tsx` | TSX / React · 5,085 bytes · 129 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/rera/rera-status-badge, @/lib/models<br>exports: default export<br>functions/methods (5): L10 function AssociateReraPage(); L14 callback (inline callback)(); L15 async callback load(); L32 callback (inline callback)(r); L92 callback (inline callback)(r) |
+| `app/associate/reviews/page.tsx` | TSX / React · 5,135 bytes · 126 lines | Next.js App Router page and route implementation<br>imports: lucide-react, react<br>exports: default export<br>functions/methods (8): L6 function AssociateReviewsPage(); L10 callback (inline callback)(); L11 async callback loadReviews(); L26 callback (inline callback)(sum, r); L48 callback (inline callback)(_, i); L78 callback (inline callback)(r); L97 callback (inline callback)(review); L101 callback (inline callback)(_, i) |
+| `app/associate/rewards/page.tsx` | TSX / React · 13,999 bytes · 85 lines | Next.js App Router page and route implementation<br>imports: react, swr, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/input, @/components/ui/label, @/components/ui/textarea<br>exports: default export<br>functions/methods (17): L18 function AssociateRewardsPage(); L19 async callback (inline callback)(url: string); L24 async callback (inline callback)(url: string); L35 async function submitTask(event: React.FormEvent<HTMLFormElement>); L50 async function requestRedemption(); L61 callback (inline callback)(submission); L61 callback (inline callback)(stat); L64 callback (inline callback)(task); L79 callback (inline callback)(task); L79 callback onClick(); L80 callback onChange(event); L80 callback onChange(event); L80 callback onClick(); L81 callback (inline callback)(submission); L81 callback (inline callback)(entry); L82 callback onChange(e); L82 callback onClick() |
+| `app/associate/subscription/page.tsx` | TSX / React · 367 bytes · 11 lines | Next.js App Router page and route implementation<br>imports: next, @/components/associate/agent-subscription-page<br>exports: metadata, default export<br>functions/methods (1): L9 function AssociateSubscriptionPage() |
+| `app/associate/tickets/[id]/page.tsx` | TSX / React · 11,194 bytes · 292 lines | Next.js App Router page and route implementation<br>imports: next/link, react, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (11): L31 function AssociateTicketDetailPage(); L39 callback (inline callback)(); L43 async callback loadTicket(); L55 async callback handleSubmitReply(e: React.FormEvent); L77 callback getPriorityColor(priority: string); L87 callback getStatusColor(status: string); L97 callback getStatusIcon(status: string); L112 callback getAllReplies(); L115 callback (inline callback)(a, b); L209 callback (inline callback)(reply); L265 callback onChange(e) |
+| `app/associate/tickets/page.tsx` | TSX / React · 11,713 bytes · 276 lines | Next.js App Router page and route implementation<br>imports: next/link, react, @/components/ui/button, lucide-react, @/components/ui/dialog<br>exports: default export<br>functions/methods (16): L15 function AssociateTicketsPage(); L27 callback (inline callback)(); L31 async callback loadTickets(); L43 async callback handleSubmit(e: React.FormEvent); L64 callback (inline callback)(t); L65 callback (inline callback)(t); L66 callback (inline callback)(t); L68 callback getStatusIcon(status: string); L82 callback getPriorityColor(priority: string); L117 callback onChange(e); L128 callback onChange(e); L142 callback onChange(e); L156 callback onChange(e); L164 callback onClick(); L233 callback onClick(); L240 callback (inline callback)(ticket) |
+| `app/auth/login/loading.tsx` | TSX / React · 1,746 bytes · 52 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function LoginLoading() |
+| `app/auth/login/page.tsx` | TSX / React · 1,876 bytes · 46 lines | Next.js App Router page and route implementation<br>imports: next, @/components/forms/login-form, @/components/auth/list-land-promo, next/link<br>exports: metadata, default export<br>functions/methods (1): L11 function LoginPage() |
+| `app/auth/register/loading.tsx` | TSX / React · 2,092 bytes · 62 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function RegisterLoading() |
+| `app/auth/register/page.tsx` | TSX / React · 1,205 bytes · 34 lines | Next.js App Router page and route implementation<br>imports: next, @/components/forms/register-form, next/link<br>exports: metadata, default export<br>functions/methods (1): L10 function RegisterPage() |
+| `app/bigha-to-acre/page.tsx` | TSX / React · 580 bytes · 12 lines | Next.js App Router page and route implementation<br>imports: next, @/components/tools/bigha-acre-converter<br>exports: metadata, default export<br>functions/methods (1): L10 function BighaToAcrePage() |
+| `app/blog/_actions.ts` | TypeScript · 2,283 bytes · 91 lines | Route-local helper module (components, server actions, or queries)<br>imports: mongodb<br>exports: getBlogPostBySlug, getBlogPostById<br>functions/methods (2): L5 async function getBlogPostBySlug(slug: string, includeUnpublished: boolean = false); L44 async function getBlogPostById(id: string) |
+| `app/blog/_components.tsx` | TSX / React · 2,285 bytes · 75 lines | Route-local helper module (components, server actions, or queries)<br>imports: next/link, next/image, @/components/ui/button<br>exports: BlogPostPreview<br>functions/methods (2): L24 function BlogPostPreview({ blogPost }: BlogPostPreviewProps); L58 callback (inline callback)(tag) |
+| `app/blog/[slug]/_blog-detail-components.tsx` | TSX / React · 7,112 bytes · 223 lines | Route-local helper module (components, server actions, or queries)<br>imports: react, next/link, @/lib/utils, lucide-react<br>exports: TableOfContents, ShareButtons, ReadingProgressBar, BackToTop<br>functions/methods (23): L30 function extractHeadings(html: string); L35 callback (inline callback)(h, idx); L43 function TableOfContents({ content }: { content: string }); L47 callback (inline callback)(); L55 callback (inline callback)(h, idx); L63 callback (inline callback)(); L66 callback (inline callback)(entries); L77 callback (inline callback)({ id }); L81 callback (inline callback)(); L93 callback (inline callback)(h); L97 callback onClick(e); L124 function ShareButtons({ title, url }: { title: string; url: string }); L127 callback handleCopy(); L130 callback (inline callback)(); L174 function ReadingProgressBar(); L177 callback (inline callback)(); L178 callback handleScroll(); L186 callback (inline callback)(); L202 function BackToTop(); L205 callback (inline callback)(); L206 callback handleScroll(); L208 callback (inline callback)(); L216 callback onClick() |
+| `app/blog/[slug]/loading.tsx` | TSX / React · 1,307 bytes · 31 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/blog/[slug]/page.tsx` | TSX / React · 21,911 bytes · 529 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, next/link, next/script, lucide-react, @/components/layout/header, @/components/layout/footer, @/lib/schema-markup-generator, ./_blog-detail-components<br>exports: generateMetadata, default export<br>functions/methods (11): L54 async function getBlogPost(slug: string); L79 async function getRelatedPosts(category: string, currentSlug: string); L107 callback (inline callback)(p); L117 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L153 async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }); L180 callback (inline callback)(schema, index); L288 callback (inline callback)(tag: string); L316 callback (inline callback)(faq: any); L316 callback (inline callback)(faq: any, index: number); L421 callback (inline callback)(tag: string); L454 callback (inline callback)(related) |
+| `app/blog/layout.tsx` | TSX / React · 145 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/styles/blog-content.css<br>exports: default export<br>functions/methods (1): L3 function BlogLayout({ children }: { children: React.ReactNode }) |
+| `app/blog/loading.tsx` | TSX / React · 857 bytes · 21 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L7 callback (inline callback)(i) |
+| `app/blog/page.tsx` | TSX / React · 1,345 bytes · 41 lines | Next.js App Router page and route implementation<br>imports: next, @/components/blog/blog-grid, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (1): L17 function BlogPage() |
+| `app/blog/preview/[slug]/page.tsx` | TSX / React · 1,567 bytes · 48 lines | Next.js App Router page and route implementation<br>imports: next/navigation, @/app/blog/_actions, @/app/blog/_components, @/lib/auth, @/components/layout/header, @/components/layout/footer<br>exports: default export<br>functions/methods (1): L10 async function BlogPostPreviewPage({ params }: { params: Promise<{ slug: string }> }) |
+| `app/blogs/_actions.ts` | TypeScript · 2,713 bytes · 77 lines | Route-local helper module (components, server actions, or queries)<br>imports: @/lib/mongodb, mongodb<br>exports: getBlogPostById, getBlogPostBySlug<br>functions/methods (2): L6 async function getBlogPostById(id: string); L41 async function getBlogPostBySlug(slug: string) |
+| `app/blogs/[slug]/_blog-detail-components.tsx` | TSX / React · 7,142 bytes · 223 lines | Route-local helper module (components, server actions, or queries)<br>imports: react, next/link, @/lib/utils, lucide-react<br>exports: TableOfContents, ShareButtons, ReadingProgressBar, BackToTop<br>functions/methods (23): L30 function extractHeadings(html: string); L35 callback (inline callback)(h, idx); L43 function TableOfContents({ content }: { content: string }); L47 callback (inline callback)(); L55 callback (inline callback)(h, idx); L63 callback (inline callback)(); L66 callback (inline callback)(entries); L77 callback (inline callback)({ id }); L81 callback (inline callback)(); L93 callback (inline callback)(h); L97 callback onClick(e); L124 function ShareButtons({ title, url }: { title: string; url: string }); L127 callback handleCopy(); L130 callback (inline callback)(); L174 function ReadingProgressBar(); L177 callback (inline callback)(); L178 callback handleScroll(); L186 callback (inline callback)(); L202 function BackToTop(); L205 callback (inline callback)(); L206 callback handleScroll(); L208 callback (inline callback)(); L216 callback onClick() |
+| `app/blogs/[slug]/loading.tsx` | TSX / React · 1,307 bytes · 31 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/blogs/[slug]/page.tsx` | TSX / React · 20,411 bytes · 506 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, next/link, next/script, lucide-react, @/components/layout/header, @/components/layout/footer, @/lib/schema-markup-generator, ./_blog-detail-components<br>exports: generateMetadata, default export<br>functions/methods (10): L54 async function getBlogPost(slug: string); L79 async function getRelatedPosts(category: string, currentSlug: string); L107 callback (inline callback)(p); L117 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L153 async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }); L180 callback (inline callback)(schema, index); L287 callback (inline callback)(tag: string); L315 callback (inline callback)(faq: FAQItem); L315 callback (inline callback)(faq: FAQItem, index: number); L433 callback (inline callback)(related) |
+| `app/blogs/layout.tsx` | TSX / React · 315 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function BlogsLayout({ children }: { children: React.ReactNode }) |
+| `app/blogs/loading.tsx` | TSX / React · 857 bytes · 21 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L7 callback (inline callback)(i) |
+| `app/blogs/page.tsx` | TSX / React · 17,618 bytes · 380 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, next/image, lucide-react, @/lib/mongodb<br>exports: metadata, default export<br>functions/methods (9): L38 async function getBlogPosts(); L47 callback (inline callback)(post); L66 async function getCategories(); L76 async function BlogsPage({ searchParams, }: { searchParams: Promise<{ category?: string; search?: string }> }); L89 callback (inline callback)(post); L95 callback (inline callback)(post); L126 callback (inline callback)(category); L258 callback (inline callback)(post); L316 callback (inline callback)(post) |
+| `app/builder/analytics/page.tsx` | TSX / React · 886 bytes · 24 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function AnalyticsPage() |
+| `app/builder/layout.tsx` | TSX / React · 889 bytes · 32 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function BuilderLayout({ children }: { children: React.ReactNode }) |
+| `app/builder/leads/page.tsx` | TSX / React · 579 bytes · 18 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function LeadsPage() |
+| `app/builder/messages/page.tsx` | TSX / React · 507 bytes · 16 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function BuilderMessagesPage() |
+| `app/builder/page.tsx` | TSX / React · 2,884 bytes · 82 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react<br>exports: default export<br>functions/methods (4): L6 function BuilderDashboard(); L16 callback (inline callback)(); L17 async callback loadData(); L32 callback StatCard({ icon: Icon, label, value }: any) |
+| `app/builder/profile/page.tsx` | TSX / React · 3,619 bytes · 102 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/input, lucide-react, @/components/account/profile-image-upload, @/components/account/delete-account-section<br>exports: default export<br>functions/methods (5): L11 function BuilderProfilePage(); L18 callback (inline callback)(); L19 async callback loadUser(); L39 async callback handleSubmit(e: React.FormEvent); L86 callback onChange(e) |
+| `app/builder/properties/page.tsx` | TSX / React · 947 bytes · 28 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (1): L7 function PropertiesPage() |
+| `app/builder/settings/page.tsx` | TSX / React · 1,149 bytes · 30 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function BuilderSettingsPage() |
+| `app/buy/page.tsx` | TSX / React · 108 bytes · 5 lines | Next.js App Router page and route implementation<br>imports: next/navigation<br>exports: default export<br>functions/methods (1): L3 function BuyPage() |
+| `app/buyer/inquiries/page.tsx` | TSX / React · 11,469 bytes · 305 lines | Next.js App Router page and route implementation<br>imports: react, next/link, lucide-react, @/components/ui/button, @/components/ui/badge, @/components/ui/input, @/components/ui/select<br>exports: default export<br>functions/methods (15): L70 function StatCard({ label, value, color }: { label: string; value: number; color: string }); L79 function InquiriesPage(); L89 async callback fetchLeads(pageNum = 1, status = "all"); L108 callback (inline callback)(); L112 callback (inline callback)(l); L122 callback formatDate(d: string); L135 callback onClick(); L157 callback onChange(e); L161 callback onValueChange(v); L185 callback onClick(); L204 callback (inline callback)(lead); L284 callback onClick(); L284 callback (inline callback)(p); L295 callback onClick(); L295 callback (inline callback)(p) |
+| `app/buyer/layout.tsx` | TSX / React · 889 bytes · 32 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function BuyerLayout({ children }: { children: React.ReactNode }) |
+| `app/buyer/loading.tsx` | TSX / React · 1,520 bytes · 39 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (3): L1 function BuyerDashboardLoading(); L13 callback (inline callback)(i); L25 callback (inline callback)(i) |
+| `app/buyer/messages/page.tsx` | TSX / React · 16,473 bytes · 498 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/components/ui/label, @/lib/utils<br>exports: default export<br>functions/methods (29): L66 function formatDate(d: string); L74 function formatTime(d: string); L83 function ComposeDialog({ onClose, onCreated, }: { onClose: () => void onCreated: (thread: Thread) => void }); L95 async callback handleSubmit(e: React.FormEvent); L141 callback onChange(e); L151 callback onChange(e); L183 function ThreadPanel({ thread, onReply, }: { thread: Thread onReply: (threadId: string, content: string) => Promise<void> }); L195 callback (inline callback)(); L199 async callback handleSend(); L213 callback handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>); L248 callback (inline callback)(msg); L282 callback onChange(e); L310 function MessagesPage(); L317 async callback fetchThreads(); L328 callback (inline callback)(t); L338 callback (inline callback)(); L343 callback handleCreated(thread: Thread); L344 callback (inline callback)(prev); L349 async callback handleReply(threadId: string, content: string); L360 callback (inline callback)(prev); L361 callback (inline callback)(t); L367 callback (inline callback)(prev); L378 callback onClose(); L397 callback onClick(); L423 callback onClick(); L437 callback (inline callback)(t); L440 callback (inline callback)(m); L444 callback onClick(); L473 callback onClick() |
+| `app/buyer/page.tsx` | TSX / React · 2,761 bytes · 71 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react<br>exports: default export<br>functions/methods (4): L6 function BuyerDashboard(); L16 callback (inline callback)(); L17 async callback loadData(); L32 callback StatCard({ icon: Icon, label, value }: any) |
+| `app/buyer/profile/page.tsx` | TSX / React · 7,260 bytes · 189 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, @/components/ui/input, lucide-react, @/components/account/profile-image-upload, @/components/account/delete-account-section<br>exports: default export<br>functions/methods (7): L13 function BuyerProfilePage(); L23 callback (inline callback)(); L24 async callback loadUser(); L44 async callback handleSubmit(e: React.FormEvent); L61 callback (inline callback)(prev: any); L124 callback onChange(e); L142 callback onChange(e) |
+| `app/buyer/saved-properties/page.tsx` | TSX / React · 571 bytes · 16 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function SavedPropertiesPage() |
+| `app/buyer/settings/page.tsx` | TSX / React · 1,163 bytes · 30 lines | Next.js App Router page and route implementation<br>exports: default export<br>functions/methods (1): L3 function SettingsPage() |
+| `app/career/loading.tsx` | TSX / React · 985 bytes · 24 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L8 callback (inline callback)(i) |
+| `app/career/page.tsx` | TSX / React · 7,950 bytes · 189 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/ui/button, @/components/ui/card, next/link, lucide-react<br>exports: metadata, default export<br>functions/methods (3): L77 function CareerPage(); L107 callback (inline callback)(benefit, index); L133 callback (inline callback)(position, index) |
+| `app/contact/layout.tsx` | TSX / React · 315 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function BlogsLayout({ children }: { children: React.ReactNode }) |
+| `app/contact/loading.tsx` | TSX / React · 691 bytes · 19 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/contact/page.tsx` | TSX / React · 5,308 bytes · 117 lines | Next.js App Router page and route implementation<br>imports: next, lucide-react, @/components/layout/header, @/components/forms/contact-form<br>exports: metadata, default export<br>functions/methods (2): L19 function ContactPage(); L105 callback (inline callback)(item, idx) |
+| `app/cookie-policy/page.tsx` | TSX / React · 7,172 bytes · 138 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (1): L14 function CookiePolicyPage() |
+| `app/dashboard/layout.tsx` | TSX / React · 1,084 bytes · 38 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/navigation, @/lib/auth, @/components/dashboard/dashboard-layout-wrapper<br>exports: dynamic, revalidate, metadata, default export<br>functions/methods (1): L16 async function DashboardLayout({ children }: { children: React.ReactNode }) |
+| `app/dashboard/page.tsx` | TSX / React · 482 bytes · 23 lines | Next.js App Router page and route implementation<br>imports: next/navigation, @/lib/auth<br>exports: dynamic, default export<br>functions/methods (1): L6 async function DashboardPage() |
+| `app/developer/[slug]/loading.tsx` | TSX / React · 1,949 bytes · 53 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (3): L1 function DeveloperDetailLoading(); L18 callback (inline callback)(i); L39 callback (inline callback)(i) |
+| `app/developer/[slug]/page.tsx` | TSX / React · 13,947 bytes · 379 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/ui/button, @/components/ui/skeleton, @/lib/utils<br>exports: default export<br>functions/methods (12): L59 function DeveloperDetailPage(); L72 callback (inline callback)(); L73 async callback fetchDeveloper(); L99 callback handlePageChange(newPage: number); L115 callback (inline callback)(i); L227 callback (inline callback)(property); L243 callback onError(e); L264 callback onClick(e); L321 callback onClick(); L329 callback (inline callback)(_, i); L346 callback onClick(); L361 callback onClick() |
+| `app/developers/layout.tsx` | TSX / React · 680 bytes · 23 lines | Next.js App Router layout and route metadata<br>imports: next<br>exports: metadata, default export<br>functions/methods (1): L17 function DevelopersLayout({ children, }: { children: React.ReactNode }) |
+| `app/developers/loading.tsx` | TSX / React · 1,726 bytes · 43 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function DevelopersLoading(); L16 callback (inline callback)(i) |
+| `app/developers/page.tsx` | TSX / React · 5,033 bytes · 145 lines | Next.js App Router page and route implementation<br>imports: react, next/link, lucide-react, @/components/ui/input, @/components/ui/skeleton, @/lib/utils, next/navigation<br>exports: default export<br>functions/methods (7): L20 function DevelopersPage(); L26 callback (inline callback)(); L27 async callback fetchDevelopers(); L44 callback (inline callback)(dev); L55 callback (inline callback)(i); L86 callback onChange(e); L94 callback (inline callback)(developer) |
+| `app/disclaimer/page.tsx` | TSX / React · 7,871 bytes · 122 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (1): L10 function DisclaimerPage() |
+| `app/farms/page.tsx` | TSX / React · 13,389 bytes · 307 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/layout/header, @/components/layout/footer, lucide-react<br>exports: default export<br>functions/methods (9): L108 function FarmsPage(); L112 callback (inline callback)(farm); L142 callback onChange(e); L146 callback (inline callback)(type); L155 callback onChange(e); L173 callback (inline callback)(farm); L180 callback (inline callback)(benefit); L200 callback (inline callback)(farm); L232 callback (inline callback)(facility) |
+| `app/favorites/loading.tsx` | TSX / React · 875 bytes · 21 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L7 callback (inline callback)(i) |
+| `app/favorites/page.tsx` | TSX / React · 4,622 bytes · 125 lines | Next.js App Router page and route implementation<br>imports: @/components/layout/header, @/components/layout/footer, react, next/link, lucide-react, @/lib/utils, @/components/ui/button<br>exports: default export<br>functions/methods (7): L24 function FavoritesPage(); L28 callback (inline callback)(); L29 async callback loadFavorites(); L45 callback removeFavorite(propertyId: string); L46 callback (inline callback)(p); L75 callback (inline callback)(property); L110 callback onClick() |
+| `app/find-agent/page.tsx` | TSX / React · 10,745 bytes · 240 lines | Next.js App Router page and route implementation<br>imports: react, swr, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/ui/user-avatar<br>exports: default export<br>functions/methods (10): L19 callback fetcher(url: string); L19 callback (inline callback)(r); L21 function formatJoined(date: string \\| null); L30 function digitsOnly(phone: string); L34 function FindAssociatePage(); L41 callback (inline callback)(associate); L71 callback onChange(e); L81 callback onChange(e); L88 callback onClick(); L116 callback (inline callback)(associate) |
+| `app/find-associate/layout.tsx` | TSX / React · 337 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function FindAssociateLayout({ children }: { children: React.ReactNode }) |
+| `app/find-associate/page.tsx` | TSX / React · 10,104 bytes · 234 lines | Next.js App Router page and route implementation<br>imports: react, swr, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/ui/user-avatar<br>exports: default export<br>functions/methods (11): L19 callback fetcher(url: string); L19 callback (inline callback)(r); L21 function formatJoined(date: string \\| null); L30 function digitsOnly(phone: string); L34 function FindAssociatePage(); L41 callback (inline callback)(associate); L71 callback onChange(e); L81 callback onChange(e); L88 callback onClick(); L116 callback (inline callback)(associate); L192 callback onClick() |
+| `app/globals.css` | CSS stylesheet · 48,516 bytes · 2,058 lines | Global or feature-level stylesheet |
+| `app/grievance-redressal/page.tsx` | TSX / React · 7,878 bytes · 140 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (1): L14 function GrievanceRedressalPage() |
+| `app/guides/[state]/[policy]/page.tsx` | TSX / React · 6,247 bytes · 99 lines | Next.js App Router page and route implementation<br>imports: next, next/link, next/navigation, lucide-react, v0-cms/react, @/components/guides/guide-ui, @/lib/cms, @/lib/land-guides<br>exports: generateStaticParams, generateMetadata, default export<br>functions/methods (9): L12 async function generateStaticParams(); L15 callback (inline callback)(state); L15 callback (inline callback)(policy); L16 callback (inline callback)(article); L16 callback (inline callback)(article); L20 async function generateMetadata({ params }: RouteParams); L43 async function LandPolicyDetailPage({ params }: RouteParams); L82 callback (inline callback)(item); L86 callback (inline callback)(item) |
+| `app/guides/[state]/page.tsx` | TSX / React · 3,451 bytes · 65 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, @/components/guides/guide-ui, @/components/guides/guide-article-card, @/lib/cms, @/lib/land-guides<br>exports: generateStaticParams, generateMetadata, default export<br>functions/methods (7): L10 function generateStaticParams(); L11 callback (inline callback)({ slug }); L14 async function generateMetadata({ params }: RouteParams); L25 async function StateLandGuidesPage({ params }: RouteParams); L30 callback (inline callback)(article); L39 callback (inline callback)(policy); L48 callback (inline callback)(article) |
+| `app/guides/page.tsx` | TSX / React · 2,307 bytes · 31 lines | Next.js App Router page and route implementation<br>imports: next, lucide-react, @/components/guides/guide-ui, @/lib/land-guides<br>exports: metadata, default export<br>functions/methods (2): L12 function LandGuidesPage(); L22 callback (inline callback)(state) |
+| `app/gurugram-master-plan/page.tsx` | TSX / React · 10,371 bytes · 224 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/ui/button, @/components/ui/card, next/link, lucide-react<br>exports: metadata, default export<br>functions/methods (3): L75 function GurugramMasterPlanPage(); L115 callback (inline callback)(highlight, index); L141 callback (inline callback)(zone, index) |
+| `app/how-it-works/layout.tsx` | TSX / React · 330 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function HowItWorksLayout({ children }: { children: React.ReactNode }) |
+| `app/how-it-works/page.tsx` | TSX / React · 8,376 bytes · 193 lines | Next.js App Router page and route implementation<br>imports: next, next/script, next/link, lucide-react, @/components/ui/button, @/lib/schema-markup-generator<br>exports: metadata, default export<br>functions/methods (3): L70 function HowItWorksPage(); L85 callback (inline callback)(schema, index); L135 callback (inline callback)(stage) |
+| `app/investments/layout.tsx` | TSX / React · 329 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function InvestmentsLayout({ children }: { children: React.ReactNode }) |
+| `app/investments/page.tsx` | TSX / React · 13,706 bytes · 321 lines | Next.js App Router page and route implementation<br>imports: react, next/link, @/components/layout/header, @/components/layout/footer, lucide-react<br>exports: default export<br>functions/methods (11): L69 function InvestmentsPage(); L81 callback (inline callback)(_, i); L104 callback (inline callback)(option, idx); L107 callback onClick(); L125 callback (inline callback)(highlight); L149 callback onChange(e); L167 callback onChange(e); L178 callback (inline callback)(y); L181 callback onClick(); L244 callback (inline callback)(data); L292 callback (inline callback)(item, idx) |
+| `app/land/[type]/page.tsx` | TSX / React · 6,967 bytes · 171 lines | Next.js App Router page and route implementation<br>imports: next, next/link, next/navigation, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/land/land-type-listings, @/lib/land-types-content, @/lib/category-faqs, @/components/land/category-faqs, @/components/seo/breadcrumb-json-ld<br>exports: generateStaticParams, generateMetadata, default export<br>functions/methods (8): L17 function generateStaticParams(); L18 callback (inline callback)(t); L21 async function generateMetadata({ params }: PageProps); L40 async function LandTypePage({ params }: PageProps); L48 callback (inline callback)(t); L108 callback (inline callback)(h); L144 callback (inline callback)(faq); L153 callback (inline callback)(t) |
+| `app/layout.tsx` | TSX / React · 9,369 bytes · 265 lines | Next.js App Router layout and route metadata<br>imports: react, next, next/font/google, next/script, next/headers, ./globals.css, @/components/layout/frontend-layout, @/components/layout/custom-head-tags, @/components/layout/head-tags-injector, @/lib/median-server<br>exports: revalidate, metadata, viewport, default export<br>functions/methods (1): L102 async function RootLayout({ children, }: Readonly<{ children: React.ReactNode }>) |
+| `app/loading.tsx` | TSX / React · 1,319 bytes · 34 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L14 callback (inline callback)(i) |
+| `app/location/[slug]/loading.tsx` | TSX / React · 2,049 bytes · 55 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (3): L1 function LocationDetailLoading(); L17 callback (inline callback)(i); L35 callback (inline callback)(i) |
+| `app/location/[slug]/page.tsx` | TSX / React · 24,960 bytes · 609 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/ui/button, @/components/ui/skeleton, @/lib/utils, @/components/property/location-hero, @/components/property/luxury-property-card, @/components/layout/header, @/components/layout/footer<br>exports: default export<br>functions/methods (36): L94 function LocationPage(); L121 callback buildQueryString(); L123 callback (inline callback)([key, value]); L130 callback (inline callback)(); L131 async callback fetchData(); L152 callback updateFilter(key: string, value: string); L158 callback (inline callback)([k, v]); L166 callback clearAllFilters(); L180 callback handlePageChange(page: number); L182 callback (inline callback)([k, v]); L190 callback handleViewChange(mode: 'grid' \\| 'list'); L193 callback (inline callback)([k, v]); L202 callback (inline callback)([key, value]); L216 callback (inline callback)(_, i); L282 callback onChange(e); L286 callback (inline callback)(t); L293 callback onChange(e); L297 callback (inline callback)(s); L304 callback onChange(e); L317 callback (inline callback)(b); L326 callback onClick(); L363 callback onChange(e); L367 callback (inline callback)(s); L378 callback onChange(e); L388 callback onChange(e); L398 callback onChange(e); L410 callback onChange(e); L419 callback onChange(e); L442 callback onClick(); L453 callback onClick(); L474 callback (inline callback)(property); L480 callback (inline callback)(property); L536 callback onClick(); L546 callback (inline callback)(_, i); L561 callback onClick(); L577 callback onClick() |
+| `app/manifest.ts` | TypeScript · 2,703 bytes · 82 lines | Project configuration, source, or static asset<br>imports: next<br>exports: default export<br>functions/methods (1): L3 function manifest() |
+| `app/messages/page.tsx` | TSX / React · 2,050 bytes · 72 lines | Next.js App Router page and route implementation<br>imports: @/components/layout/header, @/components/layout/footer, react, lucide-react, next/link, @/components/ui/button<br>exports: default export<br>functions/methods (3): L10 function MessagesPage(); L14 callback (inline callback)(); L15 async callback checkAuth() |
+| `app/news/[slug]/loading.tsx` | TSX / React · 1,098 bytes · 28 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (1): L1 function Loading() |
+| `app/news/[slug]/page.tsx` | TSX / React · 4,155 bytes · 126 lines | Next.js App Router page and route implementation<br>imports: next/link, @/components/layout/header, @/components/layout/footer, lucide-react, react, @/components/ui/button<br>exports: default export<br>functions/methods (4): L11 function NewsDetailPage({ params }: { params: { slug: string } }); L15 callback (inline callback)(); L16 async callback loadArticle(); L100 callback (inline callback)(i) |
+| `app/news/layout.tsx` | TSX / React · 640 bytes · 23 lines | Next.js App Router layout and route metadata<br>imports: next<br>exports: metadata, default export<br>functions/methods (1): L17 function NewsLayout({ children, }: { children: React.ReactNode }) |
+| `app/news/loading.tsx` | TSX / React · 857 bytes · 21 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L7 callback (inline callback)(i) |
+| `app/news/page.tsx` | TSX / React · 3,865 bytes · 102 lines | Next.js App Router page and route implementation<br>imports: next/link, lucide-react, react, @/components/layout/header, @/components/layout/footer<br>exports: default export<br>functions/methods (8): L9 function NewsPage(); L14 callback (inline callback)(); L15 async callback loadNews(); L46 callback (inline callback)(article); L82 callback onClick(); L82 callback (inline callback)(p); L90 callback onClick(); L90 callback (inline callback)(p) |
+| `app/office-space/[slug]/loading.tsx` | TSX / React · 1,978 bytes · 48 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function OfficeSpaceDetailLoading(); L26 callback (inline callback)(i) |
+| `app/office-space/[slug]/page.tsx` | TSX / React · 7,646 bytes · 273 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, next/script, @/components/property/office-space-detail-client, @/lib/utils<br>exports: generateMetadata, default export<br>functions/methods (4): L44 async function getOfficeSpace(slug: string); L93 async function getDeveloper(developerId: string); L120 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L192 async function OfficeSpaceDetailPage({ params }: { params: Promise<{ slug: string }> }) |
+| `app/office-space/page.tsx` | TSX / React · 21,538 bytes · 505 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/property/luxury-property-card, swr, @/lib/utils<br>exports: default export<br>functions/methods (27): L24 callback fetcher(url: string); L24 callback (inline callback)(res); L94 function OfficeSpacePage(); L109 callback buildQueryString(); L114 callback (inline callback)(type); L136 callback updateFilter(key: string, value: string); L146 callback clearFilters(); L153 callback getOfficeInfo(property: Property); L225 callback onClick(); L245 callback onChange(e); L248 callback (inline callback)(opt); L258 callback onClick(); L271 callback onClick(); L296 callback onChange(e); L299 callback (inline callback)(opt); L312 callback onChange(e); L315 callback (inline callback)(opt); L328 callback onChange(e); L331 callback (inline callback)(opt); L345 callback onChange(e); L371 callback (inline callback)(_, i); L393 callback (inline callback)(property); L399 callback (inline callback)(t); L407 callback (inline callback)(property); L419 callback (inline callback)(t); L466 callback (inline callback)(g); L471 callback (inline callback)(f) |
+| `app/offline/page.tsx` | TSX / React · 164 bytes · 5 lines | Next.js App Router page and route implementation<br>imports: @/components/mobile/offline-connection-screen<br>exports: default export<br>functions/methods (1): L3 function OfflinePage() |
+| `app/page.tsx` | TSX / React · 6,717 bytes · 191 lines | Next.js App Router page and route implementation<br>imports: react, next/headers, next/dynamic, @/components/mobile/median-home-page, @/components/sections/banner-image, @/lib/median-server, @/lib/models<br>exports: revalidate, default export<br>functions/methods (38): L10 callback (inline callback)(); L12 callback loading(); L37 callback (inline callback)(); L39 callback loading(); L42 callback (inline callback)(); L44 callback loading(); L47 callback (inline callback)(); L48 callback (inline callback)(); L50 callback (inline callback)(); L52 callback loading(); L55 callback (inline callback)(); L57 callback loading(); L60 callback (inline callback)(); L62 callback loading(); L65 callback (inline callback)(); L67 callback loading(); L70 callback (inline callback)(); L72 callback loading(); L75 callback (inline callback)(); L77 callback loading(); L80 callback (inline callback)(); L82 callback loading(); L85 callback (inline callback)(); L87 callback loading(); L90 callback (inline callback)(); L92 callback loading(); L95 callback (inline callback)(); L97 callback loading(); L100 callback (inline callback)(); L102 callback loading(); L105 callback (inline callback)(); L107 callback loading(); L110 callback (inline callback)(); L112 callback loading(); L115 function WebsiteHome(); L175 async function Home({ searchParams, }: { searchParams: Promise<Record<string, string \\| string[] \\| undefined>> }); L181 callback (inline callback)(requestHeaders); L186 callback (inline callback)(type) |
+| `app/portfolio/page.tsx` | TSX / React · 7,118 bytes · 184 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/ui/card<br>exports: metadata, default export<br>functions/methods (4): L86 function PortfolioPage(); L106 callback (inline callback)(cat); L122 callback (inline callback)(project); L148 callback (inline callback)(_, i) |
+| `app/pricing/layout.tsx` | TSX / React · 324 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function PricingLayout({ children }: { children: React.ReactNode }) |
+| `app/pricing/page.tsx` | TSX / React · 13,327 bytes · 261 lines | Next.js App Router page and route implementation<br>imports: next, next/script, next/link, lucide-react, @/components/ui/button, @/lib/schema-markup-generator, @/components/pricing/showcase-plans<br>exports: metadata, default export<br>functions/methods (6): L24 function PricingPage(); L39 callback (inline callback)(schema, index); L89 callback (inline callback)(item); L117 callback (inline callback)(item); L152 callback (inline callback)(plan); L210 callback (inline callback)(item) |
+| `app/privacy-policy/page.tsx` | TSX / React · 9,741 bytes · 198 lines | Next.js App Router page and route implementation<br>imports: next<br>exports: metadata, default export<br>functions/methods (1): L11 function PrivacyPolicyPage() |
+| `app/properties/[id]/loading.tsx` | TSX / React · 2,261 bytes · 52 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L40 callback (inline callback)(i) |
+| `app/properties/[id]/page.tsx` | TSX / React · 6,913 bytes · 228 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, next/script, @/lib/schema-markup-generator, @/components/property/property-detail-client, @/components/property/listing-under-review, @/lib/auth, @/lib/utils<br>exports: generateMetadata, default export<br>functions/methods (5): L48 async function getProperty(id: string); L79 async function getDeveloper(developerId: string); L106 async function generateMetadata({ params }: { params: Promise<{ id: string }> }); L176 async function PropertyDetailPage({ params }: { params: Promise<{ id: string }> }); L209 callback (inline callback)(schema, index) |
+| `app/properties/[id]/preview/page.tsx` | TSX / React · 1,812 bytes · 65 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation<br>exports: default export<br>functions/methods (3): L16 function PropertyPreviewPage(); L21 callback (inline callback)(); L22 async callback fetchProperty() |
+| `app/properties/[id]/reviews/page.tsx` | TSX / React · 3,751 bytes · 120 lines | Next.js App Router page and route implementation<br>imports: react, @/components/layout/header, @/components/layout/footer, next/navigation, @/components/ui/button, @/components/ui/textarea, lucide-react<br>exports: default export<br>functions/methods (9): L13 function PropertyReviewPage({ params }: { params: { id: string } }); L20 callback (inline callback)(); L21 async callback checkAuth(); L40 callback onClick(); L48 async callback handleSubmit(e: React.FormEvent); L81 callback (inline callback)(star); L85 callback onClick(); L99 callback onChange(e); L107 callback onClick() |
+| `app/properties/category/[category]/page.tsx` | TSX / React · 4,063 bytes · 98 lines | Next.js App Router page and route implementation<br>imports: @/components/layout/header, @/components/layout/footer, next/link, lucide-react, react, @/lib/utils<br>exports: default export<br>functions/methods (4): L10 function CategoryPage({ params }: { params: { category: string } }); L14 callback (inline callback)(); L15 async callback loadProperties(); L48 callback (inline callback)(prop) |
+| `app/properties/commercial/[slug]/loading.tsx` | TSX / React · 2,105 bytes · 47 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L27 callback (inline callback)(i) |
+| `app/properties/commercial/[slug]/page.tsx` | TSX / React · 7,735 bytes · 262 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, @/lib/schema-markup-generator, @/components/property/property-detail-client, @/lib/utils, next/script<br>exports: generateMetadata, default export<br>functions/methods (8): L19 function getPropertyTypeSlug(propertyType: string); L24 callback (inline callback)(t); L31 function getPropertyTypeDisplayName(slug: string); L78 async function getProperty(slug: string); L109 async function getDeveloper(developerId: string); L138 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L209 async function PropertyDetailPage({ params }: { params: Promise<{ slug: string }> }); L238 callback (inline callback)(schema, index) |
+| `app/properties/commercial/page.tsx` | TSX / React · 11,424 bytes · 255 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/property/luxury-property-card, swr, @/lib/utils<br>exports: default export<br>functions/methods (12): L13 callback fetcher(url: string); L13 callback (inline callback)(res); L47 function CommercialPropertiesPage(); L57 callback buildQueryString(); L58 callback (inline callback)(type); L130 callback onChange(e); L137 callback (inline callback)(opt); L147 callback onClick(); L161 callback onClick(); L184 callback (inline callback)(_, i); L201 callback (inline callback)(property); L207 callback (inline callback)(property) |
+| `app/properties/layout.tsx` | TSX / React · 1,068 bytes · 24 lines | Next.js App Router layout and route metadata<br>imports: next, @/components/seo/breadcrumb-json-ld<br>exports: metadata, default export<br>functions/methods (1): L18 function PropertiesLayout({ children, }: { children: React.ReactNode }) |
+| `app/properties/loading.tsx` | TSX / React · 2,105 bytes · 47 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L27 callback (inline callback)(i) |
+| `app/properties/location/[state]/page.tsx` | TSX / React · 5,274 bytes · 125 lines | Next.js App Router page and route implementation<br>imports: @/components/layout/header, @/components/layout/footer, next/link, lucide-react, @/components/ui/button, react, @/lib/utils<br>exports: default export<br>functions/methods (8): L11 function LocationPage({ params }: { params: { state: string } }); L16 callback (inline callback)(); L17 async callback loadProperties(); L56 callback (inline callback)(property); L109 callback onClick(); L109 callback (inline callback)(p); L115 callback onClick(); L115 callback (inline callback)(p) |
+| `app/properties/page.tsx` | TSX / React · 25,851 bytes · 620 lines | Next.js App Router page and route implementation<br>imports: next/link, next/navigation, lucide-react, @/components/ui/button, react, swr, @/lib/utils, @/lib/models<br>exports: default export<br>functions/methods (47): L15 callback fetcher(url: string); L15 callback (inline callback)(res); L37 callback (inline callback)(u); L48 callback (inline callback)(t); L76 function PropertyCard({ property }: { property: Property }); L116 callback onClick(e); L170 function PropertiesContent(); L202 callback (inline callback)(); L204 callback (inline callback)([key, value]); L221 callback updateFilter(key: string, value: string); L225 callback (inline callback)([k, v]); L230 callback clearAllFilters(); L232 callback (inline callback)(k); L238 callback goToPage(newPage: number); L240 callback (inline callback)([k, v]); L246 callback (inline callback)([key, value]); L250 callback toggleBoolFilter(key: string, current: string); L284 callback onChange(e); L293 callback onChange(e); L297 callback (inline callback)(t); L306 callback onChange(e); L314 callback (inline callback)(b); L321 callback onChange(e); L325 callback (inline callback)(u); L333 callback onClick(); L365 callback onChange(e); L375 callback onChange(e); L392 callback onChange(e); L402 callback onChange(e); L415 callback onChange(e); L419 callback (inline callback)(o); L428 callback onChange(e); L432 callback (inline callback)(f); L446 callback onChange(e); L463 callback (inline callback)({ key, label }); L466 callback onClick(); L506 callback onChange(e); L509 callback (inline callback)(s); L515 callback onClick(); L521 callback onClick(); L533 callback (inline callback)(i); L559 callback (inline callback)(property); L570 callback onClick(); L577 callback (inline callback)(_, i); L586 callback onClick(); L601 callback onClick(); L614 function PropertiesPage() |
+| `app/properties/plots/[slug]/loading.tsx` | TSX / React · 2,105 bytes · 47 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L27 callback (inline callback)(i) |
+| `app/properties/plots/[slug]/page.tsx` | TSX / React · 7,730 bytes · 262 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, @/lib/schema-markup-generator, @/components/property/property-detail-client, @/lib/utils, next/script<br>exports: generateMetadata, default export<br>functions/methods (8): L19 function getPropertyTypeSlug(propertyType: string); L24 callback (inline callback)(t); L31 function getPropertyTypeDisplayName(slug: string); L78 async function getProperty(slug: string); L109 async function getDeveloper(developerId: string); L138 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L209 async function PropertyDetailPage({ params }: { params: Promise<{ slug: string }> }); L238 callback (inline callback)(schema, index) |
+| `app/properties/plots/page.tsx` | TSX / React · 11,534 bytes · 256 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/property/luxury-property-card, swr, @/lib/utils<br>exports: default export<br>functions/methods (12): L13 callback fetcher(url: string); L13 callback (inline callback)(res); L47 function PlotsPropertiesPage(); L57 callback buildQueryString(); L58 callback (inline callback)(type); L131 callback onChange(e); L138 callback (inline callback)(opt); L148 callback onClick(); L162 callback onClick(); L185 callback (inline callback)(_, i); L202 callback (inline callback)(property); L208 callback (inline callback)(property) |
+| `app/properties/residential/[slug]/loading.tsx` | TSX / React · 2,105 bytes · 47 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L27 callback (inline callback)(i) |
+| `app/properties/residential/[slug]/page.tsx` | TSX / React · 7,736 bytes · 262 lines | Next.js App Router page and route implementation<br>imports: next, next/navigation, mongodb, @/lib/schema-markup-generator, @/components/property/property-detail-client, @/lib/utils, next/script<br>exports: generateMetadata, default export<br>functions/methods (8): L19 function getPropertyTypeSlug(propertyType: string); L24 callback (inline callback)(t); L31 function getPropertyTypeDisplayName(slug: string); L78 async function getProperty(slug: string); L109 async function getDeveloper(developerId: string); L138 async function generateMetadata({ params }: { params: Promise<{ slug: string }> }); L209 async function PropertyDetailPage({ params }: { params: Promise<{ slug: string }> }); L238 callback (inline callback)(schema, index) |
+| `app/properties/residential/page.tsx` | TSX / React · 11,422 bytes · 252 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/property/luxury-property-card, swr, @/lib/utils<br>exports: default export<br>functions/methods (12): L13 callback fetcher(url: string); L13 callback (inline callback)(res); L47 function ResidentialPropertiesPage(); L57 callback buildQueryString(); L58 callback (inline callback)(type); L127 callback onChange(e); L134 callback (inline callback)(opt); L144 callback onClick(); L158 callback onClick(); L181 callback (inline callback)(_, i); L198 callback (inline callback)(property); L204 callback (inline callback)(property) |
+| `app/properties/types/[type]/page.tsx` | TSX / React · 13,406 bytes · 321 lines | Next.js App Router page and route implementation<br>imports: react, next/navigation, next/link, lucide-react, @/components/layout/header, @/components/layout/footer, @/components/property/luxury-property-card, swr, @/lib/utils<br>exports: default export<br>functions/methods (13): L13 callback fetcher(url: string); L13 callback (inline callback)(res); L111 function PropertyTypePage(); L123 callback buildQueryString(); L131 callback (inline callback)(v); L138 callback (inline callback)(c); L196 callback onChange(e); L203 callback (inline callback)(opt); L213 callback onClick(); L227 callback onClick(); L250 callback (inline callback)(_, i); L267 callback (inline callback)(property); L273 callback (inline callback)(property) |
+| `app/property-management/page.tsx` | TSX / React · 14,329 bytes · 350 lines | Next.js App Router page and route implementation<br>imports: react, lucide-react, @/components/layout/header, @/components/layout/footer<br>exports: default export<br>functions/methods (9): L110 function PropertyManagementPage(); L119 callback handleInputChange(e:any); L121 callback (inline callback)(prev); L124 callback handleSubmit(e:any); L148 callback (inline callback)(service); L215 callback (inline callback)(plan); L226 callback (inline callback)(feature); L243 callback (inline callback)(study); L262 callback (inline callback)(step) |
+| `app/quote/page.tsx` | TSX / React · 1,434 bytes · 43 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, @/components/forms/quote-form<br>exports: metadata, default export<br>functions/methods (1): L19 function QuotePage() |
+| `app/robots.ts` | TypeScript · 520 bytes · 26 lines | Project configuration, source, or static asset<br>imports: next<br>exports: default export<br>functions/methods (1): L3 function robots() |
+| `app/search/loading.tsx` | TSX / React · 1,869 bytes · 52 lines | Next.js App Router loading/error boundary UI<br>imports: @/components/ui/skeleton<br>exports: default export<br>functions/methods (3): L3 function SearchLoading(); L16 callback (inline callback)(i); L27 callback (inline callback)(i) |
+| `app/search/page.tsx` | TSX / React · 238 bytes · 12 lines | Next.js App Router page and route implementation<br>imports: react, @/components/search/search-content<br>exports: default export<br>functions/methods (1): L6 function SearchPage() |
+| `app/sell/layout.tsx` | TSX / React · 313 bytes · 5 lines | Next.js App Router layout and route metadata<br>imports: @/components/seo/breadcrumb-json-ld<br>exports: default export<br>functions/methods (1): L3 function SellLayout({ children }: { children: React.ReactNode }) |
+| `app/sell/page.tsx` | TSX / React · 16,567 bytes · 414 lines | Next.js App Router page and route implementation<br>imports: react, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (29): L60 function SellPage(); L67 callback set(key: keyof FormData, value: string); L68 callback (inline callback)(prev); L70 callback toggleFacility(f: string); L71 callback (inline callback)(prev); L74 callback (inline callback)(x); L78 callback canAdvance(); L86 async callback handleSubmit(); L130 callback onClick(); L154 callback (inline callback)(label, idx); L189 callback (inline callback)(t); L193 callback onClick(); L212 callback onChange(e); L218 callback onChange(e); L219 callback (inline callback)(u); L234 callback onChange(e); L236 callback (inline callback)(s); L247 callback onChange(e); L257 callback onChange(e); L271 callback (inline callback)(f); L283 callback onChange(); L297 callback onChange(e); L314 callback onChange(e); L324 callback onChange(e); L334 callback onChange(e); L343 callback (inline callback)(t); L364 callback onClick(); L374 callback onClick(); L399 callback (inline callback)({ icon: Icon, title, desc }) |
+| `app/services/advisory/page.tsx` | TSX / React · 12,123 bytes · 283 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (4): L96 function PropertyAdvisoryPage(); L163 callback (inline callback)(feature, idx); L187 callback (inline callback)(item, idx); L214 callback (inline callback)(benefit, idx) |
+| `app/services/after-sales/page.tsx` | TSX / React · 16,469 bytes · 391 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (7): L145 function AfterSalesSupportPage(); L211 callback (inline callback)(service, idx); L219 callback (inline callback)(feature, fidx); L242 callback (inline callback)(pkg, idx); L263 callback (inline callback)(feature, fidx); L297 callback (inline callback)(item, idx); L322 callback (inline callback)(benefit, idx) |
+| `app/services/builder-partnerships/page.tsx` | TSX / React · 14,456 bytes · 322 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (5): L108 function BuilderPartnershipsPage(); L174 callback (inline callback)(benefit, idx); L198 callback (inline callback)(partner, idx); L226 callback (inline callback)(offer, idx); L287 callback (inline callback)(item, idx) |
+| `app/services/commercial/page.tsx` | TSX / React · 14,736 bytes · 324 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (6): L100 function CommercialRealEstatePage(); L166 callback (inline callback)(type, idx); L176 callback (inline callback)(feature, fidx); L201 callback (inline callback)(location, idx); L230 callback (inline callback)(item, idx); L255 callback (inline callback)(benefit, idx) |
+| `app/services/home-loans/page.tsx` | TSX / React · 11,377 bytes · 276 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (5): L106 function HomeLoanAssistancePage(); L172 callback (inline callback)(bank, idx); L193 callback (inline callback)(feature, idx); L213 callback (inline callback)(item, idx); L241 callback (inline callback)(item, idx) |
+| `app/services/investment/page.tsx` | TSX / React · 12,759 bytes · 291 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (4): L100 function InvestmentConsultingPage(); L166 callback (inline callback)(type, idx); L197 callback (inline callback)(feature, idx); L222 callback (inline callback)(benefit, idx) |
+| `app/services/legal/page.tsx` | TSX / React · 11,923 bytes · 284 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (5): L99 function LegalAssistancePage(); L165 callback (inline callback)(service, idx); L190 callback (inline callback)(doc, idx); L203 callback (inline callback)(item, idx); L239 callback (inline callback)(item, idx) |
+| `app/services/loading.tsx` | TSX / React · 1,029 bytes · 23 lines | Next.js App Router loading/error boundary UI<br>exports: default export<br>functions/methods (2): L1 function Loading(); L9 callback (inline callback)(i) |
+| `app/services/nri/page.tsx` | TSX / React · 12,365 bytes · 288 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, @/components/services/service-enquiry-form, lucide-react<br>exports: metadata, default export<br>functions/methods (6): L100 function NRIServicesPage(); L162 callback (inline callback)(country, idx); L185 callback (inline callback)(feature, idx); L209 callback (inline callback)(item, idx); L234 callback (inline callback)(benefit, idx); L254 callback (inline callback)(item, idx) |
+| `app/services/page.tsx` | TSX / React · 16,728 bytes · 413 lines | Next.js App Router page and route implementation<br>imports: next, @/components/layout/header, @/components/layout/footer, next/link, @/components/ui/button, lucide-react<br>exports: metadata, default export<br>functions/methods (6): L185 function ServicesPage(); L225 callback (inline callback)(stat, idx); L246 callback (inline callback)(service); L270 callback (inline callback)(feature, idx); L301 callback (inline callback)(item, idx); L340 callback (inline callback)(item, idx) |
+| `app/showcase/[slug]/page.tsx` | TSX / React · 11,093 bytes · 86 lines | Next.js App Router page and route implementation<br>imports: next, next/image, next/link, next/navigation, lucide-react, @/lib/mongodb, @/lib/digital-showcases, @/components/property/enquiry-form, @/lib/utils<br>exports: generateMetadata, default export<br>functions/methods (8): L13 async function generateMetadata({ params }: Props); L21 async function ShowcasePage({ params }: Props); L29 callback (inline callback)(image, index, all); L40 callback (inline callback)(item: unknown); L71 callback (inline callback)(image, index); L73 callback (inline callback)(item: string); L74 callback (inline callback)([, value]); L74 callback (inline callback)([label, value]) |
+| `app/site-map/page.tsx` | TSX / React · 4,797 bytes · 135 lines | Next.js App Router page and route implementation<br>imports: next, next/link, lucide-react, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (3): L75 function SiteMapPage(); L102 callback (inline callback)(section); L116 callback (inline callback)(link) |
+| `app/sitemap.ts` | TypeScript · 8,906 bytes · 324 lines | Project configuration, source, or static asset<br>imports: next, mongodb, @/lib/land-guides<br>exports: default export<br>functions/methods (22): L9 function sanitizeSlug(slug: string); L20 async function getDbConnection(); L43 function getPropertyTypeSlug(propertyType: string); L48 callback (inline callback)(t); L55 async function getProperties(); L75 async function getBlogs(); L95 async function getDevelopers(); L115 async function getLocations(); L135 async function getNews(); L155 async function sitemap(); L249 callback (inline callback)(prop: any); L250 callback (inline callback)(prop: any); L262 callback (inline callback)(blog: any); L263 callback (inline callback)(blog: any); L272 callback (inline callback)(dev: any); L273 callback (inline callback)(dev: any); L282 callback (inline callback)(loc: any); L283 callback (inline callback)(loc: any); L292 callback (inline callback)(item: any); L293 callback (inline callback)(item: any); L300 callback (inline callback)(state); L307 callback (inline callback)(policy) |
+| `app/state-land-portals/page.tsx` | TSX / React · 1,313 bytes · 26 lines | Next.js App Router page and route implementation<br>imports: next, @/components/sections/state-portal-finder<br>exports: metadata, default export<br>functions/methods (1): L11 function StateLandPortalsPage() |
+| `app/subscription/page.tsx` | TSX / React · 14,828 bytes · 296 lines | Next.js App Router page and route implementation<br>imports: next, lucide-react, @/components/layout/header, @/components/layout/footer<br>exports: metadata, default export<br>functions/methods (5): L11 function SubscriptionPage(); L114 callback (inline callback)(plan); L149 callback (inline callback)(feature); L234 callback (inline callback)(testimonial); L237 callback (inline callback)(_, i) |
+| `app/sunteck-beach-residences/page.tsx` | TSX / React · 41,115 bytes · 556 lines | Next.js App Router page and route implementation<br>imports: react, next/script, @/components/layout/header, @/components/layout/footer, lucide-react<br>exports: default export<br>functions/methods (11): L13 function SunteckBeachResidencesPage(); L20 callback scrollSlider(ref: React.RefObject<HTMLDivElement>, direction: "left" \\| "right"); L28 async callback handleEOISubmit(e: FormEvent<HTMLFormElement>); L77 callback closeModal(); L77 callback (inline callback)(prev); L329 callback onClick(); L332 callback onClick(); L346 callback (inline callback)(slide, i); L368 callback onClick(); L371 callback onClick(); L389 callback (inline callback)(slide, i) |
+| `app/terms-and-conditions/page.tsx` | TSX / React · 12,748 bytes · 227 lines | Next.js App Router page and route implementation<br>imports: next<br>exports: metadata, default export<br>functions/methods (1): L11 function TermsPage() |
+| `app/test-page.tsx` | TSX / React · 331 bytes · 10 lines | Route-local helper module (components, server actions, or queries)<br>exports: default export<br>functions/methods (1): L1 function TestPage() |
+| `app/tools/emi-calculator/page.tsx` | TSX / React · 14,389 bytes · 300 lines | Next.js App Router page and route implementation<br>imports: react, next, @/components/layout/header, @/components/layout/footer, @/components/ui/button, @/components/ui/card, lucide-react<br>exports: default export<br>functions/methods (8): L11 function EMICalculatorPage(); L17 callback (inline callback)(); L44 callback formatCurrency(amount: number); L101 callback onChange(e); L127 callback onChange(e); L149 callback onClick(); L159 callback onClick(); L177 callback onChange(e) |
+| `app/tools/qr-generator/page.tsx` | TSX / React · 11,261 bytes · 267 lines | Next.js App Router page and route implementation<br>imports: react, @/components/layout/header, @/components/layout/footer, @/components/ui/button, @/components/ui/card, lucide-react<br>exports: default export<br>functions/methods (14): L10 function QRGeneratorPage(); L24 callback getQRValue(); L35 callback generateQR(); L44 async callback handleDownload(); L63 async callback handleCopy(); L73 callback (inline callback)(); L78 callback (inline callback)(); L113 callback (inline callback)(type); L116 callback onClick(); L136 callback (inline callback)(t); L141 callback onChange(e); L145 callback (inline callback)(t); L153 callback onChange(e); L157 callback (inline callback)(t) |
+| `components.json` | JSON data/config · 427 bytes · 21 lines | Project/tool configuration or structured data |
+| `components/account/delete-account-section.tsx` | TSX / React · 4,767 bytes · 131 lines | Reusable UI or feature component<br>imports: react, next/navigation, lucide-react, sonner, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/alert-dialog<br>exports: default export<br>functions/methods (6): L31 function DeleteAccountSection(); L37 async callback handleDelete(); L58 callback (inline callback)(); L84 callback onOpenChange(v); L107 callback onChange(e); L116 callback onClick(e) |
+| `components/account/profile-image-upload.tsx` | TSX / React · 4,244 bytes · 123 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/user-avatar<br>exports: default export<br>functions/methods (6): L23 function ProfileImageUpload({ name, value, onChange, disabled }: ProfileImageUploadProps); L28 async callback handleFile(file: File); L61 callback onInputChange(e: React.ChangeEvent<HTMLInputElement>); L78 callback onClick(); L91 callback onClick(); L100 callback onClick() |
+| `components/admin/admin-nav.tsx` | TSX / React · 3,706 bytes · 115 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (5): L26 function AdminNav(); L30 async callback handleLogout(); L35 callback isActive(href: string); L78 callback (inline callback)(section); L82 callback (inline callback)(item) |
+| `components/admin/agent-detail-page.tsx` | TSX / React · 21,701 bytes · 335 lines | Reusable UI or feature component<br>imports: react, next/link, swr, lucide-react, sonner, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/field, @/components/ui/input, @/components/ui/select, @/components/ui/textarea<br>exports: default export<br>functions/methods (20): L29 async callback fetcher(url: string); L36 function dateLabel(value?: string \\| null); L42 function statusVariant(status?: string); L48 function AgentDetailPage({ agentId }: { agentId: string }); L61 async callback submit(url: string, body: Record<string, unknown>, success: string); L78 async callback saveAccount(); L103 callback (inline callback)(item); L131 callback (inline callback)([label, value]); L156 callback onChange(event); L186 async callback onSubmit(event); L197 callback (inline callback)(plan); L202 callback onChange(event); L206 callback onChange(event); L210 callback onChange(event); L222 async callback onSubmit(event); L267 async callback onSubmit(event); L281 async callback onSubmit(event); L297 async callback onSubmit(event); L321 function HistoryCard({ title, icon, rows, empty }: { title: string; icon: ReactNode; rows: Array<Record<string, any>>; empty: string }); L326 callback (inline callback)(row, index) |
+| `components/admin/agent-management-page.tsx` | TSX / React · 8,978 bytes · 161 lines | Reusable UI or feature component<br>imports: next/link, swr, react, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/field, @/components/ui/input, @/components/ui/select, @/components/admin/agent-subscription-analytics<br>exports: default export<br>functions/methods (14): L27 async callback fetcher(url: string); L34 function statusVariant(status: string); L40 function AgentManagementPage(); L46 callback (inline callback)(); L62 callback onClick(); L79 callback onChange(event); L87 callback onValueChange(value); L99 callback onValueChange(value); L117 callback (inline callback)(item); L125 callback (inline callback)(row); L152 callback onClick(); L152 callback (inline callback)(value); L153 callback onClick(); L153 callback (inline callback)(value) |
+| `components/admin/agent-subscription-analytics.tsx` | TSX / React · 5,497 bytes · 103 lines | Reusable UI or feature component<br>imports: react, swr, lucide-react, @/components/ui/badge, @/components/ui/card, @/components/ui/field, @/components/ui/input, @/components/ui/select<br>exports: default export<br>functions/methods (8): L20 async callback fetcher(url: string); L29 function AgentSubscriptionAnalytics(); L33 callback (inline callback)(); L67 callback (inline callback)([code, label]); L73 callback onChange(event); L77 callback onChange(event); L84 callback (inline callback)({ label, value, icon: Icon }); L96 callback (inline callback)([code, count]) |
+| `components/admin/blog-post-form.tsx` | TSX / React · 41,975 bytes · 1,053 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/components/ui/card, @/components/ui/tabs, @/components/blog/rich-text-editor, @/components/blog/table-of-contents, lucide-react<br>exports: default export<br>functions/methods (89): L42 function BlogPostForm({ initialData }: BlogPostFormProps); L48 callback getInitialCategories(); L55 callback getInitialTags(); L58 callback (inline callback)(t: string); L62 callback getInitialKeywords(); L64 callback (inline callback)(k: string); L109 callback (inline callback)(); L110 async callback fetchCategories(); L124 async callback fetchTags(); L138 async callback fetchKeywords(); L157 callback handleChange(e: React.ChangeEvent<HTMLInputElement \\| HTMLTextAreaElement \\| HTMLSelectElement>); L159 callback (inline callback)(prev); L167 async callback handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, fieldName: string); L171 callback (inline callback)(prev); L185 callback (inline callback)(); L190 callback (inline callback)(prev); L194 callback (inline callback)(prev); L200 callback toggleCategory(categoryName: string); L201 callback (inline callback)(prev); L204 callback (inline callback)(c); L210 callback removeCategory(categoryName: string); L211 callback (inline callback)(prev); L213 callback (inline callback)(c); L217 async callback addNewCategory(); L238 callback (inline callback)(prev); L239 callback (inline callback)(prev); L252 callback toggleTag(tagName: string); L253 callback (inline callback)(prev); L256 callback (inline callback)(t); L262 callback removeTag(tagName: string); L263 callback (inline callback)(prev); L265 callback (inline callback)(t); L269 callback addNewTag(); L275 callback (inline callback)(prev); L280 callback (inline callback)(prev); L289 callback toggleKeyword(keyword: string); L290 callback (inline callback)(prev); L293 callback (inline callback)(k); L299 callback removeKeyword(keyword: string); L300 callback (inline callback)(prev); L302 callback (inline callback)(k); L306 callback addNewKeyword(); L312 callback (inline callback)(prev); L317 callback (inline callback)(prev); L325 async callback handleSubmit(e: React.FormEvent, publishStatus: boolean = true); L358 callback (inline callback)(prev); L361 callback (inline callback)(); L426 callback onClick(); L431 callback (inline callback)(cat); L439 callback onClick(e); L462 callback onChange(e); L463 callback onClick(e); L464 callback onKeyDown(e); L475 callback onClick(e); L498 callback (inline callback)(cat); L502 callback onClick(e); L524 callback onClick(e); L548 callback onClick(); L553 callback (inline callback)(tag); L561 callback onClick(e); L584 callback onChange(e); L585 callback onClick(e); L586 callback onKeyDown(e); L597 callback onClick(e); L620 callback (inline callback)(tag); L624 callback onClick(e); L646 callback onClick(e); L688 callback onChange(e); L699 callback onClick(); L699 callback (inline callback)(prev); L724 callback onChange(e); L735 callback onClick(); L735 callback (inline callback)(prev); L768 callback onChange(content); L768 callback (inline callback)(prev); L844 callback onClick(); L849 callback (inline callback)(keyword); L857 callback onClick(e); L880 callback onChange(e); L881 callback onClick(e); L882 callback onKeyDown(e); L893 callback onClick(e); L916 callback (inline callback)(keyword); L920 callback onClick(e); L942 callback onClick(e); L999 callback onChange(e); L1010 callback onClick(); L1010 callback (inline callback)(prev); L1046 callback onClick(e) |
+| `components/admin/blog-posts-list.tsx` | TSX / React · 11,043 bytes · 285 lines | Reusable UI or feature component<br>imports: react, next/link, next/image, @/components/ui/button, @/components/ui/table, lucide-react, @/components/ui/input<br>exports: default export<br>functions/methods (14): L25 function BlogPostsList(); L33 async callback (inline callback)(); L42 callback (inline callback)(); L57 callback (inline callback)(); L61 callback (inline callback)(); L66 callback (inline callback)(post); L77 async callback handleDelete(id: string); L93 callback (inline callback)(prev); L93 callback (inline callback)(post); L94 callback (inline callback)(prev); L94 callback (inline callback)(post); L132 callback onChange(e); L189 callback (inline callback)(post); L262 callback onClick() |
+| `components/admin/buyer-messages-client.tsx` | TSX / React · 17,960 bytes · 536 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/components/ui/select, @/lib/utils<br>exports: default export<br>functions/methods (34): L86 function formatDate(d: string); L94 function formatTime(d: string); L100 function StatRow({ stats }: { stats: Stats }); L108 callback (inline callback)(s); L120 function AdminThreadPanel({ thread, onUpdate, }: { thread: Thread onUpdate: (updated: Thread) => void }); L133 callback (inline callback)(); L137 async callback patch(payload: { reply?: string; status?: string }); L148 async callback handleSend(); L163 async callback handleClose(); L176 async callback handleReopen(); L189 callback handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>); L260 callback (inline callback)(msg); L293 callback onChange(e); L321 function AdminBuyerMessagesClient(); L332 async callback fetchThreads(pageNum = 1, status = "all", q = ""); L348 callback (inline callback)(t); L358 callback (inline callback)(); L364 callback (inline callback)(); L365 callback (inline callback)(); L366 callback (inline callback)(); L370 callback handleUpdate(updated: Thread); L371 callback (inline callback)(prev); L371 callback (inline callback)(t); L387 callback onChange(e); L391 callback onValueChange(v); L403 callback onClick(); L416 callback onClick(); L440 callback (inline callback)(t); L446 callback onClick(); L488 callback onClick(); L488 callback (inline callback)(p); L499 callback onClick(); L499 callback (inline callback)(p); L512 callback onClick() |
+| `components/admin/contacts-list.tsx` | TSX / React · 2,376 bytes · 74 lines | Reusable UI or feature component<br>imports: react, @/components/ui/table<br>exports: default export<br>functions/methods (4): L16 function ContactsList(); L20 callback (inline callback)(); L21 async callback fetchContacts(); L59 callback (inline callback)(contact) |
+| `components/admin/import-export-dialog.tsx` | TSX / React · 17,034 bytes · 437 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/card, lucide-react<br>exports: ImportExportDialog<br>functions/methods (17): L39 function ImportExportDialog({ entityType, onImportSuccess, }: { entityType: string; onImportSuccess?: () => void }); L51 async callback handleFileSelect(e: React.ChangeEvent<HTMLInputElement>); L79 async callback handleImport(); L111 callback handleCloseAll(); L120 async callback handleExport(format: "csv" \\| "xlsx"); L136 async callback handleDownloadSample(format: "csv" \\| "xlsx"); L152 callback getConfigTypeLabel(type: string); L166 callback onClick(); L170 callback onClick(); L174 callback onClick(); L210 callback onClick(); L219 callback onClick(); L288 callback (inline callback)([field, accuracy]); L318 callback (inline callback)(error, idx); L378 callback (inline callback)([type, names]); L384 callback (inline callback)(name); L411 callback (inline callback)(error, idx) |
+| `components/admin/leads-list.tsx` | TSX / React · 29,462 bytes · 757 lines | Reusable UI or feature component<br>imports: react, @/components/ui/table, @/components/ui/button, @/components/ui/input, @/components/ui/select, @/components/ui/dialog, @/components/ui/textarea, @/components/ui/badge, lucide-react, @/components/ui/dropdown-menu, @/lib/models<br>exports: default export<br>functions/methods (32): L93 function AdminLeadsList(); L118 async callback (inline callback)(); L145 async callback (inline callback)(); L150 callback (inline callback)(u: Associate & { user_type: string }); L157 callback (inline callback)(); L162 async callback handleStatusChange(leadId: string, newStatus: LeadStatus); L178 async callback handlePriorityChange(leadId: string, newPriority: LeadPriority); L194 async callback handleAssignLead(); L218 async callback handleAddNote(); L245 async callback handleDeleteLead(leadId: string); L261 callback formatDate(date: string \\| Date); L269 callback formatTime(date: string \\| Date); L320 callback onChange(e); L328 callback onValueChange(v); L342 callback onValueChange(v); L358 callback onClick(); L366 callback onClick(); L393 callback (inline callback)(lead); L432 callback onValueChange(v); L449 callback onValueChange(v); L479 callback onClick(); L491 callback onClick(); L506 callback onClick(); L536 callback onClick(); L562 callback onClick(); L562 callback (inline callback)(p); L573 callback onClick(); L573 callback (inline callback)(p); L608 callback (inline callback)(associate); L617 callback onClick(); L639 callback (inline callback)(note, i); L657 callback onChange(e) |
+| `components/admin/property-filters.tsx` | TSX / React · 15,393 bytes · 393 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/input, @/components/ui/select, lucide-react, @/lib/utils<br>exports: PropertyFiltersProps, PropertyFilters<br>functions/methods (28): L66 function PropertyFilters({ onChange, initial = {} }: PropertyFiltersProps); L73 callback (inline callback)([key, value]); L76 callback (inline callback)(name: string, value: string); L85 callback handleInputChange(e: React.ChangeEvent<HTMLInputElement>); L89 callback clearFilters(); L94 callback clearSingleFilter(key: string); L119 callback onFocus(); L120 callback onBlur(); L124 callback onClick(); L136 callback onValueChange(value); L144 callback (inline callback)(type); L154 callback onValueChange(value); L162 callback (inline callback)(status); L177 callback onClick(); L213 callback onValueChange(value); L220 callback (inline callback)(type); L237 callback onValueChange(value); L244 callback (inline callback)(option); L294 callback onValueChange(value); L297 callback (inline callback)(); L305 callback (inline callback)(range); L361 callback (inline callback)([, value]); L361 callback (inline callback)([key, value]); L363 callback (inline callback)(t); L364 callback (inline callback)(s); L365 callback (inline callback)(l); L366 callback (inline callback)(o); L373 callback onClick() |
+| `components/admin/property-review-card.tsx` | TSX / React · 11,437 bytes · 289 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/components/ui/button, @/components/ui/textarea, @/components/ui/dialog, @/lib/models, @/lib/utils<br>exports: default export<br>functions/methods (10): L34 function PropertyReviewCard({ property, onReviewed, }: { property: any onReviewed: (id: string, status: "approved" \\| "rejected") => void }); L47 callback (inline callback)(d); L50 async callback submitReview(action: "approve" \\| "reject", notes?: string); L180 callback (inline callback)(d); L221 callback onClick(); L230 callback onClick(); L245 callback onClick(); L267 callback onChange(e); L273 callback onClick(); L278 callback onClick() |
+| `components/admin/quotes-list.tsx` | TSX / React · 2,937 bytes · 89 lines | Reusable UI or feature component<br>imports: react, @/components/ui/table<br>exports: default export<br>functions/methods (4): L17 function QuotesList(); L21 callback (inline callback)(); L22 async callback fetchQuotes(); L61 callback (inline callback)(quote) |
+| `components/admin/section-property-editor.tsx` | TSX / React · 15,483 bytes · 419 lines | Reusable UI or feature component<br>imports: @/components/ui/button, @/components/ui/input, react, lucide-react, @/lib/utils, @/hooks/use-toast<br>exports: default export<br>functions/methods (16): L34 function SectionPropertyEditor({ sectionId }: Props); L43 callback (inline callback)(); L44 async callback loadData(); L104 async callback removeProperty(propertyId: string); L117 callback (inline callback)(p); L143 async callback addProperty(propertyId: string); L237 callback (inline callback)(p); L239 callback (inline callback)(p); L279 callback (inline callback)(prop, index); L295 callback onError(e); L309 callback onClick(); L339 callback onChange(e); L353 callback onClick(); L361 callback (inline callback)(prop); L379 callback onError(e); L393 callback onClick() |
+| `components/admin/showcase-management-page.tsx` | TSX / React · 8,587 bytes · 56 lines | Reusable UI or feature component<br>imports: swr, react, lucide-react, sonner, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/checkbox, @/components/ui/field, @/components/ui/input<br>exports: default export<br>functions/methods (18): L15 async callback fetcher(url: string); L17 function ShowcaseManagementPage(); L22 callback (inline callback)(); L27 async callback act(payload: Record<string, unknown>); L40 callback creditAction(record: any, action: "grant" \\| "deduct"); L49 callback onClick(); L51 callback onChange(event); L51 callback onCheckedChange(checked); L51 callback onClick(); L52 callback (inline callback)(record); L52 callback onClick(); L52 callback onClick(); L52 callback onClick(); L52 callback onClick(); L53 callback (inline callback)(associate); L53 callback onClick(); L53 callback onClick(); L54 callback (inline callback)(transaction) |
+| `components/admin/subscription-plan-management-page.tsx` | TSX / React · 23,649 bytes · 402 lines | Reusable UI or feature component<br>imports: react, swr, lucide-react, sonner, @/components/ui/badge, @/components/ui/button, @/components/ui/checkbox, @/components/ui/card, @/components/ui/dialog, @/components/ui/input, @/components/ui/field, @/components/ui/select, … (13 total)<br>exports: default export<br>functions/methods (43): L46 async callback fetcher(url: string); L53 callback blankForm(); L78 function formatPrice(plan: Plan); L84 function formatBillingCycle(cycle: Plan["billing_cycle"]); L93 function SubscriptionPlanManagementPage(); L100 callback (inline callback)(code); L100 callback (inline callback)(plan); L102 callback startCreate(); L115 callback startEdit(plan: Plan); L142 callback updateField(key: K, value: PlanForm[K]); L143 callback (inline callback)(current); L146 async callback initializeDefaults(); L161 async callback savePlan(event: React.FormEvent<HTMLFormElement>); L176 callback (inline callback)(benefit); L195 async callback togglePlan(plan: Plan); L218 callback onClick(); L225 callback (inline callback)(item); L228 callback (inline callback)(plan); L252 callback (inline callback)(benefit); L256 callback onClick(); L257 callback onClick(); L286 callback onValueChange(value); L286 callback (inline callback)(current); L297 callback (inline callback)(code); L303 callback onChange(event); L308 callback onChange(event); L313 callback onValueChange(value); L322 callback onChange(event); L326 callback onChange(event); L330 callback onChange(event); L336 callback onCheckedChange(checked); L341 callback onChange(event); L345 callback onChange(event); L349 callback onChange(event); L352 callback onCheckedChange(checked); L357 callback onChange(event); L362 callback onChange(event); L367 callback onValueChange(value); L374 callback onChange(event); L380 callback onCheckedChange(checked); L384 callback onCheckedChange(checked); L388 callback onCheckedChange(checked); L393 callback onClick() |
+| `components/admin/wordpress-blog-editor.tsx` | TSX / React · 96,832 bytes · 2,470 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/lib/utils, @/components/blog/block-editor, @tiptap/core, lucide-react<br>exports: default export<br>functions/methods (154): L103 function CollapsiblePanel({ title, icon: Icon, children, defaultOpen = false }: { title: string icon: React.ElementType children: React.ReactNode defaultOpen?: boolean }); L120 callback onClick(); L143 function SEOScore({ score, label }: { score: number; label: string }); L144 callback getScoreColor(s: number); L164 function GooglePreview({ title, slug, description, siteUrl = "land2land.com" }: { title: string slug: string description: string siteUrl?: string }); L194 function extractExcerptFromContent(htmlContent: string, maxLength = 200); L209 callback (inline callback)(p); L217 function generateBlogSchema({ title, content, author, slug, cover_image, categories, tags, faqs, datePublished, dateModified, siteUrl = "https://land2land.com" }: { title: string content: string author: string slug: string cover_image: string categories: string[] tags: string[] faqs: FAQItem[] datePublished?: string dateModified?: string siteUrl?: string }); L251 callback (inline callback)(w); L295 callback (inline callback)(faq); L300 callback (inline callback)(faq); L351 function SchemaPreviewModal({ isOpen, onClose, schemas }: { isOpen: boolean onClose: () => void schemas: object[] }); L366 async callback handleCopy(); L370 callback (inline callback)(); L410 callback (inline callback)(schema, index); L439 function FAQSection({ faqs, onAddFaq, onUpdateFaq, onRemoveFaq }: { faqs: FAQItem[] onAddFaq: () => void onUpdateFaq: (id: string, field: "question" \\| "answer", value: string) => void onRemoveFaq: (id: string) => void }); L480 callback (inline callback)(faq, index); L497 callback onChange(e); L508 callback onChange(e); L518 callback onClick(); L542 function BlockSettingsPanel({ blockType, blockPos, onClose, editor }: { blockType: string \\| null blockPos: number \\| null onClose: () => void editor: Editor \\| null }); L559 callback getBlockIcon(); L577 callback handleImagePercentSize(percent: string); L602 callback handleImagePixelSize(px: number); L627 callback handleCustomSize(); L656 callback handleAltTextChange(value: string); L704 callback onClick(); L711 callback onClick(); L718 callback onClick(); L738 callback (inline callback)(size); L742 callback onClick(); L755 callback (inline callback)(px); L759 callback onClick(); L776 callback onChange(e); L783 callback onChange(e); L805 callback onChange(e); L820 callback (inline callback)(color); L824 callback onClick(); L837 callback onClick(); L848 callback (inline callback)(color); L852 callback onClick(); L893 function WordPressBlogEditor({ initialData }: WordPressBlogEditorProps); L907 callback getInitialCategories(); L927 callback (inline callback)(t); L928 callback (inline callback)(k); L955 callback (inline callback)(title: string); L963 callback (inline callback)(); L991 callback (inline callback)(); L996 callback (inline callback)(t); L1002 callback (inline callback)(k); L1009 callback (inline callback)(); L1010 async callback fetchCategories(); L1027 callback (inline callback)(); L1032 async callback (inline callback)(); L1063 callback (inline callback)(); L1068 callback handleChange(e: React.ChangeEvent<HTMLInputElement \\| HTMLTextAreaElement>); L1070 callback (inline callback)(prev); L1084 async callback handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, fieldName: string); L1088 callback (inline callback)(prev); L1102 callback (inline callback)(); L1107 callback (inline callback)(prev); L1111 callback (inline callback)(prev); L1116 callback toggleCategory(categoryName: string); L1117 callback (inline callback)(prev); L1120 callback (inline callback)(c); L1126 async callback addNewCategory(); L1137 callback (inline callback)(prev); L1138 callback (inline callback)(prev); L1152 callback toggleTag(tagName: string); L1153 callback (inline callback)(prev); L1156 callback (inline callback)(t); L1163 callback addNewTag(); L1168 callback (inline callback)(prev); L1173 callback (inline callback)(prev); L1180 callback toggleKeyword(keywordName: string); L1181 callback (inline callback)(prev); L1184 callback (inline callback)(k); L1191 callback addNewKeyword(); L1196 callback (inline callback)(prev); L1201 callback (inline callback)(prev); L1207 async callback handleSubmit(publishStatus: boolean = true); L1260 callback (inline callback)(prev); L1262 callback (inline callback)(); L1273 callback handlePreview(); L1280 callback handleAddFaq(); L1286 callback (inline callback)(prev); L1292 callback handleUpdateFaq(id: string, field: "question" \\| "answer", value: string); L1293 callback (inline callback)(prev); L1295 callback (inline callback)(faq); L1301 callback handleRemoveFaq(id: string); L1302 callback (inline callback)(prev); L1304 callback (inline callback)(faq); L1331 callback onClick(); L1361 callback onClick(); L1384 callback onClick(); L1402 callback onClick(); L1461 callback onChange(content); L1461 callback (inline callback)(prev); L1463 callback onBlockSelect(blockType, blockPos); L1470 callback onEditorReady(editor); L1493 callback onClick(); L1508 callback onClick(); L1526 callback onClick(); L1549 callback onClick(); L1594 callback onChange(e); L1596 callback onKeyDown(e); L1619 callback (inline callback)(cat); L1627 callback onClick(); L1649 callback (inline callback)(cat); L1653 callback onClick(); L1675 callback onChange(e); L1677 callback onKeyDown(e); L1700 callback (inline callback)(tag); L1708 callback onClick(); L1722 callback (inline callback)(tag); L1726 callback onClick(); L1757 callback onClick(); L1757 callback (inline callback)(prev); L1767 callback onChange(e); L1800 callback onClick(); L1800 callback (inline callback)(prev); L1810 callback onChange(e); L1849 callback onChange(e); L1857 callback (inline callback)(prev); L1859 callback onKeyDown(e); L1870 callback (inline callback)(prev); L1872 callback (inline callback)(); L1878 callback onPaste(e); L1887 callback (inline callback)(prev); L1897 callback onClick(); L1899 callback (inline callback)(prev); L1920 callback onClose(); L1983 callback (inline callback)(schema, idx); L1996 callback onClick(); L2077 callback onChange(e); L2079 callback onKeyDown(e); L2102 callback (inline callback)(keyword); L2110 callback onClick(); L2124 callback (inline callback)(keyword); L2128 callback onClick(); L2176 callback onChange(e); L2187 callback onClick(); L2187 callback (inline callback)(prev); L2226 callback (inline callback)(item, idx); L2252 callback (inline callback)(); L2271 callback (inline callback)(h); L2272 callback (inline callback)(h); L2273 callback (inline callback)(h); L2282 callback (inline callback)(heading, idx); L2317 callback (inline callback)(); L2352 callback (inline callback)(img, idx); L2394 callback (inline callback)(); L2405 callback (inline callback)(w); L2465 callback onClose() |
+| `components/agent/agent-dashboard-nav.tsx` | TSX / React · 2,137 bytes · 59 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (4): L8 function AssociateDashboardNav(); L12 async callback handleLogout(); L17 callback isActive(href: string); L31 callback (inline callback)(item) |
+| `components/agent/leads-list.tsx` | TSX / React · 25,154 bytes · 638 lines | Reusable UI or feature component<br>imports: react, @/components/ui/table, @/components/ui/button, @/components/ui/input, @/components/ui/select, @/components/ui/dialog, @/components/ui/textarea, @/components/ui/badge, @/components/ui/card, lucide-react, @/lib/models<br>exports: default export<br>functions/methods (21): L82 function AssociateLeadsList(); L101 async callback (inline callback)(); L127 callback (inline callback)(); L131 async callback handleStatusChange(leadId: string, newStatus: LeadStatus); L150 async callback handleAddNote(); L177 callback formatDate(date: string \\| Date); L185 callback formatTime(date: string \\| Date); L268 callback onChange(e); L276 callback onValueChange(v); L290 callback onValueChange(v); L302 callback onClick(); L332 callback (inline callback)(lead); L369 callback onValueChange(v); L422 callback onClick(); L434 callback onClick(); L462 callback onClick(); L462 callback (inline callback)(p); L473 callback onClick(); L473 callback (inline callback)(p); L494 callback (inline callback)(note, i); L512 callback onChange(e) |
+| `components/agreements/agreement-layout.tsx` | TSX / React · 3,323 bytes · 108 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button<br>exports: AgreementLayout<br>functions/methods (3): L15 function AgreementLayout({ title, effectiveDate, lastUpdated, children, documentId, }: AgreementLayoutProps); L22 callback handlePrint(); L26 callback handleDownload() |
+| `components/associate/agent-subscription-page.tsx` | TSX / React · 17,202 bytes · 266 lines | Reusable UI or feature component<br>imports: next/link, react, swr, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/progress<br>exports: default export<br>functions/methods (19): L23 async callback fetcher(url: string); L30 function dateLabel(value?: string \\| null); L36 function formatPrice(amount: number \\| null, currency = "INR", cycle?: string \\| null); L58 function loadRazorpayCheckout(); L60 callback (inline callback)(resolve, reject); L66 callback (inline callback)(); L67 callback (inline callback)(); L72 function AgentSubscriptionPage(); L77 async function startCheckout(planCode: string); L100 async callback handler(paymentResponse: RazorpayCheckoutResponse); L118 callback ondismiss(); L120 callback (inline callback)(event); L131 callback (inline callback)(item); L204 callback (inline callback)(plan); L216 callback (inline callback)(benefit); L221 callback onClick(); L250 function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: number; detail: string }); L254 function HistoryList({ title, rows, empty }: { title: string; rows: Array<Record<string, any>>; empty: string }); L258 callback (inline callback)(row, index) |
+| `components/associate/agent-subscription-summary-card.tsx` | TSX / React · 3,194 bytes · 59 lines | Reusable UI or feature component<br>imports: next/link, swr, lucide-react, @/components/ui/badge, @/components/ui/button, @/components/ui/card, @/components/ui/progress<br>exports: default export<br>functions/methods (2): L16 async callback fetcher(url: string); L23 function AgentSubscriptionSummaryCard() |
+| `components/associate/associate-dashboard-nav.tsx` | TSX / React · 2,490 bytes · 64 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (4): L8 function AssociateDashboardNav(); L12 async callback handleLogout(); L17 callback isActive(href: string); L36 callback (inline callback)(item) |
+| `components/associate/digital-showcases-panel.tsx` | TSX / React · 7,534 bytes · 74 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, swr, lucide-react, sonner, @/components/ui/button, @/components/ui/badge<br>exports: DigitalShowcasesPanel<br>functions/methods (12): L14 async callback fetcher(url: string); L16 function DigitalShowcasesPanel({ listings }: { listings: Listing[] }); L19 callback (inline callback)(record); L20 callback (inline callback)(listing); L26 async callback create(listingId: string); L38 async callback copyLink(slug: string); L60 callback (inline callback)(showcase); L61 callback (inline callback)(item); L65 callback onClick(); L70 callback (inline callback)(listing); L70 callback (inline callback)(item); L70 callback onClick() |
+| `components/associate/leads-list.tsx` | TSX / React · 22,311 bytes · 576 lines | Reusable UI or feature component<br>imports: react, @/components/ui/table, @/components/ui/button, @/components/ui/input, @/components/ui/select, @/components/ui/dialog, @/components/ui/textarea, @/components/ui/badge, @/components/ui/card, lucide-react, @/lib/models<br>exports: default export<br>functions/methods (21): L81 function AssociateLeadsList(); L100 async callback (inline callback)(); L126 callback (inline callback)(); L130 async callback handleStatusChange(leadId: string, newStatus: LeadStatus); L149 async callback handleAddNote(); L175 callback formatDate(date: string \\| Date); L183 callback formatTime(date: string \\| Date); L266 callback onChange(e); L274 callback onValueChange(v); L288 callback onValueChange(v); L300 callback onClick(); L330 callback (inline callback)(lead); L367 callback onValueChange(v); L420 callback onClick(); L432 callback onClick(); L460 callback onClick(); L460 callback (inline callback)(p); L471 callback onClick(); L471 callback (inline callback)(p); L492 callback (inline callback)(note, i); L510 callback onChange(e) |
+| `components/associate/welcome-benefit-dialog.tsx` | TSX / React · 3,175 bytes · 79 lines | Reusable UI or feature component<br>imports: next/navigation, @/components/ui/button, @/components/ui/dialog<br>exports: WelcomeBenefitDialog<br>functions/methods (2): L21 function WelcomeBenefitDialog({ open, onOpenChange, awarded = false, amount = 5 }: WelcomeBenefitDialogProps); L68 callback onClick() |
+| `components/auth/apple-sign-in-button.tsx` | TSX / React · 3,220 bytes · 85 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button<br>exports: default export<br>functions/methods (3): L13 function AppleSignInButton({ mode, userType = "customer", disabled = false, onError }: AppleSignInButtonProps); L16 callback handleAppleSignIn(); L29 async callback callback(result) |
+| `components/auth/google-sign-in-button.tsx` | TSX / React · 4,819 bytes · 137 lines | Reusable UI or feature component<br>imports: react, next/navigation, firebase/auth, @/lib/firebase, @/components/ui/button<br>exports: default export<br>functions/methods (2): L16 function GoogleSignInButton({ mode = "login", userType = "customer", onSuccess, onError, }: GoogleSignInButtonProps); L46 async callback handleGoogleSignIn() |
+| `components/auth/list-land-promo.tsx` | TSX / React · 4,668 bytes · 110 lines | Reusable UI or feature component<br>imports: next/link, @/components/sections/youtube-facade, lucide-react<br>exports: default export<br>functions/methods (3): L29 function ListLandPromo(); L70 callback (inline callback)(step, index); L92 callback (inline callback)(stat) |
+| `components/blog/block-editor/editor-canvas.tsx` | TSX / React · 38,185 bytes · 1,037 lines | Reusable UI or feature component<br>imports: @tiptap/react, @tiptap/pm/state, @tiptap/starter-kit, @tiptap/extension-placeholder, @tiptap/extension-image, @tiptap/extension-link, @tiptap/extension-text-align, @tiptap/extension-underline, @tiptap/extension-table, @tiptap/extension-table-row, @tiptap/extension-table-cell, @tiptap/extension-table-header, … (19 total)<br>exports: EditorCanvas<br>functions/methods (74): L12 method addAttributes(); L17 callback parseHTML(element); L18 callback renderHTML(attributes); L80 function TableSizePicker({ onSelect, onClose }: { onSelect: (rows: number, cols: number) => void onClose: () => void }); L101 callback onMouseLeave(); L103 callback (inline callback)(_, rowIdx); L104 callback (inline callback)(_, colIdx); L114 callback onMouseEnter(); L115 callback onClick(); L127 callback onClick(); L143 function EditorCanvas({ content, onChange, placeholder = "Start writing or type '/' to insert a block...", className, onBlockSelect, onEditorReady }: EditorCanvasProps); L214 callback placeholder({ node }); L245 callback onUpdate({ editor }); L248 callback onSelectionUpdate({ editor }); L292 callback (inline callback)(prev); L316 callback handleClick(view, pos, event); L346 callback handleKeyDown(view, event); L421 callback (inline callback)(prev); L426 callback (inline callback)(prev); L451 callback (inline callback)(prev); L455 callback (inline callback)(prev); L503 callback (inline callback)(query: string); L507 callback (inline callback)(b); L510 callback (inline callback)(k); L515 async callback (inline callback)(file: File); L538 callback (inline callback)(); L539 callback handleDrop(e: DragEvent); L550 callback (inline callback)(e); L552 callback (inline callback)(); L560 callback (inline callback)(); L567 callback (inline callback)(); L568 callback handleClick(); L576 callback (inline callback)(); L580 callback (inline callback)(); L581 callback handleClick(e: MouseEvent); L590 callback (inline callback)(); L593 callback (inline callback)(type: string, tableRows?: number, tableCols?: number); L652 callback (inline callback)(e); L674 callback onClick(); L683 callback onClick(); L703 callback onChange(e); L728 callback onClick(); L736 callback onClick(); L744 callback onClick(); L752 callback onClick(); L764 callback onClick(); L772 callback onClick(); L780 callback onClick(); L788 callback onClick(); L800 callback onClick(); L808 callback onClick(); L816 callback onClick(); L824 callback onClick(); L836 callback onClick(); L853 callback onClick(); L863 callback ref(el); L864 callback onClick(); L864 callback (inline callback)(v); L874 callback onSelect(rows, cols); L877 callback onClose(); L884 callback onClick(); L896 callback onClick(); L904 callback onClick(); L912 callback onClick(); L920 callback onClick(); L949 callback onMouseDown(e); L960 callback onClick(); L972 callback (inline callback)(block, idx); L978 callback onMouseDown(e); L983 callback onMouseEnter(); L998 callback onSelect(rows, cols); L999 callback onClose(); L1008 callback onMouseDown(e); L1013 callback onMouseEnter() |
+| `components/blog/block-editor/floating-toolbar.tsx` | TSX / React · 9,861 bytes · 303 lines | Reusable UI or feature component<br>imports: @tiptap/core, @/lib/utils, lucide-react, react<br>exports: FloatingToolbar<br>functions/methods (23): L28 function FloatingToolbar({ editor, position, blockType }: FloatingToolbarProps); L36 callback (inline callback)(); L37 callback handleClickOutside(e: MouseEvent); L43 callback (inline callback)(); L57 callback getImagePos(); L66 callback handleImageSize(width: string); L76 callback handleImagePixelSize(widthPx: number); L86 callback handleCustomSizeApply(); L121 callback onClick(); L133 callback (inline callback)(opt); L137 callback onClick(); L150 callback (inline callback)(px); L154 callback onClick(); L170 callback onChange(e); L177 callback onClick(); L189 callback onChange(e); L212 callback onClick(); L232 callback onClick(); L243 callback onClick(); L254 callback onClick(); L265 callback onClick(); L280 callback onClick(); L292 callback onClick() |
+| `components/blog/block-editor/index.tsx` | TSX / React · 169 bytes · 5 lines | Reusable UI or feature component<br>exports: EditorCanvas, FloatingToolbar, SidebarInspector |
+| `components/blog/block-editor/sidebar-inspector.tsx` | TSX / React · 24,490 bytes · 678 lines | Reusable UI or feature component<br>imports: @tiptap/core, @/lib/utils, react, lucide-react<br>exports: SidebarInspector<br>functions/methods (38): L36 function CollapsibleSection({ title, icon: Icon, children, defaultOpen = true }: { title: string icon: React.ElementType children: React.ReactNode defaultOpen?: boolean }); L53 callback onClick(); L76 function ColorPicker({ label, value, onChange }: { label: string value: string onChange: (color: string) => void }); L98 callback onChange(e); L104 callback onChange(e); L110 callback (inline callback)(color); L114 callback onClick(); L128 function FontSizeSelector({ value, onChange }: { value: string onChange: (size: string) => void }); L150 callback onChange(e); L153 callback (inline callback)(size); L163 function SidebarInspector({ editor, activeBlock, onClose }: SidebarInspectorProps); L166 callback getBlockName(); L184 callback renderBlockSettings(); L201 callback onChange(size); L214 callback (inline callback)(align); L218 callback onClick(); L257 callback onChange(color); L262 callback onChange(color); L301 callback getImagePos(); L309 callback (inline callback)(node, pos); L317 callback handleImageSizeChange(width: string, height: string); L334 callback handlePresetSize(width: number); L343 callback handlePercentSize(percent: string); L361 callback onChange(e); L378 callback (inline callback)(size); L382 callback onClick(); L395 callback (inline callback)(size); L399 callback onClick(); L419 callback onBlur(e); L420 callback onKeyDown(e); L435 callback onBlur(e); L436 callback onKeyDown(e); L501 callback onClick(); L508 callback onClick(); L515 callback onClick(); L522 callback onClick(); L592 callback onClick(); L604 callback onClick() |
+| `components/blog/blog-grid.tsx` | TSX / React · 3,312 bytes · 97 lines | Reusable UI or feature component<br>imports: react, next/link, next/image, @/components/ui/card<br>exports: default export<br>functions/methods (4): L21 function BlogGrid(); L25 callback (inline callback)(); L26 async callback fetchPosts(); L57 callback (inline callback)(post) |
+| `components/blog/editor-toolbar.tsx` | TSX / React · 19,037 bytes · 606 lines | Reusable UI or feature component<br>imports: react, @tiptap/core, @/components/ui/toggle, @/components/ui/button, @/components/ui/separator, @/components/ui/input, @/components/ui/label, @/components/ui/tooltip, @/components/ui/popover, @/components/ui/dropdown-menu, lucide-react<br>exports: EditorToolbar<br>functions/methods (48): L63 function ToggleButton({ tooltip, pressed, onToggle, disabled, children }: ToggleButtonProps); L90 function ActionButton({ tooltip, onClick, disabled, children }: ActionButtonProps); L111 function ToolbarSeparator(); L117 function LinkPopover({ editor }: { editor: Editor }); L122 callback handleOpen(isOpen: boolean); L127 callback (inline callback)(); L135 callback (inline callback)(); L163 callback onChange(e); L164 callback onKeyDown(e); L191 function ImagePopover({ editor }: { editor: Editor }); L197 callback (inline callback)(); L206 async callback (inline callback)(e: React.ChangeEvent<HTMLInputElement>); L259 callback onChange(e); L260 callback onKeyDown(e); L280 callback onChange(e); L314 function TableMenu({ editor }: { editor: Editor }); L332 callback onClick(); L341 callback onClick(); L347 callback onClick(); L353 callback onClick(); L360 callback onClick(); L366 callback onClick(); L372 callback onClick(); L379 callback onClick(); L393 function ColorPickerButton({ editor }: { editor: Editor }); L411 callback onChange(e); L423 function EditorToolbar({ editor }: { editor: Editor }); L429 callback onClick(); L436 callback onClick(); L448 callback onToggle(); L455 callback onToggle(); L462 callback onToggle(); L469 callback onToggle(); L476 callback onToggle(); L488 callback onToggle(); L495 callback onToggle(); L502 callback onToggle(); L509 callback onToggle(); L520 callback onToggle(); L527 callback onToggle(); L534 callback onToggle(); L541 callback onToggle(); L552 callback onToggle(); L559 callback onToggle(); L566 callback onToggle(); L573 callback onToggle(); L583 callback onClick(); L600 callback onClick() |
+| `components/blog/rich-text-editor.tsx` | TSX / React · 3,501 bytes · 108 lines | Reusable UI or feature component<br>imports: @tiptap/react, @tiptap/starter-kit, @tiptap/extension-image, @tiptap/extension-link, @tiptap/extension-placeholder, @tiptap/extension-text-align, @tiptap/extension-underline, @tiptap/extension-text-style, @tiptap/extension-color, @tiptap/extension-table, @tiptap/extension-table-row, @tiptap/extension-table-cell, … (14 total)<br>exports: default export<br>functions/methods (2): L24 function RichTextEditor({ content, onChange, placeholder }: RichTextEditorProps); L75 callback onUpdate({ editor }) |
+| `components/blog/table-of-contents.tsx` | TSX / React · 2,673 bytes · 88 lines | Reusable UI or feature component<br>imports: react, @/components/ui/card<br>exports: default export<br>functions/methods (7): L16 function TableOfContents({ content }: TableOfContentsProps); L19 callback (inline callback)(); L26 callback (inline callback)(heading, index); L62 callback (inline callback)(item); L79 callback (inline callback)(t); L80 callback (inline callback)(t); L81 callback (inline callback)(t) |
+| `components/dashboard/dashboard-bottom-nav.tsx` | TSX / React · 7,323 bytes · 220 lines | Reusable UI or feature component<br>imports: next/link, react, next/navigation, lucide-react<br>exports: default export<br>functions/methods (14): L40 function getNavItems(userRole: UserRole); L80 function getMoreItems(userRole: UserRole); L108 function DashboardBottomNav({ userRole }: DashboardBottomNavProps); L115 callback (inline callback)(); L117 callback dismissOutside(event: PointerEvent); L120 callback dismissEscape(event: KeyboardEvent); L125 callback (inline callback)(); L133 callback isActive(href: string); L135 callback (inline callback)(item); L160 callback (inline callback)({ label, href, icon: Icon }); L165 callback onClick(); L177 callback (inline callback)(item); L210 callback onClick(); L210 callback (inline callback)(open) |
+| `components/dashboard/dashboard-header.tsx` | TSX / React · 6,128 bytes · 178 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, @/components/ui/button, @/components/ui/avatar, @/components/ui/dropdown-menu, lucide-react, @/components/mobile/median-notification-center<br>exports: default export<br>functions/methods (8): L22 function DashboardHeader({ userName, userRole }: DashboardHeaderProps); L25 async callback handleLogout(); L30 callback getInitials(name: string); L33 callback (inline callback)(n); L39 callback getRoleBadgeColor(); L52 callback getDashboardPath(); L68 callback getProfilePath(); L84 callback getSettingsPath() |
+| `components/dashboard/dashboard-layout-wrapper.tsx` | TSX / React · 2,300 bytes · 70 lines | Reusable UI or feature component<br>imports: react, ./dashboard-header, ./unified-sidebar, ./dashboard-bottom-nav, @/components/layout/page-transition, @/components/ui/toaster, @/components/ui/sonner<br>exports: default export<br>functions/methods (5): L20 function DashboardLayoutWrapper({ children, userRole, userName, }: DashboardLayoutWrapperProps); L28 callback (inline callback)(); L29 callback (inline callback)(mutations); L30 callback (inline callback)(mutation); L44 callback (inline callback)() |
+| `components/dashboard/dashboard-nav.tsx` | TSX / React · 2,616 bytes · 83 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, @/components/ui/button<br>exports: default export<br>functions/methods (3): L11 function DashboardNav({ role }: DashboardNavProps); L15 async callback handleLogout(); L20 callback isActive(href: string) |
+| `components/dashboard/dashboard-sidebar.tsx` | TSX / React · 4,004 bytes · 117 lines | Reusable UI or feature component<br>imports: next/link, next/navigation, react, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (6): L27 function DashboardSidebar({ userRole, userName }: DashboardSidebarProps); L32 async callback handleLogout(); L37 callback isActive(href: string); L63 callback onClick(); L85 callback (inline callback)(item); L91 callback onClick() |
+| `components/dashboard/page-header.tsx` | TSX / React · 1,415 bytes · 58 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (2): L17 function PageHeader({ title, description, showBackButton = false, backHref, actions, }: PageHeaderProps); L26 callback handleBack() |
+| `components/dashboard/unified-sidebar.tsx` | TSX / React · 10,272 bytes · 302 lines | Reusable UI or feature component<br>imports: react, next/link, next/navigation, @/components/ui/button, @/lib/utils, lucide-react<br>exports: default export<br>functions/methods (13): L61 callback getNavConfig(role: UserRole); L176 function UnifiedSidebar({ userRole }: UnifiedSidebarProps); L184 callback isActive(href: string); L186 callback toggleSection(title: string); L187 callback (inline callback)(prev); L193 callback SidebarContent(); L201 callback onClick(); L215 callback (inline callback)(section); L220 callback onClick(); L239 callback (inline callback)(item); L246 callback onClick(); L275 callback onClick(); L285 callback onClick() |
+| `components/debug/LinkValidatorDebug.tsx` | TSX / React · 2,177 bytes · 69 lines | Reusable UI or feature component<br>imports: @/lib/link-validator, react<br>exports: LinkValidatorDebug<br>functions/methods (3): L19 function LinkValidatorDebug({ links, showInProduction = false }: LinkValidatorDebugProps); L23 callback (inline callback)(); L55 callback (inline callback)(link, idx) |
+| `components/forms/admin-login-form.tsx` | TSX / React · 2,853 bytes · 95 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input<br>exports: default export<br>functions/methods (4): L9 function AdminLoginForm(); L15 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L17 callback (inline callback)(prev); L20 async callback handleSubmit(e: React.FormEvent) |
+| `components/forms/admin-register-form.tsx` | TSX / React · 4,976 bytes · 178 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input<br>exports: default export<br>functions/methods (4): L9 function AdminRegisterForm(); L22 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L24 callback (inline callback)(prev); L27 async callback handleSubmit(e: React.FormEvent) |
+| `components/forms/agent-login-form.tsx` | TSX / React · 2,683 bytes · 93 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input<br>exports: default export<br>functions/methods (4): L9 function AssociateLoginForm(); L15 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L17 callback (inline callback)(prev); L20 async callback handleSubmit(e: React.FormEvent) |
+| `components/forms/agent-register-form.tsx` | TSX / React · 5,911 bytes · 198 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, sonner, @/lib/agreement-links<br>exports: default export<br>functions/methods (7): L11 function AssociateRegisterForm(); L25 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L27 callback (inline callback)(prev); L30 callback handleAgreementChange(agreementId: string, accepted: boolean); L31 callback (inline callback)(prev); L34 async callback handleSubmit(e: React.FormEvent); L50 callback (inline callback)(accepted) |
+| `components/forms/agreement-checkbox.tsx` | TSX / React · 2,165 bytes · 64 lines | Reusable UI or feature component<br>imports: react, @/components/ui/checkbox, lucide-react, @/lib/agreement-links<br>exports: AgreementCheckbox<br>functions/methods (4): L14 function AgreementCheckbox({ userType, agreementAccepted, onAgreementChange, }: AgreementCheckboxProps); L29 callback (inline callback)(agreement); L37 callback onCheckedChange(checked); L51 callback onClick(e) |
+| `components/forms/associate-login-form.tsx` | TSX / React · 2,999 bytes · 97 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input<br>exports: default export<br>functions/methods (4): L9 function AssociateLoginForm(); L15 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L17 callback (inline callback)(prev); L20 async callback handleSubmit(e: React.FormEvent) |
+| `components/forms/associate-register-form.tsx` | TSX / React · 5,508 bytes · 187 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/input, sonner, @/components/associate/welcome-benefit-dialog<br>exports: default export<br>functions/methods (4): L10 function AssociateRegisterForm(); L24 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L26 callback (inline callback)(prev); L29 async callback handleSubmit(e: React.FormEvent) |
+| `components/forms/contact-form.tsx` | TSX / React · 4,477 bytes · 158 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, sonner<br>exports: default export<br>functions/methods (5): L19 function ContactForm(); L31 callback handleChange(e: React.ChangeEvent<HTMLInputElement \\| HTMLTextAreaElement>); L33 callback (inline callback)(prev); L36 async callback handleSubmit(e: React.FormEvent); L56 callback (inline callback)() |
+| `components/forms/document-upload-field.tsx` | TSX / React · 6,140 bytes · 176 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, @/lib/models<br>exports: default export<br>functions/methods (6): L11 function DocumentUploadField({ label, hint, value, onChange, }: { label: string hint: string value?: LandDocumentFile onChange: (doc: LandDocumentFile \\| undefined) => void }); L29 async callback handleFile(file: File); L69 callback onInputChange(e: React.ChangeEvent<HTMLInputElement>); L100 callback onClick(); L151 callback onClick(); L163 callback onClick() |
+| `components/forms/login-form.tsx` | TSX / React · 4,008 bytes · 126 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, @/components/ui/input, @/components/auth/google-sign-in-button, @/components/auth/apple-sign-in-button<br>exports: default export<br>functions/methods (6): L11 function LoginForm(); L19 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L21 callback (inline callback)(prev); L24 async callback handleSubmit(e: React.FormEvent); L111 callback onError(err); L118 callback onError(err) |
+| `components/forms/property-form-multistep.tsx` | TSX / React · 12,070 bytes · 322 lines | Reusable UI or feature component<br>imports: react, next/navigation, @/components/ui/button, lucide-react, ./property-form-step-1, ./property-form-step-2, ./property-form-step-3, ./property-form-step-4<br>exports: default export<br>functions/methods (14): L12 function PropertyFormMultiStep({ apiEndpoint = "/api/associate/properties", initialData, isEdit = false, onSubmit, // Declare the onSubmit variable here }: { apiEndpoint?: string initialData?: any isEdit?: boolean onSubmit?: () => Promise<void> // Declare the type of onSubmit }); L91 callback normalizeArrayField(value: any); L111 callback (inline callback)(); L141 callback handleStepChange(field: string, value: any); L142 callback (inline callback)(prev: any); L143 callback (inline callback)(prev); L151 callback (inline callback)(); L154 callback (inline callback)(); L161 callback (inline callback)(); L164 callback validateRequiredFields(); L179 callback handleNext(); L185 callback handlePrev(); L191 async callback handleSubmit(); L269 callback (inline callback)(step, idx) |
+| `components/forms/property-form-office-space.tsx` | TSX / React · 52,646 bytes · 1,188 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (84): L212 function PropertyFormOfficeSpace({ formData, onChange }: { formData: any onChange: (field: string, value: any) => void }); L224 callback updateOfficeSpace(field: string, value: any); L228 callback updateCommercialLease(field: string, value: any); L235 callback addSeatConfig(); L247 callback updateSeatConfig(index: number, field: string, value: any); L253 callback removeSeatConfig(index: number); L254 callback (inline callback)(_, i); L261 callback toggleAmenity(amenity: string); L263 callback (inline callback)(a); L304 callback onChange(e); L308 callback (inline callback)(type); L318 callback onChange(e); L322 callback (inline callback)(grade); L332 callback onChange(e); L336 callback (inline callback)(opt); L346 callback onChange(e); L350 callback (inline callback)(model); L364 callback onChange(e); L374 callback onChange(e); L384 callback onChange(e); L394 callback onChange(e); L407 callback onChange(e); L417 callback onChange(e); L456 callback (inline callback)(config, index); L462 callback onClick(); L474 callback onChange(e); L477 callback (inline callback)(type); L487 callback onChange(e); L498 callback onChange(e); L509 callback onChange(e); L518 callback onChange(e); L547 callback onChange(e); L557 callback onChange(e); L567 callback onChange(e); L577 callback onChange(e); L590 callback onChange(e); L600 callback onChange(e); L620 callback onChange(e); L624 callback (inline callback)(opt); L636 callback onChange(e); L651 callback onChange(e); L661 callback onChange(e); L676 callback (inline callback)({ key, label }); L689 callback onChange(e); L712 callback onChange(e); L722 callback onChange(e); L735 callback (inline callback)({ key, label }); L748 callback onChange(e); L759 callback (inline callback)(tier); L766 callback onClick(); L768 callback (inline callback)(t); L803 callback onChange(e); L813 callback onChange(e); L823 callback onChange(e); L838 callback (inline callback)({ key, label }); L851 callback onChange(e); L875 callback onChange(e); L885 callback onChange(e); L899 callback (inline callback)({ key, label }); L912 callback onChange(e); L936 callback onChange(e); L946 callback onChange(e); L956 callback onChange(e); L960 callback (inline callback)(opt); L969 callback onChange(e); L973 callback (inline callback)(opt); L986 callback onChange(e); L996 callback onChange(e); L1006 callback onChange(e); L1020 callback (inline callback)({ key, label }); L1033 callback onChange(e); L1047 callback (inline callback)(amenity); L1051 callback onClick(); L1072 callback onClick(); L1086 callback onChange(e); L1090 callback (inline callback)(type); L1100 callback onChange(e); L1110 callback onChange(e); L1123 callback onChange(e); L1133 callback onChange(e); L1143 callback onChange(e); L1153 callback onChange(e); L1166 callback onChange(e); L1176 callback onChange(e) |
+| `components/forms/property-form-step-1.tsx` | TSX / React · 19,589 bytes · 455 lines | Reusable UI or feature component<br>imports: react, @/components/ui/combo-select, lucide-react, ./document-upload-field, @/lib/models<br>exports: default export<br>functions/methods (34): L10 callback generateSlug(text: string); L25 function PropertyFormStep1({ formData, onChange, errors = {} }: any); L37 callback (inline callback)(value: string); L47 callback (inline callback)(value: string); L54 callback (inline callback)(); L55 async callback loadDevelopers(); L71 callback (inline callback)(); L72 async callback loadCurrentUser(); L91 async callback handleAddDeveloper(name: string); L100 callback (inline callback)(prev); L100 callback (inline callback)(a, b); L109 callback handleDeveloperChange(value: string \\| string[]); L111 callback (inline callback)(d); L117 callback (inline callback)(d); L124 callback setDocument(key: LandDocumentKey, doc: LandDocumentFile \\| undefined); L147 callback onChange(e); L160 callback onChange(e); L184 callback onChange(e); L212 callback onChange(e); L220 callback onClick(); L242 callback onChange(e); L276 callback onChange(e); L292 callback onChange(e); L311 callback onChange(e); L332 callback onChange(e); L350 callback onChange(e); L365 callback (inline callback)(feature); L373 callback onChange(e); L388 callback onChange(e); L393 callback (inline callback)(item: string); L394 callback (inline callback)(item: string); L421 callback onChange(e); L442 callback (inline callback)(doc); L448 callback onChange(file) |
+| `components/forms/property-form-step-2.tsx` | TSX / React · 14,115 bytes · 323 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: default export<br>functions/methods (19): L31 function PropertyFormStep2({ formData, onChange, errors = {} }: any); L33 callback getPricePreview(value: number \\| string \\| undefined); L46 callback (inline callback)(); L60 callback (inline callback)(); L89 callback onChange(e); L113 callback onChange(e); L122 callback onChange(e); L156 callback onChange(e); L188 callback onChange(e); L194 callback onChange(e); L208 callback onChange(e); L221 callback onChange(e); L239 callback onChange(e); L249 callback onChange(e); L267 callback (inline callback)(feature); L275 callback onChange(e); L289 callback onChange(e); L304 callback onChange(e); L314 callback onChange(e) |
+| `components/forms/property-form-step-3.tsx` | TSX / React · 7,265 bytes · 209 lines | Reusable UI or feature component<br>imports: react, @/components/ui/combo-select, lucide-react<br>exports: default export<br>functions/methods (18): L13 function PropertyFormStep3({ formData, onChange }: any); L19 callback (inline callback)(); L20 async callback loadStates(); L33 async callback loadLocations(); L50 async callback handleAddState(name: string); L59 callback (inline callback)(prev); L59 callback (inline callback)(a, b); L68 async callback handleAddLocation(name: string); L81 callback (inline callback)(prev); L81 callback (inline callback)(a, b); L90 callback handleStateChange(value: string \\| string[]); L95 callback handleLocationChange(value: string \\| string[]); L113 callback onChange(e); L151 callback onChange(e); L165 callback onChange(e); L175 callback onChange(e); L188 callback onChange(e); L199 callback onChange(e) |
+| `components/forms/property-form-step-4.tsx` | TSX / React · 16,950 bytes · 457 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (23): L15 function PropertyFormStep4({ formData, onChange }: any); L20 async callback handleImageUpload(e: React.ChangeEvent<HTMLInputElement>, fieldName: string, isMultiple = false); L28 callback (inline callback)(prev); L29 callback (inline callback)(prev); L38 callback (inline callback)(prev); L53 callback (inline callback)(); L66 callback (inline callback)(prev); L87 callback (inline callback)(img); L97 callback (inline callback)(prev); L102 callback (inline callback)(prev); L103 callback (inline callback)(prev); L108 callback removeImage(fieldName: string, index?: number); L132 callback formatFileSize(bytes?: number); L139 callback getImageMeta(fieldName: string, index?: number); L147 callback SingleImageUpload({ fieldName, title, description, height = "h-48", }: { fieldName: string title: string description: string height?: string }); L196 callback onClick(); L245 callback onChange(e); L256 callback MultipleImageUpload({ fieldName, title, description, }: { fieldName: string title: string description: string }); L305 callback (inline callback)(url: string, index: number); L318 callback onClick(); L356 callback onChange(e); L403 callback onChange(e); L420 callback onChange(e) |
+| `components/forms/property-form-wrapper.tsx` | TSX / React · 608 bytes · 21 lines | Reusable UI or feature component<br>imports: react<br>exports: default export<br>functions/methods (1): L11 function PropertyFormWrapper({ title, description, children }: PropertyFormWrapperProps) |
+| `components/forms/quote-form.tsx` | TSX / React · 7,396 bytes · 235 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, sonner<br>exports: default export<br>functions/methods (5): L22 function QuoteForm(); L37 callback handleChange(e: React.ChangeEvent<HTMLInputElement \\| HTMLTextAreaElement \\| HTMLSelectElement>); L39 callback (inline callback)(prev); L42 async callback handleSubmit(e: React.FormEvent); L71 callback (inline callback)() |
+| `components/forms/register-form.tsx` | TSX / React · 7,993 bytes · 251 lines | Reusable UI or feature component<br>imports: react, next/navigation, next/link, @/components/ui/button, @/components/ui/input, @/components/ui/select, @/components/auth/google-sign-in-button, @/components/auth/apple-sign-in-button, sonner, @/lib/agreement-links<br>exports: default export<br>functions/methods (9): L15 function RegisterForm(); L31 callback handleChange(e: React.ChangeEvent<HTMLInputElement>); L33 callback (inline callback)(prev); L36 callback handleUserTypeChange(value: string); L37 callback (inline callback)(prev); L40 async callback handleSubmit(e: React.FormEvent); L196 callback onChange(event); L233 callback onError(err); L242 callback onError(err) |
+| `components/guides/guide-article-card.tsx` | TSX / React · 1,182 bytes · 30 lines | Reusable UI or feature component<br>imports: next/link, lucide-react<br>exports: GuideArticleCard<br>functions/methods (1): L4 function GuideArticleCard({ stateSlug, slug, title, description, }: { stateSlug: string slug: string title: string description: string }) |
+| `components/guides/guide-ui.tsx` | TSX / React · 5,418 bytes · 76 lines | Reusable UI or feature component<br>imports: next/image, next/link, lucide-react, @/lib/land-guides<br>exports: GuideHero, Breadcrumbs, StateCard, PolicyCard, OfficialPortalNote, BackToGuides<br>functions/methods (7): L6 function GuideHero({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }); L20 function Breadcrumbs({ items }: { items: Array<{ label: string; href?: string }> }); L23 callback (inline callback)(item, index); L33 function StateCard({ name, slug, image, count }: { name: string; slug: string; image: string; count: number }); L51 function PolicyCard({ stateSlug, stateName, policy }: { stateSlug: string; stateName: string; policy: LandPolicyGuide }); L62 function OfficialPortalNote({ stateSlug, stateName }: { stateSlug: string; stateName: string }); L74 function BackToGuides({ href, label }: { href: string; label: string }) |
+| `components/icons/property-category-icons.tsx` | TSX / React · 2,732 bytes · 91 lines | Reusable UI or feature component<br>imports: react<br>exports: AgriculturalIcon, FarmhouseIcon, ResidentialIcon, CommercialIcon, IndustrialIcon<br>functions/methods (5): L7 function AgriculturalIcon({ size = 28, ...props }: IconProps); L25 function FarmhouseIcon({ size = 28, ...props }: IconProps); L43 function ResidentialIcon({ size = 28, ...props }: IconProps); L57 function CommercialIcon({ size = 28, ...props }: IconProps); L75 function IndustrialIcon({ size = 28, ...props }: IconProps) |
+| `components/land/category-faqs.tsx` | TSX / React · 2,035 bytes · 46 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/category-faqs<br>exports: default export<br>functions/methods (4): L7 function CategoryFAQs({ faqs }: { faqs: CategoryFAQ[] }); L12 callback (inline callback)(faq, index); L20 callback onClick(); L30 callback (inline callback)(point) |
+| `components/land/land-type-listings.tsx` | TSX / React · 5,319 bytes · 151 lines | Reusable UI or feature component<br>imports: next/link, swr, lucide-react, @/lib/utils, @/lib/land-types-content<br>exports: default export<br>functions/methods (7): L9 callback fetcher(url: string); L9 callback (inline callback)(res); L30 function formatArea(listing: Listing); L38 function LandCard({ listing }: { listing: Listing }); L102 function LandTypeListings({ landType, label }: { landType: string; label: string }); L114 callback (inline callback)(_, i); L146 callback (inline callback)(listing) |
+| `components/layout/bottom-nav.tsx` | TSX / React · 13,848 bytes · 432 lines | Reusable UI or feature component<br>imports: react, next/link, next/navigation, lucide-react<br>exports: default export<br>functions/methods (14): L37 function BottomNav(); L47 callback (inline callback)(); L49 callback dismissOutside(event: PointerEvent); L52 callback dismissEscape(event: KeyboardEvent); L57 callback (inline callback)(); L64 callback (inline callback)(); L68 async callback checkAuth(); L101 callback (inline callback)(); L115 callback isActive(path: string); L150 callback (inline callback)(item); L362 callback onClick(); L362 callback (inline callback)(open); L403 callback (inline callback)({ label, href, icon: Icon }); L408 callback onClick() |
+| `components/layout/custom-head-tags.tsx` | TSX / React · 2,792 bytes · 85 lines | Reusable UI or feature component<br>imports: @/lib/mongodb<br>exports: default export<br>functions/methods (6): L9 async function getActiveHeadTags(); L19 callback (inline callback)(tag); L31 function shouldBlockTag(tagContent: string); L53 async function CustomHeadTags(); L59 callback (inline callback)(tag); L71 callback (inline callback)(tag) |
+| `components/layout/footer.tsx` | TSX / React · 17,481 bytes · 341 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, react-dom, lucide-react, sonner, @/lib/link-validator<br>exports: default export<br>functions/methods (19): L12 function Footer(); L22 callback (inline callback)(); L26 callback (inline callback)(); L29 callback (inline callback)(); L30 callback (inline callback)(); L33 callback toggleSection(section: string); L34 callback (inline callback)(prev); L40 async callback handleFormSubmit(e: React.FormEvent); L66 callback (inline callback)(); L83 callback PinterestIcon({ size = 18 }: { size?: number }); L156 callback FooterSection({ title, items, sectionKey, }: { title: string; items: { name: string; href: string }[]; sectionKey: string }); L166 callback onClick(); L176 callback (inline callback)(item, idx); L239 callback (inline callback)(social); L278 callback onClick(); L284 callback onChange(e); L284 callback (inline callback)(prev); L285 callback onChange(e); L285 callback (inline callback)(prev) |
+| `components/layout/frontend-layout.tsx` | TSX / React · 2,681 bytes · 72 lines | Reusable UI or feature component<br>imports: react, next/navigation, ./mega-menu-header, @/components/mobile/median-app-header, ./navigation-progress, ./route-prefetcher, @/components/mobile/median-bridge, @/components/mobile/connectivity-recovery-controller, @/components/mobile/android-app-download-prompt, @/components/mobile/pull-to-refresh, ./page-transition, @/components/ui/sonner<br>exports: default export<br>functions/methods (4): L18 callback (inline callback)(); L19 callback (inline callback)(); L20 callback (inline callback)(); L22 function FrontendLayout({ children, isMedianApp }: { children: React.ReactNode; isMedianApp: boolean }) |
+| `components/layout/head-tags-injector.tsx` | TSX / React · 2,396 bytes · 71 lines | Reusable UI or feature component<br>imports: react<br>exports: default export<br>functions/methods (3): L5 function HeadTagsInjector(); L6 callback (inline callback)(); L24 callback (inline callback)(child) |
+| `components/layout/header-search.tsx` | TSX / React · 7,319 bytes · 192 lines | Reusable UI or feature component<br>imports: react, lucide-react, next/navigation<br>exports: default export<br>functions/methods (21): L14 function HeaderSearch(); L24 async callback (inline callback)(searchTerm: string); L41 callback (inline callback)(); L43 callback (inline callback)(); L46 callback (inline callback)(); L52 callback (inline callback)(); L53 callback handleKeyDown(e: KeyboardEvent); L57 callback (inline callback)(); L66 callback (inline callback)(); L70 callback (inline callback)(); L71 callback handleClickOutside(e: MouseEvent); L77 callback (inline callback)(); L80 callback handleSearch(); L89 callback handleResultClick(slug: string); L101 callback onClick(); L103 callback (inline callback)(); L127 callback onChange(e); L128 callback onKeyDown(e); L135 callback onClick(); L158 callback (inline callback)(result); L161 callback onClick() |
+| `components/layout/header.tsx` | TSX / React · 237 bytes · 7 lines | Reusable UI or feature component<br>exports: default export<br>functions/methods (1): L5 function Header() |
+| `components/layout/mega-menu-header.tsx` | TSX / React · 15,978 bytes · 406 lines | Reusable UI or feature component<br>imports: react, next/link, next/image, lucide-react, @/components/ui/button, @/components/ui/dropdown-menu, ./header-search, @/lib/land-types-content<br>exports: default export<br>functions/methods (14): L25 callback (inline callback)(t); L27 function MegaMenuHeader(); L35 callback (inline callback)(); L39 callback handleScroll(); L41 callback (inline callback)(); L71 callback (inline callback)(); L74 callback (inline callback)(); L78 async callback checkAuth(); L105 async callback handleLogout(); L111 callback getDashboardLink(); L118 callback getDashboardLabel(); L186 callback (inline callback)(type); L284 callback onClick(); L346 callback (inline callback)(type) |
+| `components/layout/navigation-progress.tsx` | TSX / React · 2,950 bytes · 100 lines | Reusable UI or feature component<br>imports: react, next/navigation<br>exports: default export<br>functions/methods (9): L13 function NavigationProgress(); L22 callback (inline callback)(); L32 callback (inline callback)(); L37 callback (inline callback)(); L41 callback (inline callback)(); L42 callback handleClick(e: MouseEvent); L58 callback (inline callback)(); L61 function startProgress(); L68 callback (inline callback)() |
+| `components/layout/page-transition.tsx` | TSX / React · 1,830 bytes · 58 lines | Reusable UI or feature component<br>imports: react, next/navigation<br>exports: default export<br>functions/methods (6): L17 function PageTransition({ children }: PageTransitionProps); L26 callback (inline callback)(); L27 callback handlePopState(); L31 callback (inline callback)(); L34 callback (inline callback)(); L44 callback (inline callback)(k) |
+| `components/layout/product-mega-menu-content.tsx` | TSX / React · 10,468 bytes · 238 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, lucide-react<br>exports: LocationMegaMenu, ProjectMegaMenu<br>functions/methods (6): L122 function LocationMegaMenu(); L127 callback (inline callback)(category); L157 callback (inline callback)(item); L181 function ProjectMegaMenu(); L186 callback (inline callback)(category); L216 callback (inline callback)(item) |
+| `components/layout/protected-route.tsx` | TSX / React · 1,497 bytes · 58 lines | Reusable UI or feature component<br>imports: react, next/navigation, lucide-react<br>exports: default export<br>functions/methods (3): L14 function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps); L19 callback (inline callback)(); L20 async callback checkAuth() |
+| `components/layout/route-prefetcher.tsx` | TSX / React · 763 bytes · 35 lines | Reusable UI or feature component<br>imports: react, next/navigation<br>exports: default export<br>functions/methods (4): L15 function RoutePrefetcher(); L18 callback (inline callback)(); L20 callback prefetchRoutes(); L21 callback (inline callback)(route) |
+| `components/location/connectivity-section.tsx` | TSX / React · 2,989 bytes · 87 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (3): L26 function ConnectivitySection({ connectivity, locationName }: ConnectivitySectionProps); L45 callback (inline callback)(item); L54 function ConnectivityCard({ item }: { item: ConnectivityCardType }) |
+| `components/location/faq-section.tsx` | TSX / React · 2,809 bytes · 87 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils, @/data/location-content<br>exports: default export<br>functions/methods (4): L13 function FAQSection({ faqs, locationName }: FAQSectionProps); L32 callback (inline callback)(faq, index); L55 function FAQItem({ faq }: { faq: FAQ }); L61 callback onClick() |
+| `components/location/featured-projects-section.tsx` | TSX / React · 4,975 bytes · 122 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (4): L11 function FeaturedProjectsSection({ projects, locationName }: FeaturedProjectsSectionProps); L30 callback (inline callback)(project); L39 function ProjectCard({ project }: { project: FeaturedProject }); L72 callback (inline callback)(highlight) |
+| `components/location/index.ts` | TypeScript · 686 bytes · 10 lines | Reusable UI or feature component<br>exports: LocationRichHero, LocationFilterPills, FeaturedProjectsSection, WhyPremiumSection, PriceTrendsSection, ConnectivitySection, NearbyInfrastructureSection, FAQSection, SectorBreakdownSection |
+| `components/location/location-filter-pills.tsx` | TSX / React · 1,275 bytes · 42 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: default export<br>functions/methods (5): L11 function LocationFilterPills({ filters, onFilterChange }: FilterPillsProps); L14 callback toggleFilter(filter: string); L16 callback (inline callback)(f); L25 callback (inline callback)(filter); L28 callback onClick() |
+| `components/location/location-rich-hero.tsx` | TSX / React · 4,329 bytes · 113 lines | Reusable UI or feature component<br>imports: next/image, lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (4): L13 function LocationRichHero({ content, propertyCount, backgroundImage }: LocationRichHeroProps); L64 callback (inline callback)(stat, index); L95 function getStatIcon(label: string); L103 function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) |
+| `components/location/nearby-infrastructure-section.tsx` | TSX / React · 3,474 bytes · 96 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (4): L37 function NearbyInfrastructureSection({ infrastructure, locationName }: NearbyInfrastructureSectionProps); L59 callback (inline callback)(item); L68 function CategoryCard({ item }: { item: NearbyInfrastructure }); L87 callback (inline callback)(name) |
+| `components/location/price-trends-section.tsx` | TSX / React · 5,981 bytes · 136 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content, @/lib/utils<br>exports: default export<br>functions/methods (4): L13 function PriceTrendsSection({ trends, summaryStats, locationName }: PriceTrendsSectionProps); L32 callback (inline callback)(stat, index); L61 callback (inline callback)(trend, index); L117 function AppreciationBadge({ appreciation }: { appreciation: string }) |
+| `components/location/sector-breakdown-section.tsx` | TSX / React · 1,849 bytes · 56 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (3): L11 function SectorBreakdownSection({ sectors, locationName }: SectorBreakdownSectionProps); L32 callback (inline callback)(sector); L41 function SectorCard({ sector }: { sector: SectorBreakdown }) |
+| `components/location/why-premium-section.tsx` | TSX / React · 2,914 bytes · 110 lines | Reusable UI or feature component<br>imports: lucide-react, @/data/location-content<br>exports: default export<br>functions/methods (3): L63 function WhyPremiumSection({ title, cards }: WhyPremiumSectionProps); L82 callback (inline callback)(card); L91 function FeatureCard({ card }: { card: WhyPremiumCard }) |
+| `components/mobile/android-app-download-prompt.tsx` | TSX / React · 4,141 bytes · 107 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, @/components/ui/dialog<br>exports: default export<br>functions/methods (7): L18 function isInstalledApp(); L29 function AndroidAppDownloadPrompt(); L32 callback (inline callback)(); L42 callback (inline callback)(); L43 callback (inline callback)(); L46 callback dismiss(); L58 callback onOpenChange(nextOpen) |
+| `components/mobile/connectivity-recovery-controller.tsx` | TSX / React · 1,551 bytes · 51 lines | Reusable UI or feature component<br>imports: react, @/components/mobile/offline-connection-screen<br>exports: default export<br>functions/methods (6): L6 function ConnectivityRecoveryController(); L9 callback (inline callback)(); L12 async callback checkReachability(); L21 callback (inline callback)(); L36 callback handleOffline(); L43 callback (inline callback)() |
+| `components/mobile/hide-in-ios-app.tsx` | TSX / React · 756 bytes · 21 lines | Reusable UI or feature component<br>imports: react, @/lib/median<br>exports: HideInIosApp, HideInNativeApp<br>functions/methods (2): L10 function HideInIosApp({ children, fallback = null }: { children: ReactNode; fallback?: ReactNode }); L17 function HideInNativeApp({ children }: { children: ReactNode }) |
+| `components/mobile/median-app-header.tsx` | TSX / React · 8,473 bytes · 222 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, lucide-react, @/components/mobile/median-notification-center, @/components/ui/dropdown-menu<br>exports: default export<br>functions/methods (13): L39 function getProfileItems(user: AppUser \\| null); L78 function MedianAppHeader(); L83 callback (inline callback)(part); L85 callback (inline callback)(); L93 callback (inline callback)(response); L94 callback (inline callback)(data); L108 callback (inline callback)(); L109 callback (inline callback)(); L111 callback (inline callback)(); L114 async callback handleLogout(); L174 callback onError(); L192 callback (inline callback)({ label, href, icon: Icon }); L203 callback onSelect() |
+| `components/mobile/median-bridge.tsx` | TSX / React · 6,843 bytes · 195 lines | Reusable UI or feature component<br>imports: react<br>exports: default export<br>functions/methods (15): L60 function detectAppContext(); L88 function MedianBridge(); L89 callback (inline callback)(); L104 callback (inline callback)(); L120 callback (inline callback)(); L127 callback (inline callback)(); L134 callback (inline callback)(); L139 callback (inline callback)(result); L147 callback (inline callback)(); L158 callback (inline callback)(); L164 callback (inline callback)(); L171 callback (inline callback)(); L176 callback (inline callback)(info); L180 callback (inline callback)(); L191 callback (inline callback)() |
+| `components/mobile/median-home-page.tsx` | TSX / React · 9,112 bytes · 167 lines | Reusable UI or feature component<br>imports: next/link, lucide-react, react, @/lib/models, @/components/icons/property-category-icons, @/components/mobile/median-popular-locations, @/components/mobile/median-promo-carousel, @/components/mobile/median-property-feed<br>exports: default export<br>functions/methods (3): L40 function MedianHomePage({ activeCategory }: { activeCategory: LandType \\| null }); L96 callback (inline callback)({ name, value, icon: Icon }); L150 callback (inline callback)({ title, description, href, icon: Icon }) |
+| `components/mobile/median-notification-center.tsx` | TSX / React · 10,547 bytes · 227 lines | Reusable UI or feature component<br>imports: react, next/link, swr, @/lib/safe-internal-href, lucide-react<br>exports: default export<br>functions/methods (23): L24 async callback fetcher(url: string); L30 function getNotificationIcon(type: string); L37 function formatTimestamp(value: string); L42 function MedianNotificationCenter(); L47 callback (inline callback)(); L50 callback (inline callback)(response); L51 callback (inline callback)(data); L52 callback (inline callback)(); L53 callback (inline callback)(); L56 callback (inline callback)(); L58 callback dismissOutside(event: PointerEvent); L61 callback dismissEscape(event: KeyboardEvent); L66 callback (inline callback)(); L81 async callback markRead(id: string); L89 async callback markAllRead(); L106 callback onClick(); L106 callback (inline callback)(value); L141 callback onClick(); L153 callback (inline callback)(item); L167 callback onClick(); L181 callback (inline callback)(item); L189 callback onClick(); L210 callback onClick() |
+| `components/mobile/median-popular-locations.tsx` | TSX / React · 5,328 bytes · 112 lines | Reusable UI or feature component<br>imports: next/link, swr, lucide-react<br>exports: default export<br>functions/methods (5): L18 async callback fetcher(url: string); L28 function LocationSkeleton(); L31 callback (inline callback)(item); L38 function MedianPopularLocations(); L70 callback (inline callback)(location) |
+| `components/mobile/median-promo-carousel.tsx` | TSX / React · 4,592 bytes · 102 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (12): L16 function MedianPromoCarousel(); L20 callback (inline callback)(); L23 callback (inline callback)(); L24 callback (inline callback)(current); L27 callback (inline callback)(); L35 callback onMouseEnter(); L36 callback onMouseLeave(); L37 callback onFocusCapture(); L38 callback onBlurCapture(event); L43 callback (inline callback)(slide, index); L87 callback (inline callback)(slide, index); L93 callback onClick() |
+| `components/mobile/median-property-feed.tsx` | TSX / React · 11,679 bytes · 381 lines | Reusable UI or feature component<br>imports: next/link, react, swr, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (11): L51 async callback fetcher(url: string); L61 function PropertyCard({ listing }: { listing: ListingSummary }); L85 callback (inline callback)(); L92 callback (inline callback)(property); L100 callback toggleSaved(); L107 callback (inline callback)(property); L111 callback (inline callback)(property); L230 function PropertyCardSkeleton({ layout, }: { layout: "carousel" \\| "grid" }); L257 function MedianPropertyFeed({ title, description, href, endpoint, emptyMessage, layout = "carousel", }: MedianPropertyFeedProps); L322 callback (inline callback)(item); L352 callback (inline callback)(listing) |
+| `components/mobile/offline-connection-screen.tsx` | TSX / React · 5,171 bytes · 151 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (12): L9 function getReturnPath(); L17 async function checkApplicationHealth(); L19 callback (inline callback)(); L34 function OfflineConnectionScreen({ active = true, overlay = false, }: { active?: boolean overlay?: boolean }); L48 async callback (inline callback)(manual = false); L86 callback (inline callback)(); L91 callback (inline callback)(); L102 callback onOnline(); L103 callback onOffline(); L108 callback onResume(); L116 callback (inline callback)(); L141 callback onClick() |
+| `components/mobile/onesignal-web-push.tsx` | TSX / React · 1,168 bytes · 34 lines | Reusable UI or feature component<br>imports: next/script, @/lib/median<br>exports: default export<br>functions/methods (1): L9 function OneSignalWebPush() |
+| `components/mobile/pull-to-refresh.tsx` | TSX / React · 6,169 bytes · 171 lines | Reusable UI or feature component<br>imports: react, next/navigation, lucide-react<br>exports: default export<br>functions/methods (15): L20 function PullToRefresh(); L31 callback (inline callback)(); L37 callback (inline callback)(); L44 callback (inline callback)(); L47 callback (inline callback)(); L50 callback onFormTouchStart(event: TouchEvent); L60 callback onFormTouchMove(event: TouchEvent); L81 callback onFormTouchEnd(); L89 callback (inline callback)(); L97 callback (inline callback)(); L100 callback onTouchStart(e: TouchEvent); L110 callback onTouchMove(e: TouchEvent); L122 callback onTouchEnd(); L129 callback (inline callback)(); L139 callback (inline callback)() |
+| `components/pricing/showcase-plans.tsx` | TSX / React · 3,572 bytes · 23 lines | Reusable UI or feature component<br>imports: swr, next/link, lucide-react, @/components/ui/button<br>exports: ShowcasePlans<br>functions/methods (5): L9 async callback fetcher(url: string); L11 function ShowcasePlans(); L18 callback (inline callback)(plan); L18 callback (inline callback)(name, index); L19 callback (inline callback)(item, index) |
+| `components/property/brochure-download.tsx` | TSX / React · 1,584 bytes · 44 lines | Reusable UI or feature component<br>imports: lucide-react, @/components/ui/button<br>exports: BrochureDownload<br>functions/methods (1): L11 function BrochureDownload({ brochureUrl, propertyName }: BrochureDownloadProps) |
+| `components/property/developer-projects.tsx` | TSX / React · 9,317 bytes · 250 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/lib/utils, @/components/ui/button<br>exports: DeveloperProjects<br>functions/methods (5): L39 function DeveloperProjects({ developerId, developerSlug, developerName, excludePropertyId }: DeveloperProjectsProps); L49 callback (inline callback)(); L50 async callback loadDeveloperProjects(); L116 callback (inline callback)(i); L193 callback (inline callback)(project) |
+| `components/property/enquiry-form.tsx` | TSX / React · 13,351 bytes · 295 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, @/lib/utils, sonner, @/components/property/phone-verification<br>exports: EnquiryForm<br>functions/methods (21): L16 function EnquiryForm({ propertyId, propertyName, propertySlug }: EnquiryFormProps); L29 async callback handleSubmit(e: React.FormEvent); L94 callback onClick(); L195 callback onChange(e); L195 callback (inline callback)(prev); L196 callback onFocus(); L197 callback onBlur(); L208 callback onPhoneChange(phone); L208 callback (inline callback)(prev); L209 callback onVerified(token); L210 callback onUnverified(); L212 callback onFocus(); L213 callback onBlur(); L231 callback onChange(e); L231 callback (inline callback)(prev); L232 callback onFocus(); L233 callback onBlur(); L254 callback onChange(e); L254 callback (inline callback)(prev); L255 callback onFocus(); L256 callback onBlur() |
+| `components/property/floor-plan-tabs.tsx` | TSX / React · 18,201 bytes · 475 lines | Reusable UI or feature component<br>imports: react, react-dom, lucide-react, next/image, @/lib/utils<br>exports: FloorPlanTabs<br>functions/methods (43): L21 function FloorPlanTabs({ floorPlans, configurations, units }: FloorPlanTabsProps); L29 callback (inline callback)(); L34 callback formatBHKLabel(type: string); L46 callback (inline callback)(unit); L56 callback (inline callback)(config); L57 callback (inline callback)(p); L66 callback (inline callback)(plan); L68 callback (inline callback)(p); L77 callback (inline callback)(e: KeyboardEvent); L84 callback (inline callback)(prev); L87 callback (inline callback)(prev); L90 callback (inline callback)(prev); L92 callback (inline callback)(prev); L98 callback (inline callback)(); L100 callback (inline callback)(); L104 callback (inline callback)(); L110 callback (inline callback)(); L115 callback openLightbox(index: number); L121 callback closeLightbox(); L126 callback nextImage(e?: React.MouseEvent); L128 callback (inline callback)(prev); L132 callback prevImage(e?: React.MouseEvent); L134 callback (inline callback)(prev); L138 callback zoomIn(e?: React.MouseEvent); L140 callback (inline callback)(prev); L143 callback zoomOut(e?: React.MouseEvent); L145 callback (inline callback)(prev); L148 callback resetZoom(e?: React.MouseEvent); L173 callback onClick(e); L235 callback onClick(e); L286 callback onClick(e); L302 callback (inline callback)(plan, index); L305 callback onClick(e); L366 callback (inline callback)(plan, index); L369 callback onClick(); L386 callback onClick(); L404 callback onClick(e); L419 callback onClick(e); L421 callback (inline callback)(prev); L428 callback onClick(e); L430 callback (inline callback)(prev); L452 callback (inline callback)(_, index); L455 callback onClick() |
+| `components/property/hero-banner.tsx` | TSX / React · 5,622 bytes · 140 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: HeroBanner<br>functions/methods (2): L41 function HeroBanner({ property }: HeroBannerProps); L43 callback formatPrice(price: number) |
+| `components/property/index.ts` | TypeScript · 533 bytes · 10 lines | Reusable UI or feature component<br>exports: HeroBanner, ProjectHighlights, UnitsSection, FloorPlanTabs, LocationConnectivity, DeveloperProjects, PropertyFaq, EnquiryForm, BrochureDownload, OfficeSpaceDetails |
+| `components/property/listing-under-review.tsx` | TSX / React · 1,383 bytes · 34 lines | Reusable UI or feature component<br>imports: next/link, lucide-react, @/components/layout/header, @/components/layout/footer<br>exports: default export<br>functions/methods (1): L6 function ListingUnderReview() |
+| `components/property/location-connectivity.tsx` | TSX / React · 13,525 bytes · 274 lines | Reusable UI or feature component<br>imports: lucide-react, @/components/ui/button, @/lib/utils<br>exports: LocationConnectivity<br>functions/methods (8): L78 function getIconAndColor(type: string, name: string); L82 callback isExactWordMatch(text: string, keywords: string[]); L83 callback (inline callback)(keyword); L147 function LocationConnectivity({ connectivity, nearby, googleMapLink, address, city, state }: LocationConnectivityProps); L158 callback (inline callback)(item); L163 callback (inline callback)(item); L190 callback (inline callback)(item, index); L192 callback (inline callback)(l) |
+| `components/property/location-hero.tsx` | TSX / React · 4,111 bytes · 119 lines | Reusable UI or feature component<br>imports: next/image, lucide-react<br>exports: default export<br>functions/methods (3): L13 function LocationHero({ name, description, featured_image, propertyCount, }: LocationHeroProps); L20 callback getImageUrl(); L51 callback onError(e) |
+| `components/property/luxury-property-card.tsx` | TSX / React · 7,402 bytes · 204 lines | Reusable UI or feature component<br>imports: next/image, next/link, lucide-react, @/lib/utils, @/components/ui/whatsapp-button<br>exports: default export<br>functions/methods (4): L33 function LuxuryPropertyCard({ _id, property_name, slug = _id, main_thumbnail, address, city, bedrooms, bathrooms, carpet_area, super_area, area_sqft, lowest_price, max_price, price_range, project_status, listing_type, property_type, rera_registered, is_featured, }: LuxuryPropertyCardProps); L59 callback getImageUrl(); L75 callback getStatusBadge(); L96 callback onError(e) |
+| `components/property/master-plan-section.tsx` | TSX / React · 13,059 bytes · 394 lines | Reusable UI or feature component<br>imports: react, react-dom, lucide-react, next/image, @/lib/utils<br>exports: MasterPlanSection<br>functions/methods (21): L14 function MasterPlanSection({ masterPlan, propertyName }: MasterPlanSectionProps); L20 callback (inline callback)(); L25 callback (inline callback)(e: KeyboardEvent); L31 callback (inline callback)(prev); L33 callback (inline callback)(prev); L39 callback (inline callback)(); L41 callback (inline callback)(); L45 callback (inline callback)(); L51 callback (inline callback)(); L56 callback openLightbox(); L61 callback closeLightbox(); L66 callback zoomInHandler(e?: React.MouseEvent); L68 callback (inline callback)(prev); L71 callback zoomOutHandler(e?: React.MouseEvent); L73 callback (inline callback)(prev); L76 callback resetZoom(e?: React.MouseEvent); L114 callback onClick(e); L237 callback onClick(e); L274 callback onClick(e); L294 callback onClick(e); L354 callback onClick(e) |
+| `components/property/office-space-detail-client.tsx` | TSX / React · 38,338 bytes · 879 lines | Reusable UI or feature component<br>imports: react, react-dom, lucide-react, @/components/ui/button, next/link, @/lib/utils, @/hooks/use-recently-viewed, @/components/property/hero-banner, @/components/property/location-connectivity, @/components/property/property-faq<br>exports: OfficeSpaceDetailClient<br>functions/methods (29): L90 function OfficeSpaceDetailClient({ property, developer }: OfficeSpaceDetailClientProps); L96 callback (inline callback)(); L98 callback (inline callback)(); L102 callback (inline callback)(); L113 callback (inline callback)(); L131 callback nextImage(); L131 callback (inline callback)(prev); L132 callback prevImage(); L132 callback (inline callback)(prev); L152 callback (inline callback)(stat); L191 callback (inline callback)(_, idx); L194 callback onClick(); L205 callback onClick(); L261 callback (inline callback)(stat, idx); L325 callback onClick(); L401 callback (inline callback)(config: any, idx: number); L464 callback (inline callback)(amenity: string, idx: number); L657 callback onClick(); L660 callback onClick(e); L673 callback onClick(e); L683 callback onClick(e); L698 callback onClick(e); L714 function CompactEnquiryForm({ propertyId, propertyName, propertySlug }: { propertyId?: string propertyName?: string propertySlug?: string }); L731 async callback handleSubmit(e: React.FormEvent); L778 callback onClick(); L806 callback onChange(e); L820 callback onChange(e); L835 callback onChange(e); L845 callback onChange(e) |
+| `components/property/office-space-details.tsx` | TSX / React · 21,209 bytes · 500 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (3): L130 function OfficeSpaceDetails({ officeSpace, commercialLease, className }: OfficeSpaceDetailsProps); L304 callback (inline callback)(config, index); L369 callback (inline callback)(amenity, index) |
+| `components/property/phone-verification.tsx` | TSX / React · 10,204 bytes · 295 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/input-otp, @/lib/utils, sonner<br>exports: PhoneVerification<br>functions/methods (12): L24 function PhoneVerification({ phone, onPhoneChange, onVerified, onUnverified, focused, onFocus, onBlur, required = true, }: PhoneVerificationProps); L45 callback (inline callback)(); L46 callback (inline callback)(); L51 callback startCooldown(seconds: number); L54 callback (inline callback)(); L55 callback (inline callback)(c); L65 async callback handleSend(); L101 async callback handleVerify(value?: string); L134 callback handleEditPhone(); L174 callback onChange(e); L250 callback onChange(val); L269 callback onClick() |
+| `components/property/project-highlights.tsx` | TSX / React · 4,230 bytes · 97 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: ProjectHighlights<br>functions/methods (3): L10 function ProjectHighlights({ highlights }: ProjectHighlightsProps); L14 callback getHighlightIcon(index: number); L39 callback (inline callback)(highlight, index) |
+| `components/property/property-card.tsx` | TSX / React · 3,842 bytes · 103 lines | Reusable UI or feature component<br>imports: next/link, next/image, lucide-react, @/components/ui/badge, @/lib/utils, @/components/ui/whatsapp-button<br>exports: default export<br>functions/methods (1): L31 function PropertyCard({ property }: PropertyCardProps) |
+| `components/property/property-detail-client.tsx` | TSX / React · 41,345 bytes · 988 lines | Reusable UI or feature component<br>imports: react, react-dom, lucide-react, @/components/ui/button, next/link, @/lib/utils, @/hooks/use-recently-viewed, @/components/ui/whatsapp-button, @/components/property/phone-verification, @/components/property/hero-banner, @/components/property/project-highlights, @/components/property/location-connectivity, … (19 total)<br>exports: PropertyDetailClient<br>functions/methods (35): L88 function PropertyDetailClient({ property, developer, propertyTypeSlug = "agricultural", propertyTypeDisplayName = "Agricultural Land", }: PropertyDetailClientProps); L102 callback (inline callback)(); L105 callback (inline callback)(); L109 callback (inline callback)(); L115 callback (inline callback)(); L135 callback nextImage(); L135 callback (inline callback)(prev); L136 callback prevImage(); L136 callback (inline callback)(prev); L223 callback (inline callback)(s); L235 callback (inline callback)(f); L293 callback onClick(); L347 callback (inline callback)(spec, idx); L379 callback (inline callback)(f); L400 callback onUnlock(); L445 callback (inline callback)(img: string, idx: number); L448 callback onClick(); L469 callback onClick(); L582 callback (inline callback)(); L667 callback onClick(); L670 callback onClick(e); L683 callback onClick(e); L693 callback onClick(e); L708 callback onClick(e); L728 callback onClick(); L732 callback onClick(e); L735 callback onClick(); L772 function PropertyDocuments({ onUnlock }: { onUnlock: () => void }); L783 callback (inline callback)(doc); L822 function CompactEnquiryForm({ propertyId, propertyName, propertySlug, }: { propertyId?: string propertyName?: string propertySlug?: string }); L843 async callback handleSubmit(e: React.FormEvent); L920 callback onClick(); L949 callback onChange(e); L960 callback onVerified(token); L961 callback onUnverified() |
+| `components/property/property-faq.tsx` | TSX / React · 3,862 bytes · 103 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: PropertyFaq<br>functions/methods (4): L16 function PropertyFaq({ faqs }: PropertyFaqProps); L21 callback toggleFaq(index: number); L41 callback (inline callback)(faq, index); L53 callback onClick() |
+| `components/property/property-reviews.tsx` | TSX / React · 6,271 bytes · 48 lines | Reusable UI or feature component<br>imports: react, swr, lucide-react, @/components/ui/button, @/components/ui/input, @/components/ui/label, @/components/ui/textarea<br>exports: PropertyReviews<br>functions/methods (11): L14 function PropertyReviews({ propertyId }: { propertyId: string }); L15 async callback (inline callback)(url: string); L25 async function submit(event: React.FormEvent<HTMLFormElement>); L33 async function action(reviewId: string, kind: "helpful" \\| "report"); L44 callback onChange(event); L44 callback onChange(event); L44 callback onChange(event); L46 callback (inline callback)(review); L46 callback (inline callback)(_, index); L46 callback onClick(); L46 callback onClick() |
+| `components/property/property-skeleton.tsx` | TSX / React · 540 bytes · 16 lines | Reusable UI or feature component<br>exports: PropertySkeleton<br>functions/methods (1): L1 function PropertySkeleton() |
+| `components/property/report-content-dialog.tsx` | TSX / React · 4,491 bytes · 136 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, @/components/ui/label, @/components/ui/textarea, @/components/ui/radio-group, @/components/ui/dialog<br>exports: ReportContentDialog<br>functions/methods (8): L34 function ReportContentDialog({ targetType, targetId, label = "listing" }: ReportContentDialogProps); L40 callback reset(); L46 async callback submit(); L65 callback onOpenChange(next); L89 callback onClick(); L99 callback (inline callback)(r); L114 callback onChange(e); L124 callback onClick() |
+| `components/property/special-section.tsx` | TSX / React · 1,828 bytes · 67 lines | Reusable UI or feature component<br>imports: lucide-react<br>exports: SpecialSection, SpecialSectionsRenderer<br>functions/methods (4): L15 function SpecialSection({ section }: SpecialSectionProps); L55 function SpecialSectionsRenderer({ sections, position }: SpecialSectionsRendererProps); L56 callback (inline callback)(s); L62 callback (inline callback)(section) |
+| `components/property/units-section.tsx` | TSX / React · 8,191 bytes · 180 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: UnitsSection<br>functions/methods (4): L26 function UnitsSection({ units, configurations }: UnitsSectionProps); L30 callback (inline callback)(c); L43 callback (inline callback)(u); L84 callback (inline callback)(unit, index) |
+| `components/property/verification-scorecard.tsx` | TSX / React · 4,434 bytes · 119 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: VerificationScorecard<br>functions/methods (4): L50 function VerificationScorecard({ className }: VerificationScorecardProps); L67 callback (inline callback)(area); L82 callback (inline callback)(check); L101 callback (inline callback)(layer) |
+| `components/rera/rera-status-badge.tsx` | TSX / React · 1,280 bytes · 42 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/models<br>exports: RERA_STATUS_STYLES, default export<br>functions/methods (1): L25 function ReraStatusBadge({ status, className = "", }: { status: ReraRequestStatus className?: string }) |
+| `components/search/search-content.tsx` | TSX / React · 11,244 bytes · 247 lines | Reusable UI or feature component<br>imports: react, next/navigation, next/link, lucide-react, @/components/ui/button, @/lib/utils<br>exports: default export<br>functions/methods (21): L10 function SearchContent(); L27 callback (inline callback)(); L28 async callback loadData(); L64 callback handleFilterChange(key: string, value: string); L65 callback (inline callback)(prev); L86 callback onChange(e); L90 callback (inline callback)(state); L101 callback onChange(e); L105 callback (inline callback)(category); L117 callback onChange(e); L121 callback (inline callback)(developer); L133 callback onChange(e); L136 callback (inline callback)(); L141 callback (inline callback)(b); L152 callback onChange(e); L162 callback onChange(e); L180 callback (inline callback)(property); L232 callback onClick(); L232 callback (inline callback)(p); L238 callback onClick(); L238 callback (inline callback)(p) |
+| `components/sections/advanced-search.tsx` | TSX / React · 34,208 bytes · 769 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button, next/navigation, next/link, @/lib/utils, @/hooks/use-voice-search, @/hooks/use-geolocation<br>exports: default export<br>functions/methods (55): L38 callback (inline callback)(range); L77 function isNearMeQuery(query: string); L78 callback (inline callback)(pattern); L116 function AdvancedSearch(); L146 async callback (inline callback)(query: string, location?: GeoLocation \\| null); L177 async callback (inline callback)(text: string); L195 callback (inline callback)(); L204 callback (inline callback)(); L214 callback (inline callback)(); L226 callback (inline callback)(); L227 callback (inline callback)(); L238 callback (inline callback)(); L240 callback (inline callback)(); L241 callback (inline callback)(); L243 callback (inline callback)(); L245 callback (inline callback)(); L246 callback (inline callback)(); L248 callback (inline callback)(); L252 callback (inline callback)(); L259 callback (inline callback)(); L265 callback (inline callback)(); L275 callback (inline callback)(prev); L280 callback (inline callback)(); L284 callback (inline callback)(); L287 async callback fetchProperties(); L305 callback (inline callback)(); L306 callback handleClickOutside(event: MouseEvent); L313 callback (inline callback)(); L316 callback (inline callback)(); L326 callback (inline callback)(p); L327 callback (inline callback)(p); L328 callback (inline callback)(p); L332 callback (inline callback)(item); L333 callback (inline callback)(item, index, self); L339 callback handleSearch(); L347 callback handleSuggestionClick(suggestion: string); L355 callback handleVoiceResultClick(property: any); L361 callback closeVoiceResults(); L368 callback getLocationBadge(source: string); L409 callback onChange(e); L414 callback onFocus(); L415 callback onKeyDown(e); L457 callback (inline callback)(suggestion, index); L460 callback onClick(); L565 callback (inline callback)(loc, i); L570 callback (inline callback)(type, i); L589 callback (inline callback)(st, i); L594 callback (inline callback)(dev, i); L599 callback (inline callback)(sector, i); L604 callback (inline callback)(amenity, i); L609 callback (inline callback)(type, i); L615 callback (inline callback)(landmark, i); L633 callback (inline callback)(property); L636 callback onClick(); L744 callback (inline callback)(category) |
+| `components/sections/banner-image.tsx` | TSX / React · 2,487 bytes · 45 lines | Reusable UI or feature component<br>imports: next/link<br>exports: default export<br>functions/methods (1): L6 function BannerImage() |
+| `components/sections/banner-slider.tsx` | TSX / React · 10,157 bytes · 278 lines | Reusable UI or feature component<br>imports: react, next/image, next/link, @/lib/utils, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (25): L62 function FirstSlideStatic(); L87 function SlideContent({ slide, active }: { slide: (typeof slides)[0]; active: boolean }); L136 function SlideImage({ slide, index, isActive, shouldLoad, }: { slide: (typeof slides)[0] index: number isActive: boolean shouldLoad: boolean }); L175 function BannerSlider(); L182 callback (inline callback)(); L184 callback (inline callback)(); L185 callback (inline callback)(); L186 callback (inline callback)(prev); L190 callback (inline callback)(); L191 callback markHydrated(); L192 callback (inline callback)(); L199 callback (inline callback)(); L202 callback (inline callback)(); L206 callback (inline callback)(); L210 callback (inline callback)(); L215 callback (inline callback)(); L219 callback (inline callback)(); L220 callback (inline callback)(prev); L223 callback (inline callback)(); L228 callback (inline callback)(); L230 callback (inline callback)(prev); L240 callback (inline callback)(slide, index); L262 callback (inline callback)(slide, index); L265 callback onClick(); L265 callback (inline callback)() |
+| `components/sections/categories.tsx` | TSX / React · 1,548 bytes · 39 lines | Reusable UI or feature component<br>imports: next/link, lucide-react<br>exports: default export<br>functions/methods (2): L11 function Categories(); L21 callback (inline callback)(category) |
+| `components/sections/category-section.tsx` | TSX / React · 2,634 bytes · 77 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, @/components/property/property-card, @/components/property/property-skeleton, lucide-react<br>exports: default export<br>functions/methods (5): L20 function CategorySection({ title, category, icon, limit = 4, description }: CategorySectionProps); L24 callback (inline callback)(); L25 async callback fetchProperties(); L54 callback (inline callback)(_, i); L59 callback (inline callback)(property) |
+| `components/sections/cta.tsx` | TSX / React · 3,127 bytes · 73 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (2): L5 function CTA(); L63 callback (inline callback)(item) |
+| `components/sections/dynamic-sections.tsx` | TSX / React · 11,025 bytes · 312 lines | Reusable UI or feature component<br>imports: react, next/link, next/image, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (19): L35 function PropertyCardEnhanced({ property, index }: { property: Property; index: number }); L41 callback getImageUrl(); L71 callback onMouseEnter(); L72 callback onMouseLeave(); L87 callback onError(); L114 callback onClick(e); L178 function DynamicSections(); L184 callback (inline callback)(); L185 async callback fetchSections(); L202 callback (inline callback)(); L204 callback (inline callback)(entries); L205 callback (inline callback)(entry); L207 callback (inline callback)(prev); L214 callback (inline callback)(ref); L218 callback (inline callback)(); L226 callback (inline callback)(i); L243 callback (inline callback)(section, sectionIndex); L247 callback ref(el); L291 callback (inline callback)(property, index) |
+| `components/sections/faqs.tsx` | TSX / React · 13,644 bytes · 305 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (6): L190 function FAQs(); L193 callback toggle(id: number); L194 callback (inline callback)(prev); L216 callback (inline callback)(faq, index); L221 callback onClick(); L272 callback (inline callback)(point) |
+| `components/sections/farm-testimonials.tsx` | TSX / React · 3,621 bytes · 96 lines | Reusable UI or feature component<br>imports: next/image, lucide-react<br>exports: default export<br>functions/methods (3): L41 function FarmTestimonials(); L58 callback (inline callback)(testimonial, index); L65 callback (inline callback)(_, i) |
+| `components/sections/featured-developers.tsx` | TSX / React · 7,310 bytes · 217 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (10): L16 function FeaturedDevelopers(); L20 callback (inline callback)(); L21 async callback fetchDevelopers(); L27 callback (inline callback)(dev: Developer); L28 callback (inline callback)(a: Developer, b: Developer); L51 callback (inline callback)(_, i); L70 callback duplicateRow(row: Developer[]); L148 function MarqueeRow({ developers, direction }: { developers: Developer[] direction: "left" \\| "right" }); L164 callback (inline callback)(developer, index); L173 function DeveloperCard({ developer }: { developer: Developer }) |
+| `components/sections/featured-listings.tsx` | TSX / React · 5,707 bytes · 136 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (6): L9 function FeaturedListings(); L13 callback (inline callback)(); L14 async callback fetchProperties(); L36 callback (inline callback)(_, i); L60 callback (inline callback)(property); L69 callback onError(e) |
+| `components/sections/featured-office-spaces.tsx` | TSX / React · 15,690 bytes · 450 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils, next/link<br>exports: default export<br>functions/methods (10): L89 function OfficeSpaceCard({ space, index, }: { space: typeof OFFICE_SPACES[0] index: number }); L103 callback (inline callback)(); L105 callback (inline callback)([entry]); L118 callback (inline callback)(); L122 callback (inline callback)(e: React.MouseEvent<HTMLDivElement>); L144 callback (inline callback)(); L163 callback onMouseEnter(); L298 callback (inline callback)(feature, i); L384 function FeaturedOfficeSpaces(); L438 callback (inline callback)(space, index) |
+| `components/sections/featured-video-properties.tsx` | TSX / React · 10,106 bytes · 301 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils, next/link<br>exports: default export<br>functions/methods (8): L63 function PropertyVideoCard({ property, index }: { property: typeof FEATURED_PROPERTIES[0]; index: number }); L70 callback (inline callback)(); L72 callback (inline callback)([entry]); L85 callback (inline callback)(); L100 callback onMouseEnter(); L101 callback onMouseLeave(); L254 function FeaturedVideoProperties(); L294 callback (inline callback)(property, index) |
+| `components/sections/handpicked-selections.tsx` | TSX / React · 2,465 bytes · 69 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, @/components/property/property-card, @/components/property/property-skeleton, lucide-react<br>exports: default export<br>functions/methods (5): L14 function HandpickedSelections({ limit = 4 }: HandpickedSelectionsProps); L18 callback (inline callback)(); L19 async callback fetchProperties(); L48 callback (inline callback)(_, i); L53 callback (inline callback)(property) |
+| `components/sections/hero.tsx` | TSX / React · 4,020 bytes · 80 lines | Reusable UI or feature component<br>imports: @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (1): L4 function Hero() |
+| `components/sections/how-it-works.tsx` | TSX / React · 1,474 bytes · 35 lines | Reusable UI or feature component<br>exports: default export<br>functions/methods (2): L8 function HowItWorks(); L18 callback (inline callback)(step, idx) |
+| `components/sections/investment-opportunities.tsx` | TSX / React · 6,041 bytes · 148 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (3): L66 function InvestmentOpportunities(); L81 callback (inline callback)(opportunity, index); L122 callback (inline callback)(feature) |
+| `components/sections/land-types-browse.tsx` | TSX / React · 6,064 bytes · 150 lines | Reusable UI or feature component<br>imports: next/image, next/link, lucide-react<br>exports: default export<br>functions/methods (3): L73 function LandTypesBrowse(); L95 callback (inline callback)(type, index); L132 callback (inline callback)([label, href]) |
+| `components/sections/list-your-land.tsx` | TSX / React · 4,209 bytes · 102 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react, ./youtube-facade<br>exports: default export<br>functions/methods (2): L6 function ListYourLandGuide(); L59 callback (inline callback)(step, index) |
+| `components/sections/luxury-showcase.tsx` | TSX / React · 6,462 bytes · 155 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (2): L39 function LuxuryShowcase(); L99 callback (inline callback)(property) |
+| `components/sections/new-properties.tsx` | TSX / React · 9,596 bytes · 189 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (17): L9 function NewProperties(); L17 callback scrollListings(direction: "next" \\| "previous"); L34 callback (inline callback)(); L35 async callback fetchProperties(); L41 callback (inline callback)(property: any); L51 callback (inline callback)(); L53 callback (inline callback)(); L54 callback (inline callback)(); L66 callback (inline callback)(_, i); L92 callback onClick(); L100 callback onClick(); L114 callback onMouseEnter(); L115 callback onMouseLeave(); L116 callback onFocusCapture(); L117 callback onBlurCapture(); L121 callback (inline callback)(property); L130 callback onError(e) |
+| `components/sections/popular-locations.tsx` | TSX / React · 2,542 bytes · 55 lines | Reusable UI or feature component<br>imports: next/link, lucide-react<br>exports: default export<br>functions/methods (2): L19 function PopularLocations(); L34 callback (inline callback)(loc) |
+| `components/sections/popular-regions.tsx` | TSX / React · 6,533 bytes · 151 lines | Reusable UI or feature component<br>imports: next/image, next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (3): L66 function PopularRegions(); L86 callback (inline callback)(region); L119 callback (inline callback)(city) |
+| `components/sections/popular-states.tsx` | TSX / React · 3,456 bytes · 94 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (2): L43 function PopularStates(); L61 callback (inline callback)(state) |
+| `components/sections/promo-banners.tsx` | TSX / React · 6,937 bytes · 186 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (13): L44 function PromoBanners(); L48 callback (inline callback)(); L51 callback (inline callback)(); L52 callback (inline callback)(prev); L55 callback (inline callback)(); L63 callback (inline callback)(banner, index); L74 callback onMouseEnter(); L75 callback onMouseLeave(); L118 callback onMouseEnter(); L119 callback onMouseLeave(); L121 callback (inline callback)(banner, index); L171 callback (inline callback)(_, index); L174 callback onClick() |
+| `components/sections/property-types.tsx` | TSX / React · 2,911 bytes · 83 lines | Reusable UI or feature component<br>imports: next/link, lucide-react<br>exports: default export<br>functions/methods (2): L39 function PropertyTypes(); L51 callback (inline callback)(type) |
+| `components/sections/recently-viewed.tsx` | TSX / React · 3,703 bytes · 94 lines | Reusable UI or feature component<br>imports: @/hooks/use-recently-viewed, lucide-react, next/link, next/image, @/components/ui/button<br>exports: default export<br>functions/methods (2): L9 function RecentlyViewed(); L42 callback (inline callback)(item) |
+| `components/sections/recommended-properties.tsx` | TSX / React · 7,483 bytes · 172 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (5): L21 function RecommendedProperties(); L25 callback (inline callback)(); L26 async callback fetchProperties(); L65 callback (inline callback)(property); L75 callback onError(e) |
+| `components/sections/recommended-property.tsx` | TSX / React · 8,518 bytes · 172 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (5): L27 function RecommendedProperty(); L31 callback (inline callback)(); L32 async callback fetchProperties(); L56 callback (inline callback)(_, i); L80 callback (inline callback)(property, index) |
+| `components/sections/search-map-promo.tsx` | TSX / React · 8,463 bytes · 131 lines | Reusable UI or feature component<br>imports: next/link, @/components/ui/button, lucide-react<br>exports: default export<br>functions/methods (1): L5 function SearchMapPromo() |
+| `components/sections/seller-roadblocks.tsx` | TSX / React · 2,004 bytes · 25 lines | Reusable UI or feature component<br>imports: next/link, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (1): L5 function SellerRoadblocks() |
+| `components/sections/services.tsx` | TSX / React · 2,244 bytes · 67 lines | Reusable UI or feature component<br>imports: @/components/ui/card<br>exports: default export<br>functions/methods (2): L36 function Services(); L48 callback (inline callback)(service, index) |
+| `components/sections/state-documents.tsx` | TSX / React · 12,146 bytes · 250 lines | Reusable UI or feature component<br>imports: react, next/link, lucide-react<br>exports: default export<br>functions/methods (6): L110 function StateDocuments(); L112 callback (inline callback)(s); L138 callback (inline callback)(s); L145 callback onClick(); L182 callback (inline callback)(doc, i); L218 callback (inline callback)(doc) |
+| `components/sections/state-portal-finder.tsx` | TSX / React · 7,011 bytes · 147 lines | Reusable UI or feature component<br>imports: react, lucide-react<br>exports: default export<br>functions/methods (7): L65 function StatePortalFinder(); L69 callback (inline callback)(); L69 callback (inline callback)(state); L93 callback onChange(event); L96 callback (inline callback)(state); L104 callback onChange(event); L107 callback (inline callback)(task) |
+| `components/sections/stats-bar.tsx` | TSX / React · 1,798 bytes · 63 lines | Reusable UI or feature component<br>imports: lucide-react<br>exports: default export<br>functions/methods (2): L30 function StatsBar(); L35 callback (inline callback)(stat) |
+| `components/sections/testimonials.tsx` | TSX / React · 6,675 bytes · 162 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (10): L42 function Testimonials(); L45 callback nextTestimonial(); L46 callback (inline callback)(prev); L49 callback prevTestimonial(); L50 callback (inline callback)(prev); L80 callback (inline callback)(_, i); L127 callback (inline callback)(_, index); L130 callback onClick(); L146 callback (inline callback)(t, index); L149 callback onClick() |
+| `components/sections/trending-land-properties.tsx` | TSX / React · 7,054 bytes · 154 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (6): L9 function TrendingLandProperties(); L13 callback (inline callback)(); L14 async callback fetchProperties(); L36 callback (inline callback)(_, i); L62 callback (inline callback)(property); L72 callback onError(e) |
+| `components/sections/trending-locations.tsx` | TSX / React · 3,719 bytes · 104 lines | Reusable UI or feature component<br>imports: next/link, next/image, lucide-react<br>exports: default export<br>functions/methods (2): L58 function TrendingLocations(); L71 callback (inline callback)(location) |
+| `components/sections/trending-tabs-section.tsx` | TSX / React · 4,288 bytes · 107 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, @/components/ui/tabs, @/components/property/property-card, @/components/property/property-skeleton, lucide-react<br>exports: default export<br>functions/methods (8): L26 function TrendingTabsSection({ limit = 8 }: TrendingTabsSectionProps); L31 callback (inline callback)(); L32 async callback fetchProperties(); L36 async callback (inline callback)(tab); L66 callback (inline callback)(tab); L77 callback (inline callback)(tab); L82 callback (inline callback)(_, i); L87 callback (inline callback)(property) |
+| `components/sections/unit-converter-promo.tsx` | TSX / React · 1,487 bytes · 25 lines | Reusable UI or feature component<br>imports: next/link, lucide-react, @/components/ui/button<br>exports: default export<br>functions/methods (1): L5 function UnitConverterPromo() |
+| `components/sections/verified-properties.tsx` | TSX / React · 7,128 bytes · 153 lines | Reusable UI or feature component<br>imports: react, next/link, @/components/ui/button, lucide-react, @/lib/utils<br>exports: default export<br>functions/methods (10): L9 function VerifiedProperties(); L14 callback (inline callback)(); L15 async callback fetchProperties(); L38 callback (inline callback)(_, i); L63 callback onClick(); L63 callback (inline callback)(i); L71 callback onClick(); L71 callback (inline callback)(i); L84 callback (inline callback)(property); L93 callback onError(e) |
+| `components/sections/why-choose-us.tsx` | TSX / React · 4,084 bytes · 89 lines | Reusable UI or feature component<br>imports: lucide-react<br>exports: default export<br>functions/methods (2): L36 function WhyChooseUs(); L62 callback (inline callback)(feature, index) |
+| `components/sections/youtube-facade.tsx` | TSX / React · 1,757 bytes · 63 lines | Reusable UI or feature component<br>imports: react, next/image, lucide-react<br>exports: default export<br>functions/methods (2): L15 function YouTubeFacade({ videoId, title, className, }: { videoId: string title: string className?: string }); L43 callback onClick() |
+| `components/seo/breadcrumb-json-ld.tsx` | TSX / React · 557 bytes · 26 lines | Reusable UI or feature component<br>exports: default export<br>functions/methods (2): L6 function BreadcrumbJsonLd({ items }: { items: BreadcrumbItem[] }); L7 callback (inline callback)(item, index) |
+| `components/services/service-enquiry-form.tsx` | TSX / React · 6,723 bytes · 193 lines | Reusable UI or feature component<br>imports: react, @/components/ui/button, @/components/ui/input, @/components/ui/textarea, @/components/ui/label, @/components/ui/select, lucide-react, sonner<br>exports: default export<br>functions/methods (8): L18 function ServiceEnquiryForm({ serviceName, serviceId, compact = false }: ServiceEnquiryFormProps); L30 async callback handleSubmit(e: React.FormEvent); L79 callback onClick(); L98 callback onChange(e); L113 callback onChange(e); L131 callback onChange(e); L142 callback onValueChange(value); L166 callback onChange(e) |
+| `components/theme-provider.tsx` | TSX / React · 292 bytes · 11 lines | Reusable UI or feature component<br>imports: react, next-themes<br>exports: ThemeProvider<br>functions/methods (1): L9 function ThemeProvider({ children, ...props }: ThemeProviderProps) |
+| `components/tools/bigha-acre-converter.tsx` | TSX / React · 13,698 bytes · 141 lines | Reusable UI or feature component<br>imports: react, lucide-react<br>exports: default export<br>functions/methods (11): L29 function formatAcres(value: number); L33 function BighaAcreConverter(); L37 callback (inline callback)(region); L69 callback onClick(); L73 callback onChange(event); L74 callback (inline callback)(region); L81 callback onChange(event); L87 callback onChange(event); L110 callback (inline callback)(region); L110 callback (inline callback)(region); L135 callback (inline callback)(example) |
+| `components/ui/accordion.tsx` | TSX / React · 2,054 bytes · 66 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-accordion, lucide-react, @/lib/utils<br>exports: Accordion, AccordionItem, AccordionTrigger, AccordionContent<br>functions/methods (4): L9 function Accordion({ ...props }: React.ComponentProps<typeof AccordionPrimitive.Root>); L15 function AccordionItem({ className, ...props }: React.ComponentProps<typeof AccordionPrimitive.Item>); L28 function AccordionTrigger({ className, children, ...props }: React.ComponentProps<typeof AccordionPrimitive.Trigger>); L50 function AccordionContent({ className, children, ...props }: React.ComponentProps<typeof AccordionPrimitive.Content>) |
+| `components/ui/alert-dialog.tsx` | TSX / React · 3,867 bytes · 157 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-alert-dialog, @/lib/utils, @/components/ui/button<br>exports: AlertDialog, AlertDialogPortal, AlertDialogOverlay, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel<br>functions/methods (11): L9 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>); L15 function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>); L23 function AlertDialogPortal({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>); L31 function AlertDialogOverlay({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>); L47 function AlertDialogContent({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content>); L66 function AlertDialogHeader({ className, ...props }: React.ComponentProps<'div'>); L79 function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>); L95 function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Title>); L108 function AlertDialogDescription({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Description>); L121 function AlertDialogAction({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Action>); L133 function AlertDialogCancel({ className, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) |
+| `components/ui/alert.tsx` | TSX / React · 1,617 bytes · 66 lines | Reusable UI or feature component<br>imports: react, class-variance-authority, @/lib/utils<br>exports: Alert, AlertTitle, AlertDescription<br>functions/methods (3): L22 function Alert({ className, variant, ...props }: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>); L37 function AlertTitle({ className, ...props }: React.ComponentProps<'div'>); L50 function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/aspect-ratio.tsx` | TSX / React · 280 bytes · 11 lines | Reusable UI or feature component<br>imports: @radix-ui/react-aspect-ratio<br>exports: AspectRatio<br>functions/methods (1): L5 function AspectRatio({ ...props }: React.ComponentProps<typeof AspectRatioPrimitive.Root>) |
+| `components/ui/avatar.tsx` | TSX / React · 1,099 bytes · 53 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-avatar, @/lib/utils<br>exports: Avatar, AvatarImage, AvatarFallback<br>functions/methods (3): L8 function Avatar({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Root>); L24 function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>); L37 function AvatarFallback({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Fallback>) |
+| `components/ui/badge.tsx` | TSX / React · 1,632 bytes · 46 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slot, class-variance-authority, @/lib/utils<br>exports: Badge, badgeVariants<br>functions/methods (1): L28 function Badge({ className, variant, asChild = false, ...props }: React.ComponentProps<'span'> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) |
+| `components/ui/breadcrumb.tsx` | TSX / React · 2,358 bytes · 109 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slot, lucide-react, @/lib/utils<br>exports: Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator, BreadcrumbEllipsis<br>functions/methods (7): L7 function Breadcrumb({ ...props }: React.ComponentProps<'nav'>); L11 function BreadcrumbList({ className, ...props }: React.ComponentProps<'ol'>); L24 function BreadcrumbItem({ className, ...props }: React.ComponentProps<'li'>); L34 function BreadcrumbLink({ asChild, className, ...props }: React.ComponentProps<'a'> & { asChild?: boolean }); L52 function BreadcrumbPage({ className, ...props }: React.ComponentProps<'span'>); L65 function BreadcrumbSeparator({ children, className, ...props }: React.ComponentProps<'li'>); L83 function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<'span'>) |
+| `components/ui/button-group.tsx` | TSX / React · 2,212 bytes · 83 lines | Reusable UI or feature component<br>imports: @radix-ui/react-slot, class-variance-authority, @/lib/utils, @/components/ui/separator<br>exports: ButtonGroup, ButtonGroupSeparator, ButtonGroupText, buttonGroupVariants<br>functions/methods (3): L24 function ButtonGroup({ className, orientation, ...props }: React.ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>); L40 function ButtonGroupText({ className, asChild = false, ...props }: React.ComponentProps<'div'> & { asChild?: boolean }); L60 function ButtonGroupSeparator({ className, orientation = 'vertical', ...props }: React.ComponentProps<typeof Separator>) |
+| `components/ui/button.tsx` | TSX / React · 2,143 bytes · 60 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slot, class-variance-authority, @/lib/utils<br>exports: Button, buttonVariants<br>functions/methods (1): L39 function Button({ className, variant, size, asChild = false, ...props }: React.ComponentProps<'button'> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) |
+| `components/ui/calendar.tsx` | TSX / React · 7,679 bytes · 213 lines | Reusable UI or feature component<br>imports: react, lucide-react, react-day-picker, @/lib/utils, @/components/ui/button<br>exports: Calendar, CalendarDayButton<br>functions/methods (7): L14 function Calendar({ className, classNames, showOutsideDays = true, captionLayout = 'label', buttonVariant = 'ghost', formatters, components, ...props }: React.ComponentProps<typeof DayPicker> & { buttonVariant?: React.ComponentProps<typeof Button>['variant'] }); L39 callback formatMonthDropdown(date); L128 callback Root({ className, rootRef, ...props }); L138 callback Chevron({ className, orientation, ...props }); L159 callback WeekNumber({ children, ...props }); L175 function CalendarDayButton({ className, day, modifiers, ...props }: React.ComponentProps<typeof DayButton>); L184 callback (inline callback)() |
+| `components/ui/card.tsx` | TSX / React · 1,990 bytes · 92 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent<br>functions/methods (7): L5 function Card({ className, ...props }: React.ComponentProps<'div'>); L18 function CardHeader({ className, ...props }: React.ComponentProps<'div'>); L31 function CardTitle({ className, ...props }: React.ComponentProps<'div'>); L41 function CardDescription({ className, ...props }: React.ComponentProps<'div'>); L51 function CardAction({ className, ...props }: React.ComponentProps<'div'>); L64 function CardContent({ className, ...props }: React.ComponentProps<'div'>); L74 function CardFooter({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/carousel.tsx` | TSX / React · 5,562 bytes · 241 lines | Reusable UI or feature component<br>imports: react, embla-carousel-react, lucide-react, @/lib/utils, @/components/ui/button<br>exports: CarouselApi, Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext<br>functions/methods (13): L35 function useCarousel(); L45 function Carousel({ orientation = 'horizontal', opts, setApi, plugins, className, children, ...props }: React.ComponentProps<'div'> & CarouselProps); L64 callback (inline callback)(api: CarouselApi); L70 callback (inline callback)(); L74 callback (inline callback)(); L79 callback (inline callback)(event: React.KeyboardEvent<HTMLDivElement>); L91 callback (inline callback)(); L96 callback (inline callback)(); L102 callback (inline callback)(); L135 function CarouselContent({ className, ...props }: React.ComponentProps<'div'>); L156 function CarouselItem({ className, ...props }: React.ComponentProps<'div'>); L174 function CarouselPrevious({ className, variant = 'outline', size = 'icon', ...props }: React.ComponentProps<typeof Button>); L204 function CarouselNext({ className, variant = 'outline', size = 'icon', ...props }: React.ComponentProps<typeof Button>) |
+| `components/ui/chart.tsx` | TSX / React · 9,786 bytes · 353 lines | Reusable UI or feature component<br>imports: react, recharts, @/lib/utils<br>exports: ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, ChartStyle<br>functions/methods (12): L27 function useChart(); L37 function ChartContainer({ id, className, children, config, ...props }: React.ComponentProps<'div'> & { config: ChartConfig children: React.ComponentProps< typeof RechartsPrimitive.ResponsiveContainer >['children'] }); L72 callback ChartStyle({ id, config }: { id: string; config: ChartConfig }); L74 callback (inline callback)([, config]); L86 callback (inline callback)([theme, prefix]); L89 callback (inline callback)([key, itemConfig]); L107 function ChartTooltipContent({ active, payload, className, indicator = 'dot', hideLabel = false, hideIndicator = false, label, labelFormatter, labelClassName, formatter, color, nameKey, labelKey, }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> & React.ComponentProps<'div'> & { hideLabel?: boolean hideIndicator?: boolean indicator?: 'line' \\| 'dot' \\| 'dashed' nameKey?: string labelKey?: string }); L131 callback (inline callback)(); L182 callback (inline callback)(item, index); L253 function ChartLegendContent({ className, hideIcon = false, payload, verticalAlign = 'bottom', nameKey, }: React.ComponentProps<'div'> & Pick<RechartsPrimitive.LegendProps, 'payload' \\| 'verticalAlign'> & { hideIcon?: boolean nameKey?: string }); L278 callback (inline callback)(item); L308 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) |
+| `components/ui/checkbox.tsx` | TSX / React · 1,227 bytes · 32 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-checkbox, lucide-react, @/lib/utils<br>exports: Checkbox<br>functions/methods (1): L9 function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) |
+| `components/ui/collapsible.tsx` | TSX / React · 800 bytes · 33 lines | Reusable UI or feature component<br>imports: @radix-ui/react-collapsible<br>exports: Collapsible, CollapsibleTrigger, CollapsibleContent<br>functions/methods (3): L5 function Collapsible({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.Root>); L11 function CollapsibleTrigger({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>); L22 function CollapsibleContent({ ...props }: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) |
+| `components/ui/combo-select.tsx` | TSX / React · 10,723 bytes · 351 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: ComboSelect, MultiComboSelect<br>functions/methods (26): L29 function ComboSelect({ value, onChange, options, onAddNew, placeholder = "Select or add new...", label, multiple = false, loading = false, className, disabled = false, dropdownPosition = "auto", }: ComboSelectProps); L51 callback (inline callback)(); L68 callback (inline callback)(); L69 callback handleClickOutside(event: MouseEvent); L76 callback (inline callback)(); L80 callback (inline callback)(); L82 callback (inline callback)(); L83 callback (inline callback)(); L87 callback (inline callback)(opt); L91 callback isValueSelected(optionName: string); L98 callback handleSelect(optionName: string); L101 callback (inline callback)(v); L112 async callback handleAddNew(); L116 callback (inline callback)(opt); L139 callback handleKeyDown(e: React.KeyboardEvent); L143 callback (inline callback)(opt); L157 callback removeTag(tagName: string, e: React.MouseEvent); L160 callback (inline callback)(v); L166 callback (inline callback)(opt); L180 callback (inline callback)(tag); L188 callback onClick(e); L200 callback onClick(); L212 callback onChange(e); L251 callback (inline callback)(option); L254 callback onClick(); L324 function MultiComboSelect({ value = [], onChange, options, onAddNew, placeholder = "Select or add items...", label, loading = false, className, disabled = false, dropdownPosition = "auto", }: MultiComboSelectProps) |
+| `components/ui/command.tsx` | TSX / React · 4,824 bytes · 184 lines | Reusable UI or feature component<br>imports: react, cmdk, lucide-react, @/lib/utils, @/components/ui/dialog<br>exports: Command, CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandShortcut, CommandSeparator<br>functions/methods (9): L16 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>); L32 function CommandDialog({ title = 'Command Palette', description = 'Search for a command to run...', children, className, showCloseButton = true, ...props }: React.ComponentProps<typeof Dialog> & { title?: string description?: string className?: string showCloseButton?: boolean }); L63 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>); L85 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>); L101 function CommandEmpty({ ...props }: React.ComponentProps<typeof CommandPrimitive.Empty>); L113 function CommandGroup({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Group>); L129 function CommandSeparator({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Separator>); L142 function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>); L158 function CommandShortcut({ className, ...props }: React.ComponentProps<'span'>) |
+| `components/ui/context-menu.tsx` | TSX / React · 8,282 bytes · 252 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-context-menu, lucide-react, @/lib/utils<br>exports: ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuCheckboxItem, ContextMenuRadioItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuGroup, ContextMenuPortal, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuRadioGroup<br>functions/methods (15): L9 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>); L15 function ContextMenuTrigger({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Trigger>); L23 function ContextMenuGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Group>); L31 function ContextMenuPortal({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Portal>); L39 function ContextMenuSub({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Sub>); L45 function ContextMenuRadioGroup({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioGroup>); L56 function ContextMenuSubTrigger({ className, inset, children, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger> & { inset?: boolean }); L80 function ContextMenuSubContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>); L96 function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Content>); L114 function ContextMenuItem({ className, inset, variant = 'default', ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Item> & { inset?: boolean variant?: 'default' \\| 'destructive' }); L137 function ContextMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.CheckboxItem>); L163 function ContextMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.RadioItem>); L187 function ContextMenuLabel({ className, inset, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Label> & { inset?: boolean }); L207 function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>); L220 function ContextMenuShortcut({ className, ...props }: React.ComponentProps<'span'>) |
+| `components/ui/dialog.tsx` | TSX / React · 3,985 bytes · 143 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-dialog, lucide-react, @/lib/utils<br>exports: Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger<br>functions/methods (10): L9 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>); L15 function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>); L21 function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>); L27 function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>); L33 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>); L49 function DialogContent({ className, children, showCloseButton = true, ...props }: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean }); L83 function DialogHeader({ className, ...props }: React.ComponentProps<'div'>); L93 function DialogFooter({ className, ...props }: React.ComponentProps<'div'>); L106 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>); L119 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) |
+| `components/ui/drawer.tsx` | TSX / React · 4,258 bytes · 135 lines | Reusable UI or feature component<br>imports: react, vaul, @/lib/utils<br>exports: Drawer, DrawerPortal, DrawerOverlay, DrawerTrigger, DrawerClose, DrawerContent, DrawerHeader, DrawerFooter, DrawerTitle, DrawerDescription<br>functions/methods (10): L8 function Drawer({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>); L14 function DrawerTrigger({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Trigger>); L20 function DrawerPortal({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Portal>); L26 function DrawerClose({ ...props }: React.ComponentProps<typeof DrawerPrimitive.Close>); L32 function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Overlay>); L48 function DrawerContent({ className, children, ...props }: React.ComponentProps<typeof DrawerPrimitive.Content>); L75 function DrawerHeader({ className, ...props }: React.ComponentProps<'div'>); L88 function DrawerFooter({ className, ...props }: React.ComponentProps<'div'>); L98 function DrawerTitle({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Title>); L111 function DrawerDescription({ className, ...props }: React.ComponentProps<typeof DrawerPrimitive.Description>) |
+| `components/ui/dropdown-menu.tsx` | TSX / React · 8,432 bytes · 257 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-dropdown-menu, lucide-react, @/lib/utils<br>exports: DropdownMenu, DropdownMenuPortal, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent<br>functions/methods (15): L9 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>); L15 function DropdownMenuPortal({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Portal>); L23 function DropdownMenuTrigger({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>); L34 function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>); L54 function DropdownMenuGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Group>); L62 function DropdownMenuItem({ className, inset, variant = 'default', ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & { inset?: boolean variant?: 'default' \\| 'destructive' }); L85 function DropdownMenuCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>); L111 function DropdownMenuRadioGroup({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>); L122 function DropdownMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>); L146 function DropdownMenuLabel({ className, inset, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Label> & { inset?: boolean }); L166 function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Separator>); L179 function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<'span'>); L195 function DropdownMenuSub({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>); L201 function DropdownMenuSubTrigger({ className, inset, children, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger> & { inset?: boolean }); L225 function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) |
+| `components/ui/empty.tsx` | TSX / React · 2,401 bytes · 104 lines | Reusable UI or feature component<br>imports: class-variance-authority, @/lib/utils<br>exports: Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia<br>functions/methods (6): L5 function Empty({ className, ...props }: React.ComponentProps<'div'>); L18 function EmptyHeader({ className, ...props }: React.ComponentProps<'div'>); L46 function EmptyMedia({ className, variant = 'default', ...props }: React.ComponentProps<'div'> & VariantProps<typeof emptyMediaVariants>); L61 function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>); L71 function EmptyDescription({ className, ...props }: React.ComponentProps<'p'>); L84 function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/field.tsx` | TSX / React · 6,055 bytes · 244 lines | Reusable UI or feature component<br>imports: react, class-variance-authority, @/lib/utils, @/components/ui/label, @/components/ui/separator<br>exports: Field, FieldLabel, FieldDescription, FieldError, FieldGroup, FieldLegend, FieldSeparator, FieldSet, FieldContent, FieldTitle<br>functions/methods (12): L10 function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>); L24 function FieldLegend({ className, variant = 'legend', ...props }: React.ComponentProps<'legend'> & { variant?: 'legend' \\| 'label' }); L44 function FieldGroup({ className, ...props }: React.ComponentProps<'div'>); L81 function Field({ className, orientation = 'vertical', ...props }: React.ComponentProps<'div'> & VariantProps<typeof fieldVariants>); L97 function FieldContent({ className, ...props }: React.ComponentProps<'div'>); L110 function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>); L128 function FieldTitle({ className, ...props }: React.ComponentProps<'div'>); L141 function FieldDescription({ className, ...props }: React.ComponentProps<'p'>); L156 function FieldSeparator({ children, className, ...props }: React.ComponentProps<'div'> & { children?: React.ReactNode }); L186 function FieldError({ className, children, errors, ...props }: React.ComponentProps<'div'> & { errors?: Array<{ message?: string } \\| undefined> }); L194 callback (inline callback)(); L210 callback (inline callback)(error, index) |
+| `components/ui/form.tsx` | TSX / React · 3,761 bytes · 167 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-label, @radix-ui/react-slot, react-hook-form, @/lib/utils, @/components/ui/label<br>exports: useFormField, Form, FormItem, FormLabel, FormControl, FormDescription, FormMessage, FormField<br>functions/methods (7): L32 callback FormField({ ...props }: ControllerProps<TFieldValues, TName>); L45 callback useFormField(); L76 function FormItem({ className, ...props }: React.ComponentProps<'div'>); L90 function FormLabel({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>); L107 function FormControl({ ...props }: React.ComponentProps<typeof Slot>); L125 function FormDescription({ className, ...props }: React.ComponentProps<'p'>); L138 function FormMessage({ className, ...props }: React.ComponentProps<'p'>) |
+| `components/ui/hover-card.tsx` | TSX / React · 1,533 bytes · 44 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-hover-card, @/lib/utils<br>exports: HoverCard, HoverCardTrigger, HoverCardContent<br>functions/methods (3): L8 function HoverCard({ ...props }: React.ComponentProps<typeof HoverCardPrimitive.Root>); L14 function HoverCardTrigger({ ...props }: React.ComponentProps<typeof HoverCardPrimitive.Trigger>); L22 function HoverCardContent({ className, align = 'center', sideOffset = 4, ...props }: React.ComponentProps<typeof HoverCardPrimitive.Content>) |
+| `components/ui/input-group.tsx` | TSX / React · 5,031 bytes · 169 lines | Reusable UI or feature component<br>imports: class-variance-authority, @/lib/utils, @/components/ui/button, @/components/ui/input, @/components/ui/textarea<br>exports: InputGroup, InputGroupAddon, InputGroupButton, InputGroupText, InputGroupInput, InputGroupTextarea<br>functions/methods (7): L10 function InputGroup({ className, ...props }: React.ComponentProps<'div'>); L59 function InputGroupAddon({ className, align = 'inline-start', ...props }: React.ComponentProps<'div'> & VariantProps<typeof inputGroupAddonVariants>); L70 callback onClick(e); L99 function InputGroupButton({ className, type = 'button', variant = 'ghost', size = 'xs', ...props }: Omit<React.ComponentProps<typeof Button>, 'size'> & VariantProps<typeof inputGroupButtonVariants>); L118 function InputGroupText({ className, ...props }: React.ComponentProps<'span'>); L130 function InputGroupInput({ className, ...props }: React.ComponentProps<'input'>); L146 function InputGroupTextarea({ className, ...props }: React.ComponentProps<'textarea'>) |
+| `components/ui/input-otp.tsx` | TSX / React · 2,256 bytes · 77 lines | Reusable UI or feature component<br>imports: react, input-otp, lucide-react, @/lib/utils<br>exports: InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator<br>functions/methods (4): L9 function InputOTP({ className, containerClassName, ...props }: React.ComponentProps<typeof OTPInput> & { containerClassName?: string }); L29 function InputOTPGroup({ className, ...props }: React.ComponentProps<'div'>); L39 function InputOTPSlot({ index, className, ...props }: React.ComponentProps<'div'> & { index: number }); L69 function InputOTPSeparator({ ...props }: React.ComponentProps<'div'>) |
+| `components/ui/input.tsx` | TSX / React · 963 bytes · 21 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: Input<br>functions/methods (1): L5 function Input({ className, type, ...props }: React.ComponentProps<'input'>) |
+| `components/ui/item.tsx` | TSX / React · 4,503 bytes · 193 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slot, class-variance-authority, @/lib/utils, @/components/ui/separator<br>exports: Item, ItemMedia, ItemContent, ItemActions, ItemGroup, ItemSeparator, ItemTitle, ItemDescription, ItemHeader, ItemFooter<br>functions/methods (10): L8 function ItemGroup({ className, ...props }: React.ComponentProps<'div'>); L19 function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>); L54 function Item({ className, variant = 'default', size = 'default', asChild = false, ...props }: React.ComponentProps<'div'> & VariantProps<typeof itemVariants> & { asChild?: boolean }); L91 function ItemMedia({ className, variant = 'default', ...props }: React.ComponentProps<'div'> & VariantProps<typeof itemMediaVariants>); L106 function ItemContent({ className, ...props }: React.ComponentProps<'div'>); L119 function ItemTitle({ className, ...props }: React.ComponentProps<'div'>); L132 function ItemDescription({ className, ...props }: React.ComponentProps<'p'>); L146 function ItemActions({ className, ...props }: React.ComponentProps<'div'>); L156 function ItemHeader({ className, ...props }: React.ComponentProps<'div'>); L169 function ItemFooter({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/kbd.tsx` | TSX / React · 863 bytes · 28 lines | Reusable UI or feature component<br>imports: @/lib/utils<br>exports: Kbd, KbdGroup<br>functions/methods (2): L3 function Kbd({ className, ...props }: React.ComponentProps<'kbd'>); L18 function KbdGroup({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/label.tsx` | TSX / React · 612 bytes · 24 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-label, @/lib/utils<br>exports: Label<br>functions/methods (1): L8 function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) |
+| `components/ui/menubar.tsx` | TSX / React · 8,404 bytes · 276 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-menubar, lucide-react, @/lib/utils<br>exports: Menubar, MenubarPortal, MenubarMenu, MenubarTrigger, MenubarContent, MenubarGroup, MenubarSeparator, MenubarLabel, MenubarItem, MenubarShortcut, MenubarCheckboxItem, MenubarRadioGroup, MenubarRadioItem, MenubarSub, MenubarSubTrigger, MenubarSubContent<br>functions/methods (16): L9 function Menubar({ className, ...props }: React.ComponentProps<typeof MenubarPrimitive.Root>); L25 function MenubarMenu({ ...props }: React.ComponentProps<typeof MenubarPrimitive.Menu>); L31 function MenubarGroup({ ...props }: React.ComponentProps<typeof MenubarPrimitive.Group>); L37 function MenubarPortal({ ...props }: React.ComponentProps<typeof MenubarPrimitive.Portal>); L43 function MenubarRadioGroup({ ...props }: React.ComponentProps<typeof MenubarPrimitive.RadioGroup>); L51 function MenubarTrigger({ className, ...props }: React.ComponentProps<typeof MenubarPrimitive.Trigger>); L67 function MenubarContent({ className, align = 'start', alignOffset = -4, sideOffset = 8, ...props }: React.ComponentProps<typeof MenubarPrimitive.Content>); L91 function MenubarItem({ className, inset, variant = 'default', ...props }: React.ComponentProps<typeof MenubarPrimitive.Item> & { inset?: boolean variant?: 'default' \\| 'destructive' }); L114 function MenubarCheckboxItem({ className, children, checked, ...props }: React.ComponentProps<typeof MenubarPrimitive.CheckboxItem>); L140 function MenubarRadioItem({ className, children, ...props }: React.ComponentProps<typeof MenubarPrimitive.RadioItem>); L164 function MenubarLabel({ className, inset, ...props }: React.ComponentProps<typeof MenubarPrimitive.Label> & { inset?: boolean }); L184 function MenubarSeparator({ className, ...props }: React.ComponentProps<typeof MenubarPrimitive.Separator>); L197 function MenubarShortcut({ className, ...props }: React.ComponentProps<'span'>); L213 function MenubarSub({ ...props }: React.ComponentProps<typeof MenubarPrimitive.Sub>); L219 function MenubarSubTrigger({ className, inset, children, ...props }: React.ComponentProps<typeof MenubarPrimitive.SubTrigger> & { inset?: boolean }); L243 function MenubarSubContent({ className, ...props }: React.ComponentProps<typeof MenubarPrimitive.SubContent>) |
+| `components/ui/navigation-menu.tsx` | TSX / React · 6,651 bytes · 166 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-navigation-menu, class-variance-authority, lucide-react, @/lib/utils<br>exports: NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuContent, NavigationMenuTrigger, NavigationMenuLink, NavigationMenuIndicator, NavigationMenuViewport, navigationMenuTriggerStyle<br>functions/methods (8): L8 function NavigationMenu({ className, children, viewport = true, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Root> & { viewport?: boolean }); L32 function NavigationMenuList({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.List>); L48 function NavigationMenuItem({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Item>); L65 function NavigationMenuTrigger({ className, children, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Trigger>); L85 function NavigationMenuContent({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Content>); L102 function NavigationMenuViewport({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Viewport>); L122 function NavigationMenuLink({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Link>); L138 function NavigationMenuIndicator({ className, ...props }: React.ComponentProps<typeof NavigationMenuPrimitive.Indicator>) |
+| `components/ui/pagination.tsx` | TSX / React · 2,713 bytes · 127 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils, @/components/ui/button<br>exports: Pagination, PaginationContent, PaginationLink, PaginationItem, PaginationPrevious, PaginationNext, PaginationEllipsis<br>functions/methods (7): L11 function Pagination({ className, ...props }: React.ComponentProps<'nav'>); L23 function PaginationContent({ className, ...props }: React.ComponentProps<'ul'>); L36 function PaginationItem({ ...props }: React.ComponentProps<'li'>); L45 function PaginationLink({ className, isActive, size = 'icon', ...props }: PaginationLinkProps); L68 function PaginationPrevious({ className, ...props }: React.ComponentProps<typeof PaginationLink>); L85 function PaginationNext({ className, ...props }: React.ComponentProps<typeof PaginationLink>); L102 function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'>) |
+| `components/ui/popover.tsx` | TSX / React · 1,636 bytes · 48 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-popover, @/lib/utils<br>exports: Popover, PopoverTrigger, PopoverContent, PopoverAnchor<br>functions/methods (4): L8 function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>); L14 function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>); L20 function PopoverContent({ className, align = 'center', sideOffset = 4, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>); L42 function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>) |
+| `components/ui/popup-confirm.tsx` | TSX / React · 1,602 bytes · 48 lines | Reusable UI or feature component<br>imports: react<br>exports: PopupConfirm, PopupConfirmRoot<br>functions/methods (6): L4 function PopupConfirm({ message, onConfirm, onCancel }: { message: string; onConfirm: () => void; onCancel: () => void }); L21 function PopupConfirmRoot(); L26 callback (inline callback)(msg: string); L29 callback (inline callback)(resolve); L35 callback handleConfirm(); L40 callback handleCancel() |
+| `components/ui/progress.tsx` | TSX / React · 741 bytes · 31 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-progress, @/lib/utils<br>exports: Progress<br>functions/methods (1): L8 function Progress({ className, value, ...props }: React.ComponentProps<typeof ProgressPrimitive.Root>) |
+| `components/ui/radio-group.tsx` | TSX / React · 1,467 bytes · 45 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-radio-group, lucide-react, @/lib/utils<br>exports: RadioGroup, RadioGroupItem<br>functions/methods (2): L9 function RadioGroup({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Root>); L22 function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof RadioGroupPrimitive.Item>) |
+| `components/ui/resizable.tsx` | TSX / React · 2,030 bytes · 56 lines | Reusable UI or feature component<br>imports: react, lucide-react, react-resizable-panels, @/lib/utils<br>exports: ResizablePanelGroup, ResizablePanel, ResizableHandle<br>functions/methods (3): L9 function ResizablePanelGroup({ className, ...props }: React.ComponentProps<typeof ResizablePrimitive.PanelGroup>); L25 function ResizablePanel({ ...props }: React.ComponentProps<typeof ResizablePrimitive.Panel>); L31 function ResizableHandle({ withHandle, className, ...props }: React.ComponentProps<typeof ResizablePrimitive.PanelResizeHandle> & { withHandle?: boolean }) |
+| `components/ui/scroll-area.tsx` | TSX / React · 1,646 bytes · 58 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-scroll-area, @/lib/utils<br>exports: ScrollArea, ScrollBar<br>functions/methods (2): L8 function ScrollArea({ className, children, ...props }: React.ComponentProps<typeof ScrollAreaPrimitive.Root>); L31 function ScrollBar({ className, orientation = 'vertical', ...props }: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) |
+| `components/ui/select.tsx` | TSX / React · 6,259 bytes · 185 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-select, lucide-react, @/lib/utils<br>exports: Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectScrollDownButton, SelectScrollUpButton, SelectSeparator, SelectTrigger, SelectValue<br>functions/methods (10): L9 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>); L15 function SelectGroup({ ...props }: React.ComponentProps<typeof SelectPrimitive.Group>); L21 function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>); L27 function SelectTrigger({ className, size = 'default', children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: 'sm' \\| 'default' }); L53 function SelectContent({ className, children, position = 'popper', ...props }: React.ComponentProps<typeof SelectPrimitive.Content>); L88 function SelectLabel({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Label>); L101 function SelectItem({ className, children, ...props }: React.ComponentProps<typeof SelectPrimitive.Item>); L125 function SelectSeparator({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Separator>); L138 function SelectScrollUpButton({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollUpButton>); L156 function SelectScrollDownButton({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.ScrollDownButton>) |
+| `components/ui/separator.tsx` | TSX / React · 700 bytes · 28 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-separator, @/lib/utils<br>exports: Separator<br>functions/methods (1): L8 function Separator({ className, orientation = 'horizontal', decorative = true, ...props }: React.ComponentProps<typeof SeparatorPrimitive.Root>) |
+| `components/ui/sheet.tsx` | TSX / React · 4,092 bytes · 139 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-dialog, lucide-react, @/lib/utils<br>exports: Sheet, SheetTrigger, SheetClose, SheetContent, SheetHeader, SheetFooter, SheetTitle, SheetDescription<br>functions/methods (10): L9 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>); L13 function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>); L19 function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>); L25 function SheetPortal({ ...props }: React.ComponentProps<typeof SheetPrimitive.Portal>); L31 function SheetOverlay({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Overlay>); L47 function SheetContent({ className, children, side = 'right', ...props }: React.ComponentProps<typeof SheetPrimitive.Content> & { side?: 'top' \\| 'right' \\| 'bottom' \\| 'left' }); L84 function SheetHeader({ className, ...props }: React.ComponentProps<'div'>); L94 function SheetFooter({ className, ...props }: React.ComponentProps<'div'>); L104 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>); L117 function SheetDescription({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Description>) |
+| `components/ui/sidebar.tsx` | TSX / React · 21,649 bytes · 726 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slot, class-variance-authority, lucide-react, @/hooks/use-mobile, @/lib/utils, @/components/ui/button, @/components/ui/input, @/components/ui/separator, @/components/ui/sheet, @/components/ui/skeleton, @/components/ui/tooltip<br>exports: Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInput, SidebarInset, SidebarMenu, SidebarMenuAction, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider, SidebarRail, SidebarSeparator, SidebarTrigger, useSidebar<br>functions/methods (34): L47 function useSidebar(); L56 function SidebarProvider({ defaultOpen = true, open: openProp, onOpenChange: setOpenProp, className, style, children, ...props }: React.ComponentProps<'div'> & { defaultOpen?: boolean open?: boolean onOpenChange?: (open: boolean) => void }); L77 callback (inline callback)(value: boolean \\| ((value: boolean) => boolean)); L92 callback (inline callback)(); L93 callback (inline callback)(open); L93 callback (inline callback)(open); L97 callback (inline callback)(); L98 callback handleKeyDown(event: KeyboardEvent); L109 callback (inline callback)(); L117 callback (inline callback)(); L154 function Sidebar({ side = 'left', variant = 'sidebar', collapsible = 'offcanvas', className, children, ...props }: React.ComponentProps<'div'> & { side?: 'left' \\| 'right' variant?: 'sidebar' \\| 'floating' \\| 'inset' collapsible?: 'offcanvas' \\| 'icon' \\| 'none' }); L256 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>); L270 callback onClick(event); L282 function SidebarRail({ className, ...props }: React.ComponentProps<'button'>); L307 function SidebarInset({ className, ...props }: React.ComponentProps<'main'>); L321 function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input>); L335 function SidebarHeader({ className, ...props }: React.ComponentProps<'div'>); L346 function SidebarFooter({ className, ...props }: React.ComponentProps<'div'>); L357 function SidebarSeparator({ className, ...props }: React.ComponentProps<typeof Separator>); L371 function SidebarContent({ className, ...props }: React.ComponentProps<'div'>); L385 function SidebarGroup({ className, ...props }: React.ComponentProps<'div'>); L396 function SidebarGroupLabel({ className, asChild = false, ...props }: React.ComponentProps<'div'> & { asChild?: boolean }); L417 function SidebarGroupAction({ className, asChild = false, ...props }: React.ComponentProps<'button'> & { asChild?: boolean }); L440 function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'>); L454 function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>); L465 function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>); L498 function SidebarMenuButton({ asChild = false, isActive = false, variant = 'default', size = 'default', tooltip, className, ...props }: React.ComponentProps<'button'> & { asChild?: boolean isActive?: boolean tooltip?: string \\| React.ComponentProps<typeof TooltipContent> } & VariantProps<typeof sidebarMenuButtonVariants>); L548 function SidebarMenuAction({ className, asChild = false, showOnHover = false, ...props }: React.ComponentProps<'button'> & { asChild?: boolean showOnHover?: boolean }); L580 function SidebarMenuBadge({ className, ...props }: React.ComponentProps<'div'>); L602 function SidebarMenuSkeleton({ className, showIcon = false, ...props }: React.ComponentProps<'div'> & { showIcon?: boolean }); L610 callback (inline callback)(); L640 function SidebarMenuSub({ className, ...props }: React.ComponentProps<'ul'>); L655 function SidebarMenuSubItem({ className, ...props }: React.ComponentProps<'li'>); L669 function SidebarMenuSubButton({ asChild = false, size = 'md', isActive = false, className, ...props }: React.ComponentProps<'a'> & { asChild?: boolean size?: 'sm' \\| 'md' isActive?: boolean }) |
+| `components/ui/skeleton.tsx` | TSX / React · 276 bytes · 13 lines | Reusable UI or feature component<br>imports: @/lib/utils<br>exports: Skeleton<br>functions/methods (1): L3 function Skeleton({ className, ...props }: React.ComponentProps<'div'>) |
+| `components/ui/slider.tsx` | TSX / React · 1,990 bytes · 63 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-slider, @/lib/utils<br>exports: Slider<br>functions/methods (3): L8 function Slider({ className, defaultValue, value, min = 0, max = 100, ...props }: React.ComponentProps<typeof SliderPrimitive.Root>); L17 callback (inline callback)(); L52 callback (inline callback)(_, index) |
+| `components/ui/sonner.tsx` | TSX / React · 564 bytes · 25 lines | Reusable UI or feature component<br>imports: next-themes, sonner<br>exports: Toaster<br>functions/methods (1): L6 callback Toaster({ ...props }: ToasterProps) |
+| `components/ui/spinner.tsx` | TSX / React · 331 bytes · 16 lines | Reusable UI or feature component<br>imports: lucide-react, @/lib/utils<br>exports: Spinner<br>functions/methods (1): L5 function Spinner({ className, ...props }: React.ComponentProps<'svg'>) |
+| `components/ui/switch.tsx` | TSX / React · 1,174 bytes · 31 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-switch, @/lib/utils<br>exports: Switch<br>functions/methods (1): L8 function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) |
+| `components/ui/table.tsx` | TSX / React · 2,452 bytes · 116 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: Table, TableHeader, TableBody, TableFooter, TableHead, TableRow, TableCell, TableCaption<br>functions/methods (8): L7 function Table({ className, ...props }: React.ComponentProps<'table'>); L22 function TableHeader({ className, ...props }: React.ComponentProps<'thead'>); L32 function TableBody({ className, ...props }: React.ComponentProps<'tbody'>); L42 function TableFooter({ className, ...props }: React.ComponentProps<'tfoot'>); L55 function TableRow({ className, ...props }: React.ComponentProps<'tr'>); L68 function TableHead({ className, ...props }: React.ComponentProps<'th'>); L81 function TableCell({ className, ...props }: React.ComponentProps<'td'>); L94 function TableCaption({ className, ...props }: React.ComponentProps<'caption'>) |
+| `components/ui/tabs.tsx` | TSX / React · 1,971 bytes · 66 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-tabs, @/lib/utils<br>exports: Tabs, TabsList, TabsTrigger, TabsContent<br>functions/methods (4): L8 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>); L21 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>); L37 function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>); L53 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) |
+| `components/ui/textarea.tsx` | TSX / React · 760 bytes · 18 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: Textarea<br>functions/methods (1): L5 function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) |
+| `components/ui/toast-provider.tsx` | TSX / React · 216 bytes · 8 lines | Reusable UI or feature component<br>imports: react-toastify, react-toastify/dist/ReactToastify.css<br>exports: ToastProvider<br>functions/methods (1): L6 function ToastProvider() |
+| `components/ui/toast.tsx` | TSX / React · 4,863 bytes · 129 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-toast, class-variance-authority, lucide-react, @/lib/utils<br>exports: ToastProps, ToastActionElement, ToastProvider, ToastViewport, Toast, ToastTitle, ToastDescription, ToastClose, ToastAction<br>functions/methods (6): L15 callback (inline callback)({ className, ...props }, ref); L47 callback (inline callback)({ className, variant, ...props }, ref); L61 callback (inline callback)({ className, ...props }, ref); L76 callback (inline callback)({ className, ...props }, ref); L94 callback (inline callback)({ className, ...props }, ref); L106 callback (inline callback)({ className, ...props }, ref) |
+| `components/ui/toaster.tsx` | TSX / React · 786 bytes · 35 lines | Reusable UI or feature component<br>imports: @/hooks/use-toast, @/components/ui/toast<br>exports: Toaster<br>functions/methods (2): L13 function Toaster(); L18 callback (inline callback)({ id, title, description, action, ...props }) |
+| `components/ui/toggle-group.tsx` | TSX / React · 1,927 bytes · 73 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-toggle-group, class-variance-authority, @/lib/utils, @/components/ui/toggle<br>exports: ToggleGroup, ToggleGroupItem<br>functions/methods (2): L17 function ToggleGroup({ className, variant, size, children, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> & VariantProps<typeof toggleVariants>); L43 function ToggleGroupItem({ className, children, variant, size, ...props }: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & VariantProps<typeof toggleVariants>) |
+| `components/ui/toggle.tsx` | TSX / React · 1,571 bytes · 47 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-toggle, class-variance-authority, @/lib/utils<br>exports: Toggle, toggleVariants<br>functions/methods (1): L31 function Toggle({ className, variant, size, ...props }: React.ComponentProps<typeof TogglePrimitive.Root> & VariantProps<typeof toggleVariants>) |
+| `components/ui/tooltip.tsx` | TSX / React · 1,893 bytes · 61 lines | Reusable UI or feature component<br>imports: react, @radix-ui/react-tooltip, @/lib/utils<br>exports: Tooltip, TooltipTrigger, TooltipContent, TooltipProvider<br>functions/methods (4): L8 function TooltipProvider({ delayDuration = 0, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>); L21 function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>); L31 function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>); L37 function TooltipContent({ className, sideOffset = 0, children, ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) |
+| `components/ui/use-mobile.tsx` | TSX / React · 565 bytes · 19 lines | Reusable UI or feature component<br>imports: react<br>exports: useIsMobile<br>functions/methods (4): L5 function useIsMobile(); L8 callback (inline callback)(); L10 callback onChange(); L15 callback (inline callback)() |
+| `components/ui/use-toast.ts` | TypeScript · 3,945 bytes · 191 lines | Reusable UI or feature component<br>imports: react, @/components/ui/toast<br>exports: reducer, useToast, toast<br>functions/methods (18): L27 function genId(); L58 callback addToRemoveQueue(toastId: string); L63 callback (inline callback)(); L74 callback reducer(state: State, action: Action); L85 callback (inline callback)(t); L98 callback (inline callback)(toast); L105 callback (inline callback)(t); L124 callback (inline callback)(t); L133 function dispatch(action: Action); L135 callback (inline callback)(listener); L142 function toast({ ...props }: Toast); L145 callback update(props: ToasterToast); L150 callback dismiss(); L158 callback onOpenChange(open); L171 function useToast(); L174 callback (inline callback)(); L176 callback (inline callback)(); L187 callback dismiss(toastId?: string) |
+| `components/ui/user-avatar.tsx` | TSX / React · 1,564 bytes · 52 lines | Reusable UI or feature component<br>imports: react, @/lib/utils<br>exports: UserAvatar, default export<br>functions/methods (4): L15 function getInitials(name?: string \\| null); L18 callback (inline callback)(p); L26 function UserAvatar({ name, src, className, textClassName, alt }: UserAvatarProps); L43 callback onError() |
+| `components/ui/whatsapp-button.tsx` | TSX / React · 9,999 bytes · 231 lines | Reusable UI or feature component<br>imports: react, lucide-react, @/lib/utils<br>exports: WHATSAPP_NUMBER, default export, PropertyWhatsAppLink, PropertyWhatsAppMobileBar<br>functions/methods (15): L10 function WhatsAppButton(); L14 callback (inline callback)(); L17 callback showButton(); L21 callback (inline callback)(); L24 callback (inline callback)(); L29 callback (inline callback)(); L31 callback (inline callback)(); L32 callback (inline callback)(); L33 callback (inline callback)(); L56 callback onClick(e); L102 function PropertyWhatsAppLink({ propertyName, price, propertyUrl, withLabel = false, variant = "circle", className, }: PropertyWhatsAppLinkProps); L120 callback WhatsAppIcon(); L137 callback onClick(e); L158 callback onClick(e); L184 function PropertyWhatsAppMobileBar({ propertyName, price, phone, }: { propertyName: string price?: string phone?: string }) |
+| `cr.md` | Markdown documentation · 3 bytes · 1 lines | Project documentation |
+| `data/golf-course-road-properties.json` | JSON data/config · 29,195 bytes · 612 lines | Static application data |
+| `data/location-content.ts` | TypeScript · 73,625 bytes · 1,057 lines | Static application data<br>exports: LocationStat, FilterOption, PropertyListing, FeaturedProject, WhyPremiumCard, PriceTrend, SummaryStatBox, ConnectivityCard, NearbyInfrastructure, FAQ, SectorBreakdown, ComparisonRow, LocationContent, locationContentMap, getLocationContent, golfCourseRoad, sprRoad, dwarkaExpressway, golfCourseExtensionRoad, newGurgaon<br>functions/methods (1): L1046 function getLocationContent(slug: string) |
+| `google2a84e53130347dd4.html` | HTML document · 53 bytes · 1 lines | Project configuration, source, or static asset |
+| `hooks/use-geolocation.ts` | TypeScript · 8,017 bytes · 269 lines | Reusable React hook<br>imports: react<br>exports: GeoLocation, UseGeolocationReturn, calculateDistance, formatDistance, useGeolocation<br>functions/methods (13): L35 function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number); L51 function toRad(deg: number); L56 function formatDistance(km: number); L66 function useGeolocation(); L73 async callback (inline callback)(); L80 callback (inline callback)(); L90 callback (inline callback)(); L91 callback (inline callback)(resolve, reject); L98 async callback (inline callback)(position); L123 callback (inline callback)(err); L148 async callback (inline callback)(); L203 async callback (inline callback)(); L256 callback (inline callback)() |
+| `hooks/use-mobile.ts` | TypeScript · 565 bytes · 19 lines | Reusable React hook<br>imports: react<br>exports: useIsMobile<br>functions/methods (4): L5 function useIsMobile(); L8 callback (inline callback)(); L10 callback onChange(); L15 callback (inline callback)() |
+| `hooks/use-mobile.tsx` | TSX / React · 565 bytes · 19 lines | Reusable React hook<br>imports: react<br>exports: useIsMobile<br>functions/methods (4): L5 function useIsMobile(); L8 callback (inline callback)(); L10 callback onChange(); L15 callback (inline callback)() |
+| `hooks/use-recently-viewed.ts` | TypeScript · 1,647 bytes · 70 lines | Reusable React hook<br>imports: react<br>exports: RecentlyViewedProperty, useRecentlyViewed<br>functions/methods (6): L19 function useRecentlyViewed(); L24 callback (inline callback)(); L38 callback (inline callback)(property: RecentlyViewedProperty); L39 callback (inline callback)(prev); L41 callback (inline callback)(item); L54 callback (inline callback)() |
+| `hooks/use-toast.ts` | TypeScript · 3,945 bytes · 191 lines | Reusable React hook<br>imports: react, @/components/ui/toast<br>exports: reducer, useToast, toast<br>functions/methods (18): L27 function genId(); L58 callback addToRemoveQueue(toastId: string); L63 callback (inline callback)(); L74 callback reducer(state: State, action: Action); L85 callback (inline callback)(t); L98 callback (inline callback)(toast); L105 callback (inline callback)(t); L124 callback (inline callback)(t); L133 function dispatch(action: Action); L135 callback (inline callback)(listener); L142 function toast({ ...props }: Toast); L145 callback update(props: ToasterToast); L150 callback dismiss(); L158 callback onOpenChange(open); L171 function useToast(); L174 callback (inline callback)(); L176 callback (inline callback)(); L187 callback dismiss(toastId?: string) |
+| `hooks/use-voice-search.ts` | TypeScript · 5,691 bytes · 202 lines | Reusable React hook<br>imports: react<br>exports: useVoiceSearch<br>functions/methods (10): L74 function useVoiceSearch(options: UseVoiceSearchOptions = {}); L84 callback (inline callback)(); L92 callback (inline callback)(); L118 callback (inline callback)(); L124 callback (inline callback)(event: SpeechRecognitionEvent); L140 callback (inline callback)(event: SpeechRecognitionErrorEvent); L164 callback (inline callback)(); L177 callback (inline callback)(); L184 callback (inline callback)(); L185 callback (inline callback)() |
+| `hooks/useValidateLink.ts` | TypeScript · 2,322 bytes · 76 lines | Reusable React hook<br>imports: react, @/lib/link-validator<br>exports: useValidateLink, useValidateLinks<br>functions/methods (11): L17 function useValidateLink(href: string); L20 callback (inline callback)(); L43 function useValidateLinks(links: Array<{ name: string; href: string }>); L52 callback (inline callback)(link); L57 callback (inline callback)(); L59 callback (inline callback)(r); L63 callback (inline callback)(b); L71 callback (inline callback)(r); L72 callback (inline callback)(r); L73 callback (inline callback)(r); L74 callback (inline callback)(r) |
+| `info.php` | PHP · 19 bytes · 3 lines | Project configuration, source, or static asset |
+| `LAND2LAND_ENHANCEMENTS.md` | Markdown documentation · 5,413 bytes · 131 lines | Project documentation |
+| `lib/agent-subscriptions.ts` | TypeScript · 62,389 bytes · 1,164 lines | Shared server, data, validation, or utility module<br>imports: mongodb, @/lib/mongodb, @/lib/models, @/lib/notifications<br>exports: SUBSCRIPTION_COLLECTIONS, DEFAULT_PLAN_CATEGORIES, AgentSubscriptionError, parseObjectId, serializeMongoValue, ensureAgentSubscriptionIndexes, runAgentTransaction, initializeDefaultPlanCategories, validatePlanConfiguration, getAgentSubscriptionOverview, recordAgentAdminActivity, recordAgentQuotaTransaction, grantAssociateWelcomeBenefit, assignAgentPlan, updateAgentSubscription, setAgentAccountControls, adjustAgentCredits, reviewListingWithQuota, removeListingWithQuotaRefund, updateAssociateListingWithQuota, createAdminActivityLog, SubscriptionBillingCycle, SubscriptionPlanCode<br>functions/methods (54): L23 callback (inline callback)(plan_code, index); L27 constructor(message: string, readonly status = 400, readonly code = "SUBSCRIPTION_ERROR"); L37 function parseObjectId(value: unknown, label = "ID"); L43 function serializeMongoValue(value: any); L48 callback (inline callback)([key, item]); L55 async function ensureAgentSubscriptionIndexes(db: Db); L108 callback (inline callback)(); L108 callback (inline callback)(error); L116 async function runAgentTransaction(work: (db: Db, session: ClientSession) => Promise<T>); L121 callback (inline callback)(); L129 async function initializeDefaultPlanCategories(db: Db, actorId: ObjectId); L144 callback (inline callback)(item: unknown); L145 callback (inline callback)(item: unknown); L155 function validatePlanConfiguration(input: Record<string, any>); L172 callback (inline callback)(item); L201 callback (inline callback)(item: string); L210 function ownerMatch(agentId: ObjectId); L214 function dateOrNull(value: unknown); L220 async function getAgentSubscriptionOverview(db: Db, agentIdValue: unknown, includeInternal = false, includeHistory = true); L256 callback (inline callback)(lot); L260 callback (inline callback)(lot); L265 callback (inline callback)(lot); L270 callback (inline callback)(sum, lot); L271 callback (inline callback)(sum, lot); L272 callback (inline callback)(sum, lot); L273 callback (inline callback)(sum, lot); L285 callback (inline callback)({ admin_notes, assigned_by, ...item }); L286 callback (inline callback)({ note, actor_id, ...item }); L287 callback (inline callback)({ provider_reference, ...item }); L331 async function recordAgentAdminActivity(db: Db, session: ClientSession, input: { actorId: ObjectId agentId?: ObjectId entityType?: "agent" \\| "subscription_plan" \\| "listing" entityId?: string action: string note?: string before?: unknown after?: unknown }); L361 async function recordAgentQuotaTransaction(db: Db, session: ClientSession, input: { agentId: ObjectId subscriptionId?: ObjectId \\| null listingId?: ObjectId \\| null creditLotId?: ObjectId \\| null type: string source: string amount: number note?: string actorId?: ObjectId idempotencyKey: string }); L392 async function grantAssociateWelcomeBenefit(agentIdValue: unknown); L396 async callback (inline callback)(db, session); L466 function computeExpiry(plan: any, start: Date, override?: unknown); L489 async function countPublishedListings(db: Db, agentId: ObjectId, session: ClientSession); L498 async function assignAgentPlan(input: { agentId: string planCode: SubscriptionPlanCode actorId: ObjectId note?: string customQuota?: number startsAt?: string expiresAt?: string \\| null paymentId?: string providerReference?: string }); L514 async callback (inline callback)(db, session); L659 async function updateAgentSubscription(input: { agentId: string actorId: ObjectId action: "adjust_quota" \\| "set_expiry" \\| "reset_usage" planQuota?: number expiresAt?: string \\| null note?: string }); L668 async callback (inline callback)(db, session); L718 async function setAgentAccountControls(input: { agentId: string actorId: ObjectId accountStatus?: "active" \\| "inactive" \\| "suspended" adminNotes?: string }); L725 async callback (inline callback)(db, session); L745 async function adjustAgentCredits(input: { agentId: string actorId: ObjectId action: "grant" \\| "deduct" amount: number expiresAt?: string \\| null note?: string idempotencyKey?: string }); L758 async callback (inline callback)(db, session); L806 callback (inline callback)(a, b); L811 callback (inline callback)(sum, lot); L877 async function refundListingQuota(db: Db, session: ClientSession, listing: any, actorId: ObjectId, reason: string); L918 async function reviewListingWithQuota(input: { listingId: string action: "approve" \\| "reject" notes?: string actorId: ObjectId }); L925 async callback (inline callback)(db, session); L969 callback (inline callback)(a, b); L1063 async function removeListingWithQuotaRefund(input: { listingId: string actorId: ObjectId agentId?: ObjectId \\| null reason: string }); L1070 async callback (inline callback)(db, session); L1096 async function updateAssociateListingWithQuota(input: { listingId: string agentId: ObjectId body: Record<string, any> }); L1102 async callback (inline callback)(db, session); L1153 async function createAdminActivityLog(db: Db, session: ClientSession, input: { actorId: ObjectId agentId: ObjectId action: string note?: string before?: unknown after?: unknown }) |
+| `lib/agreement-links.ts` | TypeScript · 2,214 bytes · 65 lines | Shared server, data, validation, or utility module<br>exports: UserType, AgreementDocument, AGREEMENT_DOCUMENTS, getAgreementsForUserType, getAgreementUrl, getAgreementName<br>functions/methods (4): L39 function getAgreementsForUserType(userType: UserType); L40 callback (inline callback)(doc); L44 function getAgreementUrl(agreementId: string); L56 function getAgreementName(agreementId: string) |
+| `lib/api-client.ts` | TypeScript · 1,154 bytes · 51 lines | Shared server, data, validation, or utility module<br>exports: apiCall, get, post, put, del<br>functions/methods (5): L3 async function apiCall(endpoint: string, options: RequestInit = {}); L31 async function get(endpoint: string); L35 async function post(endpoint: string, body: any); L42 async function put(endpoint: string, body: any); L49 async function del(endpoint: string) |
+| `lib/auth.ts` | TypeScript · 1,914 bytes · 79 lines | Shared server, data, validation, or utility module<br>imports: next/headers, mongodb, bcryptjs, @/lib/session-token<br>exports: User, getCurrentUser, requireAuth, requireAdmin, requireAssociate, hashPassword, verifyPassword<br>functions/methods (6): L20 async function getCurrentUser(); L49 async function requireAuth(); L57 async function requireAdmin(); L65 async function requireAssociate(); L73 async function hashPassword(password: string); L77 async function verifyPassword(password: string, hash: string) |
+| `lib/automatic-rewards.ts` | TypeScript · 10,439 bytes · 122 lines | Shared server, data, validation, or utility module<br>imports: mongodb, @/lib/agent-subscriptions, @/lib/reward-system, @/lib/mongodb, @/lib/notifications<br>exports: AUTOMATIC_REWARD_TASKS, seedAutomaticRewardTasks, creditAutomaticRewardsForEvent, creditAutomaticReward, getAutomaticRewardTasks<br>functions/methods (11): L15 async function seedAutomaticRewardTasks(db: Db, actorId: ObjectId); L17 callback (inline callback)(task); L24 async function qualifies(db: Db, rule: string, user: any); L51 async function creditAutomaticRewardsForEvent(userId: ObjectId, event: string); L54 callback (inline callback)(task); L57 async function creditAutomaticReward(userId: ObjectId, taskKey: string, sourceEvent: string); L60 async callback (inline callback)(db, session); L101 async function getAutomaticRewardTasks(db: Db, user: any); L106 callback (inline callback)(entry); L119 function profileProgress(user: any); L121 callback (inline callback)(_, index) |
+| `lib/blog-auto-link.ts` | TypeScript · 7,149 bytes · 210 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: PropertyCandidate, AutoLinkResult, injectPropertyLinks, fetchPropertyCandidates<br>functions/methods (11): L41 function getPropertyTypeSlug(propertyType: string); L45 callback (inline callback)(t); L50 function buildPropertyUrl(p: PropertyCandidate); L60 function buildPhrases(p: PropertyCandidate); L65 callback (inline callback)(v); L68 callback (inline callback)(a, b); L78 function isInsideProtectedTag(html: string, index: number); L99 callback (inline callback)(t); L111 function injectPropertyLinks(html: string, listings: PropertyCandidate[], maxLinks = 5); L174 async function fetchPropertyCandidates(mongoUrl: string); L200 callback (inline callback)(d) |
+| `lib/category-faqs.ts` | TypeScript · 19,269 bytes · 257 lines | Shared server, data, validation, or utility module<br>imports: @/lib/models<br>exports: CategoryFAQ, CATEGORY_FAQS, getCategoryFAQs<br>functions/methods (2): L9 callback point(label: string, text: string); L255 function getCategoryFAQs(type: LandType) |
+| `lib/cms.ts` | TypeScript · 114 bytes · 4 lines | Shared server, data, validation, or utility module<br>imports: v0-cms, @/v0-cms.config<br>exports: cms |
+| `lib/db.ts` | TypeScript · 1,014 bytes · 34 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: connectToDatabase, getDatabase<br>functions/methods (2): L8 async function connectToDatabase(); L31 async function getDatabase() |
+| `lib/digital-showcases.ts` | TypeScript · 1,442 bytes · 27 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: listingIsPublic, getPublicShowcase<br>functions/methods (2): L3 function listingIsPublic(listing: Record<string, any> \\| null \\| undefined); L11 async function getPublicShowcase(db: Db, slug: string) |
+| `lib/email.ts` | TypeScript · 27,753 bytes · 717 lines | Shared server, data, validation, or utility module<br>imports: nodemailer<br>exports: getEmailTransporter, contactAdminTemplate, contactUserTemplate, propertyEnquiryAdminTemplate, propertyEnquiryUserTemplate, serviceEnquiryAdminTemplate, serviceEnquiryUserTemplate, quoteAdminTemplate, quoteUserTemplate, welcomeUserTemplate, newUserAdminTemplate, sellEnquiryAdminTemplate, sellEnquiryOwnerTemplate, sendEmail<br>functions/methods (15): L10 function getEmailTransporter(); L28 function emailWrapper(content: string, previewText?: string); L108 function contactAdminTemplate(data: { name: string email: string phone: string subject: string message: string }); L156 function contactUserTemplate(data: { name: string; subject: string }); L185 function propertyEnquiryAdminTemplate(data: { name: string email?: string phone: string message?: string property_name?: string property_slug?: string }); L246 function propertyEnquiryUserTemplate(data: { name: string property_name?: string property_slug?: string }); L289 function serviceEnquiryAdminTemplate(data: { name: string email: string phone: string service_name: string preferred_contact?: string message?: string }); L344 function serviceEnquiryUserTemplate(data: { name: string service_name: string }); L383 function quoteAdminTemplate(data: { name: string email: string phone: string serviceType: string propertyType: string roofSize?: string urgency?: string details?: string }); L450 function quoteUserTemplate(data: { name: string serviceType: string }); L480 function welcomeUserTemplate(data: { name: string email: string user_type: string }); L537 function newUserAdminTemplate(data: { name: string email: string phone: string user_type: string }); L582 function sellEnquiryAdminTemplate(data: { ownerName: string ownerEmail: string ownerPhone: string propertyType: string size: string sizeUnit: string location: string state: string price: string facilities: string[] description: string }); L653 function sellEnquiryOwnerTemplate(data: { ownerName: string propertyType: string size: string sizeUnit: string location: string state: string }); L687 async function sendEmail({ to, subject, html, }: { to: string \\| string[] subject: string html: string }) |
+| `lib/firebase.ts` | TypeScript · 1,174 bytes · 34 lines | Shared server, data, validation, or utility module<br>imports: firebase/app, firebase/auth<br>exports: isFirebaseConfigured, auth, googleProvider, default export |
+| `lib/imagekit.ts` | TypeScript · 2,027 bytes · 71 lines | Shared server, data, validation, or utility module<br>imports: crypto<br>exports: getImageKitAuthenticationParameters, uploadToImageKit, imagekit<br>functions/methods (2): L5 function getImageKitAuthenticationParameters(); L23 async function uploadToImageKit(file: Buffer \\| string, fileName: string, folder = "countryroof") |
+| `lib/import-export.ts` | TypeScript · 7,882 bytes · 308 lines | Shared server, data, validation, or utility module<br>imports: csv-parse/sync, xlsx<br>exports: ValidationResult, ImportValidationReport, VALIDATION_SCHEMAS, parseCSV, parseXLSX, validateRecord, generateValidationReport, generateCSVFromData, generateXLSXFromData<br>functions/methods (16): L135 function parseCSV(fileContent: string); L148 function parseXLSX(buffer: Buffer); L160 function validateRecord(record: any, entityType: keyof typeof VALIDATION_SCHEMAS, index: number); L200 function generateValidationReport(records: any[], entityType: keyof typeof VALIDATION_SCHEMAS); L210 callback (inline callback)(field); L220 callback (inline callback)(record, index); L234 callback (inline callback)(result); L243 callback (inline callback)(r); L252 callback (inline callback)(field); L263 callback (inline callback)(r); L268 function generateCSVFromData(data: any[], entityType: keyof typeof VALIDATION_SCHEMAS); L275 callback (inline callback)(record); L277 callback (inline callback)(header); L290 function generateXLSXFromData(data: any[], entityType: keyof typeof VALIDATION_SCHEMAS); L295 callback (inline callback)(record); L297 callback (inline callback)(header) |
+| `lib/land-guides.ts` | TypeScript · 7,815 bytes · 105 lines | Shared server, data, validation, or utility module<br>exports: LandPolicyGuide, INDIAN_STATES, LAND_POLICY_GUIDES, STATE_LAND_PORTALS, getStateBySlug, getPolicyBySlug<br>functions/methods (4): L99 function getStateBySlug(slug: string); L100 callback (inline callback)(state); L103 function getPolicyBySlug(slug: string); L104 callback (inline callback)(policy) |
+| `lib/land-types-content.ts` | TypeScript · 10,007 bytes · 243 lines | Shared server, data, validation, or utility module<br>imports: @/lib/models<br>exports: LandTypeContent, LAND_TYPE_CONTENT, LAND_TYPE_LIST, getLandTypeBySlug, getLandTypeLabel<br>functions/methods (4): L226 callback (inline callback)(t); L229 callback (inline callback)(acc, t); L236 function getLandTypeBySlug(slug: string); L241 function getLandTypeLabel(type: string) |
+| `lib/link-validator.test.ts` | TypeScript · 4,335 bytes · 146 lines | Shared server, data, validation, or utility module<br>imports: ./link-validator<br>functions/methods (18): L20 callback (inline callback)(); L21 callback (inline callback)(); L22 callback (inline callback)(); L27 callback (inline callback)(); L32 callback (inline callback)(); L37 callback (inline callback)(); L43 callback (inline callback)(); L49 callback (inline callback)(); L56 callback (inline callback)(); L57 callback (inline callback)(); L62 callback (inline callback)(); L67 callback (inline callback)(); L73 callback (inline callback)(); L74 callback (inline callback)(); L89 callback (inline callback)(); L90 callback (inline callback)(); L104 callback (inline callback)(); L105 callback (inline callback)() |
+| `lib/link-validator.ts` | TypeScript · 4,123 bytes · 176 lines | Shared server, data, validation, or utility module<br>exports: FooterLink, LinkValidationResult, validateLink, getCorrectHref, validateFooterLinks, getBrokenLinks, getLinksReport<br>functions/methods (13): L73 function validateLink(href: string); L122 function getCorrectHref(href: string); L132 function validateFooterLinks(links: FooterLink[]); L133 callback (inline callback)(link); L141 function getBrokenLinks(links: FooterLink[]); L143 callback (inline callback)(link); L147 callback (inline callback)(link); L155 function getLinksReport(links: FooterLink[]); L164 callback (inline callback)(link); L171 callback (inline callback)(r); L172 callback (inline callback)(r); L173 callback (inline callback)(r); L174 callback (inline callback)(r) |
+| `lib/median-server.ts` | TypeScript · 223 bytes · 5 lines | Shared server, data, validation, or utility module<br>exports: isMedianUserAgent<br>functions/methods (1): L3 function isMedianUserAgent(userAgent: string \\| null \\| undefined) |
+| `lib/median.ts` | TypeScript · 2,333 bytes · 71 lines | Shared server, data, validation, or utility module<br>imports: react<br>exports: AppPlatform, detectPlatform, useAppPlatform, hasMedianSocialLogin, medianSocialLogin<br>functions/methods (9): L7 function detectPlatform(); L18 callback noopSubscribe(); L18 callback (inline callback)(); L21 function useAppPlatform(); L22 callback (inline callback)(); L43 function hasMedianSocialLogin(provider: "google" \\| "apple"); L48 function medianSocialLogin(provider: "google" \\| "apple"); L49 callback (inline callback)(resolve, reject); L55 callback callback(response: MedianSocialResponse) |
+| `lib/models.ts` | TypeScript · 17,250 bytes · 573 lines | Shared server, data, validation, or utility module<br>exports: COLLECTIONS, UserType, User, AgentAccountStatus, SubscriptionPlanCode, SubscriptionPlanStatus, SubscriptionBillingCycle, AgentSubscriptionStatus, SubscriptionPaymentStatus, SubscriptionPlan, AgentSubscription, AgentCreditLot, AgentQuotaTransaction, AgentSubscriptionPayment, AdminActivityLog, LAND_TYPES, LandType, LAND_TYPE_LABELS, AREA_UNITS, AreaUnit, OwnershipType, Facing, LandDocumentKey, LAND_DOCUMENT_TYPES, LandDocumentFile, ReviewStatus, Listing, Property, State, Category, Amenities, Seller, Builder, Facilities, Review, Ticket, News, LeadStatus, LeadSource, LeadPriority, Lead, LeadWithDetails, Testimonial, ReraRequestStatus, RERA_REQUEST_STATUSES, RERA_STATUS_LABELS, ReraApplicantType, RERA_APPLICANT_TYPE_LABELS, ReraRequestedDocument, ReraStageEvent, ReraRequest |
+| `lib/modern-polyfill.js` | JavaScript · 241 bytes · 4 lines | Shared server, data, validation, or utility module |
+| `lib/mongodb.ts` | TypeScript · 1,291 bytes · 44 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: connectToDatabase, getDatabase, connectDB<br>functions/methods (3): L6 async function connectToDatabase(); L37 async function getDatabase(); L42 async function connectDB() |
+| `lib/notifications.ts` | TypeScript · 2,754 bytes · 106 lines | Shared server, data, validation, or utility module<br>imports: mongodb, @/lib/safe-internal-href<br>exports: NOTIFICATIONS_COLLECTION, NotificationType, CreateNotificationInput, NotificationRecord, getNotificationCollection, ensureNotificationIndexes, createUserNotification, notifyRoleUsers<br>functions/methods (7): L36 function getNotificationCollection(db: Db); L42 async function ensureNotificationIndexes(db: Db); L54 callback (inline callback)(); L55 callback (inline callback)(error); L64 async function createUserNotification(db: Db, userId: string, input: CreateNotificationInput, session?: ClientSession); L93 async function notifyRoleUsers(db: Db, role: "admin" \\| "associate" \\| "customer", input: CreateNotificationInput); L104 callback (inline callback)(recipient) |
+| `lib/otp.ts` | TypeScript · 6,435 bytes · 177 lines | Shared server, data, validation, or utility module<br>imports: crypto<br>exports: normalizePhone, isValidIndianMobile, createVerificationToken, verifyVerificationToken, SendOtpResult, sendOtp, VerifyOtpResult, verifyOtp<br>functions/methods (7): L22 function getSecret(); L35 function normalizePhone(phone: string); L42 function isValidIndianMobile(phone: string); L51 function createVerificationToken(phone: string); L60 function verifyVerificationToken(token: string, phone: string); L95 async function sendOtp(rawPhone: string); L137 async function verifyOtp(rawPhone: string, rawCode: string, sessionId: string) |
+| `lib/property-validation.ts` | TypeScript · 1,512 bytes · 43 lines | Shared server, data, validation, or utility module<br>exports: PropertyValidationField, PropertyValidationError, validatePropertyRequiredFields, normalizePropertyRequiredFields<br>functions/methods (2): L8 function validatePropertyRequiredFields(input: unknown, existing?: Record<string, unknown> \\| null); L37 function normalizePropertyRequiredFields(input: T) |
+| `lib/razorpay.ts` | TypeScript · 2,616 bytes · 64 lines | Shared server, data, validation, or utility module<br>imports: node:crypto<br>exports: getRazorpayCredentials, createRazorpayOrder, getRazorpayPayment, verifyRazorpayCheckoutSignature<br>functions/methods (7): L5 function getRazorpayCredentials(); L12 function authorizationHeader(keyId: string, keySecret: string); L16 async function createRazorpayOrder(input: { amountPaise: number currency: string receipt: string notes: Record<string, string> }); L39 callback (inline callback)(); L46 async function getRazorpayPayment(paymentId: string); L53 callback (inline callback)(); L58 function verifyRazorpayCheckoutSignature(orderId: string, paymentId: string, signature: string) |
+| `lib/reward-system.ts` | TypeScript · 9,604 bytes · 99 lines | Shared server, data, validation, or utility module<br>imports: mongodb, @/lib/agent-subscriptions, @/lib/mongodb<br>exports: RewardError, parseRewardId, ensureRewardIndexes, getAgentRewardOverview, approveRewardSubmission, adjustRewardPoints<br>functions/methods (8): L7 constructor(message: string, status = 400); L13 function parseRewardId(value: string); L18 async function ensureRewardIndexes(db: Db); L35 async function getAgentRewardOverview(db: Db, agentId: ObjectId); L50 async function approveRewardSubmission(submissionId: ObjectId, actorId: ObjectId, action: "approved" \\| "rejected" \\| "revision_requested", feedback = ""); L53 async callback (inline callback)(db, session); L81 async function adjustRewardPoints(agentId: ObjectId, actorId: ObjectId, action: "grant" \\| "deduct", points: number, reason: string); L85 async callback (inline callback)(db, session) |
+| `lib/safe-internal-href.ts` | TypeScript · 405 bytes · 14 lines | Shared server, data, validation, or utility module<br>exports: getSafeInternalHref<br>functions/methods (1): L3 function getSafeInternalHref(value: unknown) |
+| `lib/schema-markup-generator.ts` | TypeScript · 14,588 bytes · 466 lines | Shared server, data, validation, or utility module<br>exports: generateBlogSchema, generatePropertySchema, generateOrganizationSchema, generatePropertyBreadcrumbSchema, generateWebPageSchema, generateLocalBusinessSchema<br>functions/methods (10): L19 function generateBlogSchema(post: any, authorName: string); L84 callback (inline callback)(faq: FAQItem); L90 callback (inline callback)(faq: FAQItem); L144 function generatePropertySchema(property: any); L265 callback (inline callback)(amenity: string); L277 function generateOrganizationSchema(); L340 function generatePropertyBreadcrumbSchema(property: any, propertyTypeSlug: string, propertyTypeDisplayName: string); L383 function generateWebPageSchema(page: { title: string description: string url: string breadcrumbs?: Array<{ name: string; url: string }> }); L415 callback (inline callback)(item, index); L429 function generateLocalBusinessSchema() |
+| `lib/schemas.ts` | TypeScript · 12,300 bytes · 503 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: User, Property, State, Category, Amenities, Builder, Facilities, Review, Ticket, News, SectionProperty, HomepageSection, Developer, SEOPageSettings, Location |
+| `lib/session-token.ts` | TypeScript · 1,767 bytes · 43 lines | Shared server, data, validation, or utility module<br>imports: crypto<br>exports: createSessionToken, verifySessionToken<br>functions/methods (3): L5 function getSecret(); L15 function createSessionToken(payload: { userId: unknown; email?: string \\| null }); L26 function verifySessionToken(token: string \\| undefined \\| null) |
+| `lib/social-auth.ts` | TypeScript · 2,759 bytes · 84 lines | Shared server, data, validation, or utility module<br>imports: firebase/auth, @/lib/firebase, @/lib/median<br>exports: SocialProvider, socialSignIn, dashboardPathFor<br>functions/methods (5): L16 async function firebaseSignIn(provider: SocialProvider); L37 callback (inline callback)(); L53 async function socialSignIn(provider: SocialProvider, userType?: "customer" \\| "associate"); L75 callback (inline callback)(); L80 function dashboardPathFor(userType?: string) |
+| `lib/utils-api.ts` | TypeScript · 1,485 bytes · 67 lines | Shared server, data, validation, or utility module<br>imports: mongodb<br>exports: apiCall, generateSlug, validateEmail, formatPrice, formatDate, isValidObjectId<br>functions/methods (6): L3 async function apiCall(endpoint: string, method: "GET" \\| "POST" \\| "PUT" \\| "DELETE" = "GET", body?: any); L29 function generateSlug(text: string); L38 function validateEmail(email: string); L43 function formatPrice(price: number); L52 function formatDate(date: Date \\| string); L60 function isValidObjectId(id: string) |
+| `lib/utils-db.ts` | TypeScript · 1,321 bytes · 49 lines | Shared server, data, validation, or utility module<br>imports: mongodb, ./db<br>exports: isValidObjectId, toObjectId, getDocumentById, getDocumentsWithPagination, createSlug<br>functions/methods (5): L5 function isValidObjectId(id: string); L10 function toObjectId(id: string); L15 async function getDocumentById(collection: string, id: string); L22 async function getDocumentsWithPagination(collection: string, filter: object = {}, page = 1, limit = 12); L42 function createSlug(text: string) |
+| `lib/utils.ts` | TypeScript · 5,579 bytes · 150 lines | Shared server, data, validation, or utility module<br>imports: clsx, tailwind-merge<br>exports: cn, formatPriceToIndian, formatPriceRange, parsePriceFromIndian, BUDGET_RANGES, getBudgetRangeFromPrices, parseBudgetRange, getPropertyTypeSlug, isOfficeSpaceProperty, getPropertyUrl, getValidImageUrl<br>functions/methods (12): L4 function cn(...inputs: ClassValue[]); L9 function formatPriceToIndian(price: number \\| undefined \\| null); L35 function formatPriceRange(lowestPrice?: number \\| null, maxPrice?: number \\| null); L49 function parsePriceFromIndian(priceStr: string); L83 function getBudgetRangeFromPrices(minPrice?: string, maxPrice?: string); L89 function parseBudgetRange(budgetValue: string); L106 function getPropertyTypeSlug(propertyType?: string \\| null); L110 callback (inline callback)(t); L120 function isOfficeSpaceProperty(propertyType?: string \\| null); L123 callback (inline callback)(t); L126 function getPropertyUrl(property: { slug?: string \\| null; _id: string; property_type?: string \\| null }); L136 function getValidImageUrl(imageUrl?: string \\| null, fallback: string = '/images/placeholder.jpg') |
+| `llms.txt` | Text file · 7,076 bytes · 66 lines | Project configuration, source, or static asset |
+| `md.md` | Markdown documentation · 3 bytes · 1 lines | Project documentation |
+| `middleware.ts` | TypeScript · 3,216 bytes · 91 lines | Shared request middleware/proxy<br>imports: next/server<br>exports: middleware, config<br>functions/methods (1): L19 async function middleware(request: NextRequest) |
+| `next.config.mjs` | ES module · 8,905 bytes · 263 lines | Project/tool configuration or structured data<br>exports: default export<br>functions/methods (4): L87 method webpack(config); L97 async method headers(); L188 async method rewrites(); L199 async method redirects() |
+| `package.json` | JSON data/config · 4,646 bytes · 147 lines | Project/tool configuration or structured data |
+| `postcss.config.mjs` | ES module · 144 bytes · 8 lines | Project/tool configuration or structured data<br>exports: default export |
+| `PROJECT_CODEBASE_REFERENCE.md` | Markdown documentation · self-referential size omitted | Project documentation (this reference) |
+| `property-detail.png` | PNG image · 507,394 bytes | Project configuration, source, or static asset |
+| `property-details-section.png` | PNG image · 139,049 bytes | Project configuration, source, or static asset |
+| `propety.json` | JSON data/config · 3,643 bytes · 100 lines | Project/tool configuration or structured data |
+| `public/apple-icon.png` | PNG image · 2,626 bytes | Publicly served asset or browser script |
+| `public/apple-touch-icon-median.png` | PNG image · 18,052 bytes | Publicly served asset or browser script |
+| `public/apple-touch-icon.png` | PNG image · 265,769 bytes | Publicly served asset or browser script |
+| `public/banner-agricultural.webp` | WebP image · 150,848 bytes | Publicly served asset or browser script |
+| `public/banner-all.webp` | WebP image · 151,280 bytes | Publicly served asset or browser script |
+| `public/banner-commercial.webp` | WebP image · 167,352 bytes | Publicly served asset or browser script |
+| `public/banner-farmland.webp` | WebP image · 192,466 bytes | Publicly served asset or browser script |
+| `public/banner-industrial.webp` | WebP image · 192,994 bytes | Publicly served asset or browser script |
+| `public/banner-residential.webp` | WebP image · 181,808 bytes | Publicly served asset or browser script |
+| `public/banner-slide-1.png` | PNG image · 715,391 bytes | Publicly served asset or browser script |
+| `public/banner-slide-2.png` | PNG image · 725,487 bytes | Publicly served asset or browser script |
+| `public/banner-slide-3.png` | PNG image · 783,752 bytes | Publicly served asset or browser script |
+| `public/banner-slide-4.png` | PNG image · 784,030 bytes | Publicly served asset or browser script |
+| `public/banners/banner-agricultural.png` | PNG image · 2,179,938 bytes | Publicly served asset or browser script |
+| `public/banners/banner-agricultural.webp` | WebP image · 150,848 bytes | Publicly served asset or browser script |
+| `public/banners/banner-all.png` | PNG image · 2,203,657 bytes | Publicly served asset or browser script |
+| `public/banners/banner-all.webp` | WebP image · 151,280 bytes | Publicly served asset or browser script |
+| `public/banners/banner-commercial.png` | PNG image · 2,334,658 bytes | Publicly served asset or browser script |
+| `public/banners/banner-commercial.webp` | WebP image · 167,352 bytes | Publicly served asset or browser script |
+| `public/banners/banner-farmland.png` | PNG image · 2,316,628 bytes | Publicly served asset or browser script |
+| `public/banners/banner-farmland.webp` | WebP image · 192,466 bytes | Publicly served asset or browser script |
+| `public/banners/banner-industrial.png` | PNG image · 2,300,876 bytes | Publicly served asset or browser script |
+| `public/banners/banner-industrial.webp` | WebP image · 192,994 bytes | Publicly served asset or browser script |
+| `public/banners/banner-residential.png` | PNG image · 2,439,913 bytes | Publicly served asset or browser script |
+| `public/banners/banner-residential.webp` | WebP image · 181,808 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-1.jpg` | JPEG image · 41,382 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-1.webp` | WebP image · 26,164 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-2.jpg` | JPEG image · 43,590 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-2.webp` | WebP image · 27,544 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-3.jpg` | JPEG image · 44,672 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-3.webp` | WebP image · 29,068 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-4.jpg` | JPEG image · 47,081 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-4.webp` | WebP image · 31,896 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-5.webp` | WebP image · 36,348 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-6.webp` | WebP image · 34,540 bytes | Publicly served asset or browser script |
+| `public/banners/home-mob-banner-7.webp` | WebP image · 15,982 bytes | Publicly served asset or browser script |
+| `public/banners/land-banner-1.png` | PNG image · 1,732,876 bytes | Publicly served asset or browser script |
+| `public/banners/land-banner-2.png` | PNG image · 2,306,384 bytes | Publicly served asset or browser script |
+| `public/banners/land-banner-3.png` | PNG image · 1,925,722 bytes | Publicly served asset or browser script |
+| `public/banners/land-banner-4.png` | PNG image · 2,101,600 bytes | Publicly served asset or browser script |
+| `public/blog-banner.jpg` | JPEG image · 82,550 bytes | Publicly served asset or browser script |
+| `public/cozy-family-house.png` | PNG image · 851,462 bytes | Publicly served asset or browser script |
+| `public/dwarka-expressway-gurugram-modern-properties.jpg` | JPEG image · 221,542 bytes | Publicly served asset or browser script |
+| `public/executive-apartment-interior-luxury.jpg` | JPEG image · 109,270 bytes | Publicly served asset or browser script |
+| `public/fav.png` | PNG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/favicon-16x16.png` | PNG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/favicon-32x32.png` | PNG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/favicon-64x64.png` | PNG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/favicon.ico` | Icon image · 112,796 bytes | Publicly served asset or browser script |
+| `public/golf-course-extension-road-properties.jpg` | JPEG image · 155,691 bytes | Publicly served asset or browser script |
+| `public/golf-course-road-gurugram-luxury-properties.jpg` | JPEG image · 151,044 bytes | Publicly served asset or browser script |
+| `public/google2a84e53130347dd4.html` | HTML document · 53 bytes · 1 lines | Publicly served asset or browser script |
+| `public/google6f4a1e619e90c33a.html` | HTML document · 54 bytes · 1 lines | Publicly served asset or browser script |
+| `public/googlec8f150c9f14d99a9.html` | HTML document · 54 bytes · 1 lines | Publicly served asset or browser script |
+| `public/home-banner-1.jpg` | JPEG image · 118,899 bytes | Publicly served asset or browser script |
+| `public/home-banner-1.webp` | WebP image · 72,920 bytes | Publicly served asset or browser script |
+| `public/home-banner-2.jpg` | JPEG image · 137,846 bytes | Publicly served asset or browser script |
+| `public/home-banner-2.webp` | WebP image · 87,838 bytes | Publicly served asset or browser script |
+| `public/home-banner-3.jpg` | JPEG image · 142,888 bytes | Publicly served asset or browser script |
+| `public/home-banner-3.webp` | WebP image · 93,232 bytes | Publicly served asset or browser script |
+| `public/home-banner-4.jpg` | JPEG image · 169,253 bytes | Publicly served asset or browser script |
+| `public/home-banner-4.webp` | WebP image · 124,100 bytes | Publicly served asset or browser script |
+| `public/home-banner-5.webp` | WebP image · 93,360 bytes | Publicly served asset or browser script |
+| `public/home-banner-6.webp` | WebP image · 73,952 bytes | Publicly served asset or browser script |
+| `public/home-banner-7.webp` | WebP image · 83,210 bytes | Publicly served asset or browser script |
+| `public/icon-dark-32x32.png` | PNG image · 585 bytes | Publicly served asset or browser script |
+| `public/icon-light-32x32.png` | PNG image · 566 bytes | Publicly served asset or browser script |
+| `public/icon.svg` | SVG image · 1,304 bytes · 26 lines | Publicly served asset or browser script |
+| `public/icons/icon-192.jpeg` | JPEG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/icons/icon-192.png` | PNG image · 18,863 bytes | Publicly served asset or browser script |
+| `public/icons/icon-512.jpeg` | JPEG image · 228,101 bytes | Publicly served asset or browser script |
+| `public/icons/icon-512.png` | PNG image · 74,292 bytes | Publicly served asset or browser script |
+| `public/images/fav.png` | PNG image · 12,819 bytes | Publicly served asset or browser script |
+| `public/images/land/abadi-hero.png` | PNG image · 519,671 bytes | Publicly served asset or browser script |
+| `public/images/land/agricultural-hero.png` | PNG image · 2,074,619 bytes | Publicly served asset or browser script |
+| `public/images/land/commercial-hero.png` | PNG image · 1,677,466 bytes | Publicly served asset or browser script |
+| `public/images/land/farmland-hero.png` | PNG image · 1,752,983 bytes | Publicly served asset or browser script |
+| `public/images/land/industrial-hero.png` | PNG image · 1,798,053 bytes | Publicly served asset or browser script |
+| `public/images/land/residential-hero.png` | PNG image · 1,998,874 bytes | Publicly served asset or browser script |
+| `public/images/land/vacant-hero.png` | PNG image · 2,045,128 bytes | Publicly served asset or browser script |
+| `public/images/logo.png` | PNG image · 96,198 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/gujarat.png` | PNG image · 1,585,700 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/haryana.png` | PNG image · 1,961,998 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/karnataka.png` | PNG image · 1,899,967 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/maharashtra.png` | PNG image · 2,051,937 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/punjab.png` | PNG image · 1,584,955 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/rajasthan.png` | PNG image · 2,000,156 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/tamil-nadu.png` | PNG image · 1,938,943 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/telangana.png` | PNG image · 1,815,019 bytes | Publicly served asset or browser script |
+| `public/images/state-guides/uttar-pradesh.png` | PNG image · 1,675,012 bytes | Publicly served asset or browser script |
+| `public/img/img215.jpg` | JPEG image · 122,591 bytes | Publicly served asset or browser script |
+| `public/img/img228.jpg` | JPEG image · 646,194 bytes | Publicly served asset or browser script |
+| `public/img/img232.jpg` | JPEG image · 319,261 bytes | Publicly served asset or browser script |
+| `public/img/img238.jpg` | JPEG image · 78,792 bytes | Publicly served asset or browser script |
+| `public/img/img241.jpg` | JPEG image · 99,435 bytes | Publicly served asset or browser script |
+| `public/img/img256.jpg` | JPEG image · 65,428 bytes | Publicly served asset or browser script |
+| `public/img/img288.jpg` | JPEG image · 200,071 bytes | Publicly served asset or browser script |
+| `public/img/img291.jpg` | JPEG image · 541,871 bytes | Publicly served asset or browser script |
+| `public/img/img294.jpg` | JPEG image · 304,953 bytes | Publicly served asset or browser script |
+| `public/img/img351.jpg` | JPEG image · 207,574 bytes | Publicly served asset or browser script |
+| `public/img/img359.jpg` | JPEG image · 133,099 bytes | Publicly served asset or browser script |
+| `public/img/img385.jpg` | JPEG image · 657,822 bytes | Publicly served asset or browser script |
+| `public/img/img388.jpg` | JPEG image · 270,187 bytes | Publicly served asset or browser script |
+| `public/img/img389.jpg` | JPEG image · 680,467 bytes | Publicly served asset or browser script |
+| `public/img/img390.jpg` | JPEG image · 8,321 bytes | Publicly served asset or browser script |
+| `public/img/img394.jpg` | JPEG image · 939,606 bytes | Publicly served asset or browser script |
+| `public/img/img397.jpg` | JPEG image · 110,918 bytes | Publicly served asset or browser script |
+| `public/img/img400.jpg` | JPEG image · 741,591 bytes | Publicly served asset or browser script |
+| `public/img/img403.jpg` | JPEG image · 750,544 bytes | Publicly served asset or browser script |
+| `public/img/img404.jpg` | JPEG image · 126,098 bytes | Publicly served asset or browser script |
+| `public/img/img408.jpg` | JPEG image · 821,487 bytes | Publicly served asset or browser script |
+| `public/img/img411.jpg` | JPEG image · 261,259 bytes | Publicly served asset or browser script |
+| `public/img/img419.jpg` | JPEG image · 186,268 bytes | Publicly served asset or browser script |
+| `public/img/img431.jpg` | JPEG image · 211,807 bytes | Publicly served asset or browser script |
+| `public/img/img441.jpg` | JPEG image · 335,956 bytes | Publicly served asset or browser script |
+| `public/img/img442.jpg` | JPEG image · 316,644 bytes | Publicly served asset or browser script |
+| `public/img/img443.jpg` | JPEG image · 287,560 bytes | Publicly served asset or browser script |
+| `public/img/img444.jpg` | JPEG image · 319,596 bytes | Publicly served asset or browser script |
+| `public/img/img461.jpg` | JPEG image · 255,079 bytes | Publicly served asset or browser script |
+| `public/img/img463.jpg` | JPEG image · 11,356 bytes | Publicly served asset or browser script |
+| `public/img/img469.jpg` | JPEG image · 717,337 bytes | Publicly served asset or browser script |
+| `public/img/img472.jpg` | JPEG image · 264,023 bytes | Publicly served asset or browser script |
+| `public/img/img478.jpg` | JPEG image · 13,121 bytes | Publicly served asset or browser script |
+| `public/img/img482.jpg` | JPEG image · 312,480 bytes | Publicly served asset or browser script |
+| `public/img/img483.jpg` | JPEG image · 210,459 bytes | Publicly served asset or browser script |
+| `public/img/img484.jpg` | JPEG image · 275,134 bytes | Publicly served asset or browser script |
+| `public/img/img491.jpg` | JPEG image · 609,800 bytes | Publicly served asset or browser script |
+| `public/img/img492.jpg` | JPEG image · 290,498 bytes | Publicly served asset or browser script |
+| `public/img/img495.jpg` | JPEG image · 224,727 bytes | Publicly served asset or browser script |
+| `public/img/img498.jpg` | JPEG image · 137,932 bytes | Publicly served asset or browser script |
+| `public/img/img501.jpg` | JPEG image · 574,899 bytes | Publicly served asset or browser script |
+| `public/img/img504.jpg` | JPEG image · 919,642 bytes | Publicly served asset or browser script |
+| `public/img/img507.jpg` | JPEG image · 456,675 bytes | Publicly served asset or browser script |
+| `public/img/img510.jpg` | JPEG image · 49,580 bytes | Publicly served asset or browser script |
+| `public/img/img513.jpg` | JPEG image · 952,293 bytes | Publicly served asset or browser script |
+| `public/img/img517.jpg` | JPEG image · 103,879 bytes | Publicly served asset or browser script |
+| `public/img/img519.jpg` | JPEG image · 48,472 bytes | Publicly served asset or browser script |
+| `public/img/img522.jpg` | JPEG image · 139,176 bytes | Publicly served asset or browser script |
+| `public/img/img523.jpg` | JPEG image · 17,566 bytes | Publicly served asset or browser script |
+| `public/img/img527.jpg` | JPEG image · 252,455 bytes | Publicly served asset or browser script |
+| `public/img/img531.jpg` | JPEG image · 301,499 bytes | Publicly served asset or browser script |
+| `public/img/img534.jpg` | JPEG image · 572,396 bytes | Publicly served asset or browser script |
+| `public/img/img537.jpg` | JPEG image · 216,664 bytes | Publicly served asset or browser script |
+| `public/img/img540.jpg` | JPEG image · 350,394 bytes | Publicly served asset or browser script |
+| `public/img/img541.jpg` | JPEG image · 129,905 bytes | Publicly served asset or browser script |
+| `public/img/img609.jpg` | JPEG image · 50,609 bytes | Publicly served asset or browser script |
+| `public/img/img677.jpg` | JPEG image · 65,432 bytes | Publicly served asset or browser script |
+| `public/img/img747.jpg` | JPEG image · 33,455 bytes | Publicly served asset or browser script |
+| `public/img/img817.jpg` | JPEG image · 46,419 bytes | Publicly served asset or browser script |
+| `public/img/img853.jpg` | JPEG image · 393,024 bytes | Publicly served asset or browser script |
+| `public/img/img860.jpg` | JPEG image · 562,046 bytes | Publicly served asset or browser script |
+| `public/img/img863.jpg` | JPEG image · 535,701 bytes | Publicly served asset or browser script |
+| `public/img/img866.jpg` | JPEG image · 112,114 bytes | Publicly served asset or browser script |
+| `public/img/img869.jpg` | JPEG image · 181,517 bytes | Publicly served asset or browser script |
+| `public/img/img9.jpg` | JPEG image · 55,450 bytes | Publicly served asset or browser script |
+| `public/indian-businessman-portrait.png` | PNG image · 1,158,449 bytes | Publicly served asset or browser script |
+| `public/indian-businesswoman-portrait.png` | PNG image · 750,210 bytes | Publicly served asset or browser script |
+| `public/land-plot-aerial-view.jpg` | JPEG image · 334,223 bytes | Publicly served asset or browser script |
+| `public/land-types/abadi.png` | PNG image · 519,671 bytes | Publicly served asset or browser script |
+| `public/land-types/agricultural.png` | PNG image · 2,137,712 bytes | Publicly served asset or browser script |
+| `public/land-types/commercial.png` | PNG image · 2,080,381 bytes | Publicly served asset or browser script |
+| `public/land-types/farmland.png` | PNG image · 2,231,498 bytes | Publicly served asset or browser script |
+| `public/land-types/industrial.png` | PNG image · 2,023,401 bytes | Publicly served asset or browser script |
+| `public/land-types/na-plot.png` | PNG image · 2,027,562 bytes | Publicly served asset or browser script |
+| `public/land-types/residential.png` | PNG image · 2,455,571 bytes | Publicly served asset or browser script |
+| `public/llms.txt` | Text file · 7,076 bytes · 66 lines | Publicly served asset or browser script |
+| `public/locations/dwarka-expressway.jpg` | JPEG image · 231,025 bytes | Publicly served asset or browser script |
+| `public/locations/golf-course-extension.jpg` | JPEG image · 167,471 bytes | Publicly served asset or browser script |
+| `public/locations/golf-course-road.jpg` | JPEG image · 212,195 bytes | Publicly served asset or browser script |
+| `public/locations/manesar.jpg` | JPEG image · 269,953 bytes | Publicly served asset or browser script |
+| `public/locations/new-gurgaon.jpg` | JPEG image · 252,812 bytes | Publicly served asset or browser script |
+| `public/locations/nh-48.jpg` | JPEG image · 175,311 bytes | Publicly served asset or browser script |
+| `public/locations/sohna.jpg` | JPEG image · 251,979 bytes | Publicly served asset or browser script |
+| `public/locations/southern-peripheral-road.jpg` | JPEG image · 179,983 bytes | Publicly served asset or browser script |
+| `public/logo.png` | PNG image · 74,292 bytes | Publicly served asset or browser script |
+| `public/luxury-modern-real-estate-property-aerial-view-wit.jpg` | JPEG image · 293,826 bytes | Publicly served asset or browser script |
+| `public/luxury-penthouse-interior-modern-design.jpg` | JPEG image · 115,981 bytes | Publicly served asset or browser script |
+| `public/luxury-penthouse-interior.png` | PNG image · 720,478 bytes | Publicly served asset or browser script |
+| `public/modern-apartment-living.png` | PNG image · 716,857 bytes | Publicly served asset or browser script |
+| `public/modern-city-skyline.png` | PNG image · 1,033,760 bytes | Publicly served asset or browser script |
+| `public/modern-luxury-property-aerial-view.jpg` | JPEG image · 189,285 bytes | Publicly served asset or browser script |
+| `public/modern-luxury-property-exterior-sunset.jpg` | JPEG image · 93,511 bytes | Publicly served asset or browser script |
+| `public/modern-luxury-villa-exterior-pool.jpg` | JPEG image · 174,779 bytes | Publicly served asset or browser script |
+| `public/modern-luxury-villa.png` | PNG image · 957,030 bytes | Publicly served asset or browser script |
+| `public/modern-office-building.png` | PNG image · 699,330 bytes | Publicly served asset or browser script |
+| `public/modern-residential-apartment.png` | PNG image · 831,233 bytes | Publicly served asset or browser script |
+| `public/new-gurgaon-properties-development.jpg` | JPEG image · 297,153 bytes | Publicly served asset or browser script |
+| `public/new-slide-1.png` | PNG image · 715,391 bytes | Publicly served asset or browser script |
+| `public/new-slide-2.png` | PNG image · 736,182 bytes | Publicly served asset or browser script |
+| `public/new-slide-3.png` | PNG image · 791,857 bytes | Publicly served asset or browser script |
+| `public/new-slide-4.png` | PNG image · 792,387 bytes | Publicly served asset or browser script |
+| `public/nh-48-highway-properties-gurugram.jpg` | JPEG image · 242,349 bytes | Publicly served asset or browser script |
+| `public/og-image.png` | PNG image · 1,721,212 bytes | Publicly served asset or browser script |
+| `public/OneSignalSDKWorker.js` | JavaScript · 76 bytes · 1 lines | Publicly served asset or browser script |
+| `public/open-book-knowledge.png` | PNG image · 759,294 bytes | Publicly served asset or browser script |
+| `public/placeholder-logo.png` | PNG image · 568 bytes | Publicly served asset or browser script |
+| `public/placeholder-logo.svg` | SVG image · 3,208 bytes · 1 lines | Publicly served asset or browser script |
+| `public/placeholder-user.jpg` | JPEG image · 1,635 bytes | Publicly served asset or browser script |
+| `public/placeholder.jpg` | JPEG image · 1,064 bytes | Publicly served asset or browser script |
+| `public/placeholder.svg` | SVG image · 3,253 bytes · 1 lines | Publicly served asset or browser script |
+| `public/professional-indian-business-executive-portrait.jpg` | JPEG image · 93,829 bytes | Publicly served asset or browser script |
+| `public/regions/haryana.png` | PNG image · 2,156,148 bytes | Publicly served asset or browser script |
+| `public/regions/maharashtra.png` | PNG image · 2,218,329 bytes | Publicly served asset or browser script |
+| `public/regions/mp.png` | PNG image · 1,914,110 bytes | Publicly served asset or browser script |
+| `public/regions/punjab.png` | PNG image · 1,988,025 bytes | Publicly served asset or browser script |
+| `public/regions/rajasthan.png` | PNG image · 1,836,413 bytes | Publicly served asset or browser script |
+| `public/regions/up.png` | PNG image · 1,918,316 bytes | Publicly served asset or browser script |
+| `public/sohna-road-gurugram-properties.jpg` | JPEG image · 266,075 bytes | Publicly served asset or browser script |
+| `public/southern-peripheral-road-gurugram-properties.jpg` | JPEG image · 175,285 bytes | Publicly served asset or browser script |
+| `public/testimonials/1.png` | PNG image · 13,799 bytes | Publicly served asset or browser script |
+| `public/testimonials/2.png` | PNG image · 16,739 bytes | Publicly served asset or browser script |
+| `public/testimonials/3.png` | PNG image · 16,049 bytes | Publicly served asset or browser script |
+| `public/testimonials/4.png` | PNG image · 17,210 bytes | Publicly served asset or browser script |
+| `public/videos/ashiana-aaroham.mp4` | MP4 video · 829,258 bytes | Publicly served asset or browser script |
+| `public/videos/elie-saab.mp4` | MP4 video · 573,968 bytes | Publicly served asset or browser script |
+| `public/videos/gic-manesar.mp4` | MP4 video · 883,068 bytes | Publicly served asset or browser script |
+| `public/videos/signature-sarvam.mp4` | MP4 video · 646,570 bytes | Publicly served asset or browser script |
+| `public/videos/silverglades-the-legacy-sector-63a-gurgaon.mp4` | MP4 video · 840,780 bytes | Publicly served asset or browser script |
+| `public/videos/sobha-crescent-sector-63a-gurgaon.mp4` | MP4 video · 847,181 bytes | Publicly served asset or browser script |
+| `public/videos/sunteck-oceonpolis.mp4` | MP4 video · 1,098,082 bytes | Publicly served asset or browser script |
+| `public/videos/tarc-Ishva.mp4` | MP4 video · 846,542 bytes | Publicly served asset or browser script |
+| `public/village-cta-bg.png` | PNG image · 2,303,055 bytes | Publicly served asset or browser script |
+| `public/village-fields-texture.png` | PNG image · 2,458,624 bytes | Publicly served asset or browser script |
+| `README.md` | Markdown documentation · 6,877 bytes · 169 lines | Project documentation |
+| `scripts/find-agent-refs.py` | Python · 748 bytes · 23 lines | Maintenance, migration, or data-processing script<br>functions/methods (1): L6 function matches(path) |
+| `scripts/find-agent-substrings.py` | Python · 502 bytes · 13 lines | Maintenance, migration, or data-processing script |
+| `scripts/migrate-to-land2land.mjs` | ES module · 2,817 bytes · 87 lines | Maintenance, migration, or data-processing script<br>imports: mongodb<br>functions/methods (3): L34 async function main(); L40 callback (inline callback)(c); L84 callback (inline callback)(err) |
+| `scripts/replace-agent-with-associate.py` | Python · 1,323 bytes · 37 lines | Maintenance, migration, or data-processing script |
+| `styles/blog-content.css` | CSS stylesheet · 3,510 bytes · 193 lines | Global or feature-level stylesheet |
+| `styles/globals.css` | CSS stylesheet · 4,353 bytes · 125 lines | Global or feature-level stylesheet |
+| `tailwind.config.ts` | TypeScript · 2,857 bytes · 96 lines | Project/tool configuration or structured data<br>imports: tailwindcss<br>exports: default export |
+| `test-db-connection.ts` | TypeScript · 964 bytes · 34 lines | Project configuration, source, or static asset<br>imports: dotenv, mongodb<br>functions/methods (2): L8 async function testConnection(); L23 callback (inline callback)(c) |
+| `tsconfig.json` | JSON data/config · 695 bytes · 41 lines | Project/tool configuration or structured data |
+| `v0-cms.config.ts` | TypeScript · 233 bytes · 10 lines | v0-cms collection configuration<br>imports: v0-cms/config<br>exports: default export |
+
+## Reading the reference
+
+- Search the file-by-file table by path, exported name, or function/method signature; the preceding tree shows hierarchy.
+- Use the page route, API endpoint, collection, and environment variable indexes to jump from a URL, endpoint, data store, or configuration name to the files that implement it.
+- `L<number>` is the source line at generation time and will change as files are edited.
+- Imports are shown as written. This is not a resolved dependency graph, runtime call graph, or execution trace.
+- Access levels in the API index and static signatures do not establish authorization, validation, persistence, or side effects. Read the implementation and callers to verify runtime behavior.
+- Refresh the reference after structural/API changes so its file list, line numbers, and symbol inventory remain current.
