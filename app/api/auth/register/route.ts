@@ -6,6 +6,10 @@ import {
   welcomeUserTemplate,
   newUserAdminTemplate,
 } from "@/lib/email"
+import { legacyPhoneNumberFor, normalizePhoneE164 } from "@/lib/phone"
+import { clientIp, consumeOtpChallenge, otpErrorResponse } from "@/lib/otp-auth"
+import { findUsersByPhone, setAuthSessionCookie } from "@/lib/otp-auth/users"
+import { dashboardPathFor } from "@/lib/dashboard-path"
 
 const COMPANY_EMAIL = process.env.SMTP_USER || "land2land.comfobirth@gmail.com"
 
@@ -72,13 +76,35 @@ export async function POST(request: Request) {
       )
     }
 
-    const phoneDigits = String(phone_number).replace(/\D/g, "").slice(-10)
-    if (!/^[6-9]\d{9}$/.test(phoneDigits)) {
-      return NextResponse.json({ error: "Enter a valid 10-digit Indian mobile number." }, { status: 400 })
+    const phoneE164 = normalizePhoneE164(phone_number, body.country_code ?? "91")
+    if (!phoneE164) {
+      return NextResponse.json({ error: "Enter a valid mobile number." }, { status: 400 })
     }
+    const phoneDigits = legacyPhoneNumberFor(phoneE164)
     if (String(username).trim().length < 2 || String(username).trim().length > 80 || String(password).length > 128) {
       return NextResponse.json({ error: "Name or password is outside the allowed length." }, { status: 400 })
     }
+
+    if ((await findUsersByPhone(db, phoneE164)).length > 0) {
+      return NextResponse.json(
+        { error: "This mobile number is already registered. Please log in instead." },
+        { status: 409 }
+      )
+    }
+
+    // Registration requires a verified, unused registration-purpose OTP for this exact number.
+    try {
+      await consumeOtpChallenge({
+        challengeId: body.challenge_id,
+        code: body.otp_code,
+        phoneE164,
+        purpose: "register",
+        ip: clientIp(request),
+      })
+    } catch (error) {
+      return otpErrorResponse(error)
+    }
+    const phoneVerifiedAt = new Date()
 
     const welcomeSettings = userType === "associate"
       ? await db.collection("welcome_benefit_settings").findOne({ _id: "default" } as any)
@@ -89,22 +115,38 @@ export async function POST(request: Request) {
     const hashedPassword = await bcrypt.hash(password, 10)
 
     // New associate accounts can earn the one-time welcome benefit after profile verification.
-    const result = await collection.insertOne({
+    let result
+    try {
+     result = await collection.insertOne({
       username: username.trim().toLowerCase(),
       display_name: username.trim(),
       email: email.trim().toLowerCase(),
       password: hashedPassword,
       phone_number: phoneDigits,
+      phone_e164: phoneE164,
       ...(userType === "associate" && typeof company_name === "string" && company_name.trim()
         ? { company_name: company_name.trim().slice(0, 120) }
         : {}),
-      phone_verified: false,
-      verified_phone: null,
+      phone_verified: true,
+      verified_phone: phoneDigits,
+      phone_verified_at: phoneVerifiedAt,
       user_type: userType,
       ...(userType === "associate" ? { welcome_benefit_eligible: true, welcome_benefit_state: "pending" } : {}),
       date_joined: new Date(),
       profile_picture: null,
-    })
+     })
+    } catch (error) {
+      // The unique phone_e164 index closes the race between concurrent registrations.
+      if ((error as { code?: number })?.code === 11000) {
+        return NextResponse.json(
+          { error: "This mobile number is already registered. Please log in instead." },
+          { status: 409 }
+        )
+      }
+      throw error
+    }
+
+    await setAuthSessionCookie({ _id: result.insertedId, email: email.trim().toLowerCase() })
 
     // Send welcome email to user
     await sendEmail({
@@ -139,6 +181,7 @@ export async function POST(request: Request) {
           email,
           user_type: userType,
         },
+        redirect: dashboardPathFor(userType),
         ...(userType === "associate" ? {
           welcome_benefit: {
             enabled: welcomeSettings?.enabled !== false,

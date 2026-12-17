@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { toast } from "sonner"
 import { WelcomeBenefitDialog } from "@/components/associate/welcome-benefit-dialog"
+import { PhoneNumberField } from "@/components/auth/phone-number-field"
+import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
+import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
 
 export default function AssociateRegisterForm() {
   const [formData, setFormData] = useState({
@@ -20,6 +23,24 @@ export default function AssociateRegisterForm() {
   const [error, setError] = useState("")
   const [welcomeOpen, setWelcomeOpen] = useState(false)
   const [welcomeAmount, setWelcomeAmount] = useState(5)
+  const [countryCode, setCountryCode] = useState("91")
+  const [otpCode, setOtpCode] = useState("")
+  const [redirectTo, setRedirectTo] = useState<string | null>(null)
+  const otp = useOtpChallenge("register")
+
+  const sendCode = async () => {
+    setError("")
+    setOtpCode("")
+    try {
+      await otp.send(formData.phone_number, countryCode)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send the code.")
+    }
+  }
+
+  const finishRegistration = (destination: string) => {
+    window.location.href = destination
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target
@@ -40,34 +61,53 @@ export default function AssociateRegisterForm() {
       return
     }
 
+    if (!otp.challengeId) {
+      await sendCode()
+      return
+    }
+
+    if (otpCode.length !== 6) {
+      setError("Enter the 6-digit code sent to your mobile number")
+      return
+    }
+
     setLoading(true)
 
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           username: formData.username,
           email: formData.email,
           password: formData.password,
           phone_number: formData.phone_number,
+          country_code: countryCode,
+          challenge_id: otp.challengeId,
+          otp_code: otpCode,
           company_name: formData.company_name,
           user_type: "associate",
         }),
       })
 
-      const data = await response.json()
+      const data = await response.json().catch(() => ({}))
       if (!response.ok) {
+        setOtpCode("")
         throw new Error(data.error || "Registration failed")
       }
 
       toast.success("Welcome to Land2Land!", {
-        description: "Your associate account has been created successfully.",
+        description: "Your associate account has been created and your mobile number is verified.",
       })
+      const destination = data.redirect || "/associate/dashboard"
       const amount = Number(data.welcome_benefit?.credit_quantity)
       if (data.welcome_benefit?.enabled !== false && Number.isSafeInteger(amount) && amount > 0) {
+        setRedirectTo(destination)
         setWelcomeAmount(amount)
         setWelcomeOpen(true)
+      } else {
+        finishRegistration(destination)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
@@ -128,21 +168,15 @@ export default function AssociateRegisterForm() {
         />
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="phone" className="text-xs font-medium text-foreground">
-          Phone Number
-        </label>
-        <Input
-          id="phone"
-          name="phone_number"
-          type="tel"
-          placeholder="+91 98765 43210"
-          value={formData.phone_number}
-          onChange={handleChange}
-          required
-          className="h-8 text-xs"
-        />
-      </div>
+      <PhoneNumberField
+        id="phone"
+        size="sm"
+        phone={formData.phone_number}
+        countryCode={countryCode}
+        onPhoneChange={(value) => setFormData((prev) => ({ ...prev, phone_number: value }))}
+        onCountryCodeChange={setCountryCode}
+        disabled={Boolean(otp.challengeId) || otp.sending}
+      />
 
       <div className="space-y-1">
         <label htmlFor="password" className="text-xs font-medium text-foreground">
@@ -176,12 +210,44 @@ export default function AssociateRegisterForm() {
         />
       </div>
 
-      {error && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
+      {otp.challengeId && (
+        <OtpCodeField
+          value={otpCode}
+          onChange={(value) => {
+            setOtpCode(value)
+            setError("")
+          }}
+          disabled={loading}
+          maskedPhone={maskPhoneForDisplay(countryCode, formData.phone_number)}
+          resendInSeconds={otp.resendInSeconds}
+          sending={otp.sending}
+          onResend={() => void sendCode()}
+          onChangeNumber={() => {
+            otp.reset()
+            setOtpCode("")
+            setError("")
+          }}
+        />
+      )}
 
-      <Button type="submit" disabled={loading} className="w-full h-8 text-xs">
-        {loading ? "Creating account..." : "Create Associate Account"}
+      {error && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
+
+      <Button type="submit" disabled={loading || otp.sending || Boolean(redirectTo)} className="w-full h-8 text-xs">
+        {loading
+          ? "Creating account..."
+          : otp.sending
+            ? "Sending code..."
+            : otp.challengeId
+              ? "Verify and create account"
+              : "Send OTP to verify number"}
       </Button>
-      <WelcomeBenefitDialog open={welcomeOpen} onOpenChange={setWelcomeOpen} />
+      <WelcomeBenefitDialog
+        open={welcomeOpen}
+        onOpenChange={(open) => {
+          setWelcomeOpen(open)
+          if (!open && redirectTo) finishRegistration(redirectTo)
+        }}
+      />
     </form>
   )
 }
