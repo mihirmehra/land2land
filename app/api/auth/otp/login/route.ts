@@ -18,6 +18,7 @@ export async function POST(request: Request) {
     await consumeOtpChallenge({
       challengeId: body.challenge_id,
       code: body.code,
+      accessToken: body.access_token,
       phoneE164,
       purpose: "login",
       ip: clientIp(request),

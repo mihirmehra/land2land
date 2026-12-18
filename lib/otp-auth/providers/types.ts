@@ -1,4 +1,4 @@
-export type OtpProviderName = "airtel" | "twilio" | "2factor"
+export type OtpProviderName = "airtel" | "twilio" | "2factor" | "msg91"
 
 /**
  * Why a provider call failed, independent of any one provider's wire format.
@@ -104,6 +104,11 @@ export interface OtpProvider {
    * False when Land2Land generates the code and stores only its HMAC.
    */
   managesCode: boolean
+  /**
+   * True when the browser, not the server, sends and verifies the code (MSG91 widget).
+   * The server then only creates the challenge and later validates the provider's proof.
+   */
+  clientDriven?: boolean
   supportsInternational: boolean
   /** Throws OtpProviderError("config") when required env vars are missing or the integration is not usable. */
   assertConfigured(): void

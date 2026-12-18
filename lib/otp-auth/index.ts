@@ -5,6 +5,13 @@ import { isIndianE164 } from "@/lib/phone"
 import { OtpError, otpError, otpErrorResponse } from "./errors"
 import { logOtpEvent, newCorrelationId } from "./log"
 import { airtelProvider } from "./providers/airtel"
+import {
+  hashAccessToken,
+  identifierMatchesPhone,
+  isPlausibleAccessToken,
+  msg91Provider,
+  verifyMsg91AccessToken,
+} from "./providers/msg91"
 import { twilioProvider } from "./providers/twilio"
 import { twoFactorProvider } from "./providers/two-factor"
 import { OtpProviderError, providerError, type OtpDeliveryState, type OtpProvider } from "./providers/types"
@@ -24,6 +31,9 @@ const IP_VERIFIES_PER_HOUR = 60
 
 export const OTP_CHALLENGES = "otp_challenges"
 export const OTP_RATE_LIMITS = "otp_rate_limits"
+/** Fingerprints of MSG91 access tokens already redeemed, so a token works only once. */
+export const OTP_USED_TOKENS = "otp_used_widget_tokens"
+export const MAX_WIDGET_RESENDS = 3
 
 type ChallengeStatus = "pending" | "consumed" | "superseded" | "locked" | "failed"
 
@@ -37,6 +47,8 @@ export interface ChallengeDoc {
   /** False for login challenges on unknown/ineligible numbers: nothing is sent and verification always fails. */
   deliverable: boolean
   attempts: number
+  /** Client-driven providers only: how many times the browser asked to resend. */
+  resend_count?: number
   status: ChallengeStatus
   delivery_state: OtpDeliveryState
   correlation_id?: string
@@ -54,7 +66,8 @@ export function getOtpProvider(): OtpProvider {
   if (selected === "twilio") return twilioProvider
   if (selected === "2factor" || selected === "twofactor") return twoFactorProvider
   if (selected === "airtel" || selected === "airteliq") return airtelProvider
-  throw providerError("configuration", "OTP_PROVIDER must be one of: airtel, twilio, 2factor.")
+  if (selected === "msg91") return msg91Provider
+  throw providerError("configuration", "OTP_PROVIDER must be one of: airtel, twilio, 2factor, msg91.")
 }
 
 function hashSecret(): string {
@@ -80,6 +93,7 @@ export function ensureOtpIndexes(db: Db): Promise<void> {
       db.collection(OTP_CHALLENGES).createIndex({ phone_e164: 1, purpose: 1, created_at: -1 }),
       db.collection(OTP_CHALLENGES).createIndex({ provider: 1, provider_ref: 1 }, { sparse: true }),
       db.collection(OTP_RATE_LIMITS).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
+      db.collection(OTP_USED_TOKENS).createIndex({ expires_at: 1 }, { expireAfterSeconds: 0 }),
     ])
     try {
       await db.collection("users").createIndex(
@@ -157,8 +171,11 @@ export interface StartedChallenge {
   challengeId: string
   expiresAt: Date
   resendAfterMs: number
-  /** "accepted": provider acknowledged the request. "unknown": it may or may not have arrived. */
-  delivery: "accepted" | "unknown" | "not_sent"
+  /**
+   * "accepted": provider acknowledged the request. "unknown": it may or may not have arrived.
+   * "client": the browser widget must now send the OTP; nothing has been sent yet.
+   */
+  delivery: "accepted" | "unknown" | "not_sent" | "client"
 }
 
 export async function startOtpChallenge(input: {
@@ -222,6 +239,18 @@ export async function startOtpChallenge(input: {
     resendAfterMs: RESEND_COOLDOWN_MS,
     delivery,
   })
+
+  if (provider.clientDriven) {
+    logOtpEvent({
+      event: input.deliver ? "otp.challenge.awaiting_widget" : "otp.send.skipped",
+      correlationId,
+      provider: provider.name,
+      purpose: input.purpose,
+      phoneE164: input.phoneE164,
+      deliveryState: doc.delivery_state,
+    })
+    return result(input.deliver ? "client" : "not_sent")
+  }
 
   if (!input.deliver) {
     logOtpEvent({
@@ -324,6 +353,126 @@ export async function startOtpChallenge(input: {
 }
 
 /**
+ * Server-side proof for the MSG91 widget: the access token must be valid at
+ * MSG91, issued for this challenge's number, and never redeemed before.
+ */
+async function confirmWidgetToken(
+  db: Db,
+  challenge: ChallengeDoc,
+  accessToken: string,
+  correlationId?: string,
+): Promise<boolean> {
+  let verified: { identifier: string }
+  try {
+    verified = await verifyMsg91AccessToken(accessToken)
+  } catch (error) {
+    if (error instanceof OtpProviderError && error.category === "provider_rejected") return false
+    // MSG91 or our configuration failed: that is not the user's wrong guess, so give the attempt back.
+    await db
+      .collection<ChallengeDoc>(OTP_CHALLENGES)
+      .updateOne({ _id: challenge._id, status: "pending" }, { $inc: { attempts: -1 } })
+      .catch(() => undefined)
+    throw error
+  }
+
+  if (!identifierMatchesPhone(verified.identifier, challenge.phone_e164)) {
+    logOtpEvent({
+      event: "otp.verify.identifier_mismatch",
+      level: "warn",
+      correlationId,
+      provider: challenge.provider,
+      purpose: challenge.purpose,
+      phoneE164: challenge.phone_e164,
+    })
+    return false
+  }
+
+  const now = new Date()
+  try {
+    await db.collection<{ _id: string }>(OTP_USED_TOKENS).insertOne({
+      _id: hashAccessToken(accessToken),
+      challenge_id: challenge._id.toHexString(),
+      created_at: now,
+      expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+    } as never)
+  } catch (error) {
+    if ((error as { code?: number } | null)?.code === 11000) return false
+    throw error
+  }
+  return true
+}
+
+/**
+ * Re-sends through the widget for an existing challenge. The browser performs
+ * the retry with the original MSG91 request id; this gate keeps the cooldown,
+ * rate limits and a hard resend cap enforced on the server.
+ */
+export async function resendClientDrivenChallenge(input: {
+  challengeId: unknown
+  phoneE164: string
+  purpose: OtpPurpose
+  ip: string
+  correlationId?: string
+}): Promise<StartedChallenge> {
+  const provider = getOtpProvider()
+  provider.assertConfigured()
+  if (!provider.clientDriven) throw otpError("OTP_INVALID_REQUEST", 400)
+  if (typeof input.challengeId !== "string" || !ObjectId.isValid(input.challengeId)) {
+    throw otpError("OTP_INVALID_CHALLENGE", 400)
+  }
+
+  const db = await getDatabase()
+  await ensureOtpIndexes(db)
+  const challenges = db.collection<ChallengeDoc>(OTP_CHALLENGES)
+  const _id = new ObjectId(input.challengeId)
+
+  const existing = await challenges.findOne({
+    _id,
+    phone_e164: input.phoneE164,
+    purpose: input.purpose,
+    provider: provider.name,
+    status: "pending",
+    expires_at: { $gt: new Date() },
+  })
+  if (!existing) throw otpError("OTP_INVALID_CHALLENGE", 400)
+  if ((existing.resend_count ?? 0) >= MAX_WIDGET_RESENDS) throw otpError("OTP_RESEND_LIMIT", 429)
+
+  const cooldownKey = `cooldown:${input.purpose}:${hashIdentifier(input.phoneE164)}`
+  await claimCooldown(db, cooldownKey, RESEND_COOLDOWN_MS)
+
+  try {
+    await consumeRateLimit(db, "send-ip", hashIdentifier(input.ip), IP_SENDS_PER_HOUR, 60 * 60 * 1000)
+    await consumeRateLimit(db, "send-phone", hashIdentifier(input.phoneE164), PHONE_SENDS_PER_HOUR, 60 * 60 * 1000)
+  } catch (error) {
+    await releaseCooldown(db, cooldownKey)
+    throw error
+  }
+
+  const updated = await challenges.updateOne(
+    { _id, status: "pending", $or: [{ resend_count: { $exists: false } }, { resend_count: { $lt: MAX_WIDGET_RESENDS } }] },
+    { $inc: { resend_count: 1 } },
+  )
+  if (updated.modifiedCount !== 1) {
+    await releaseCooldown(db, cooldownKey)
+    throw otpError("OTP_RESEND_LIMIT", 429)
+  }
+
+  logOtpEvent({
+    event: "otp.challenge.resend_requested",
+    correlationId: input.correlationId,
+    provider: provider.name,
+    purpose: input.purpose,
+    phoneE164: input.phoneE164,
+  })
+  return {
+    challengeId: _id.toHexString(),
+    expiresAt: existing.expires_at,
+    resendAfterMs: RESEND_COOLDOWN_MS,
+    delivery: existing.deliverable ? "client" : "not_sent",
+  }
+}
+
+/**
  * Verifies and atomically consumes a challenge. Returns the bound phone number
  * on success. Failures carry a specific, non-sensitive code so the UI can tell
  * a wrong code from an expired, used or superseded one.
@@ -332,11 +481,20 @@ export async function consumeOtpChallenge(input: {
   challengeId: unknown
   phoneE164: string
   purpose: OtpPurpose
-  code: unknown
+  code?: unknown
+  /** MSG91 widget access token; presented instead of a code for client-driven providers. */
+  accessToken?: unknown
   ip: string
   correlationId?: string
 }): Promise<string> {
-  if (typeof input.code !== "string" || !/^\d{6}$/.test(input.code)) throw otpError("OTP_INVALID_FORMAT", 400)
+  const tokenPresented = input.accessToken !== undefined && input.accessToken !== null
+  if (tokenPresented) {
+    if (!isPlausibleAccessToken(input.accessToken)) throw otpError("OTP_TOKEN_INVALID", 400)
+  } else if (typeof input.code !== "string" || !/^\d{6}$/.test(input.code)) {
+    throw otpError("OTP_INVALID_FORMAT", 400)
+  }
+  const accessToken = tokenPresented ? (input.accessToken as string) : null
+  const code = typeof input.code === "string" ? input.code : ""
   if (typeof input.challengeId !== "string" || !ObjectId.isValid(input.challengeId)) {
     throw otpError("OTP_INVALID_CHALLENGE", 400)
   }
@@ -376,12 +534,17 @@ export async function consumeOtpChallenge(input: {
 
   let matches = false
   if (challenge.deliverable) {
-    if (challenge.code_hash) {
+    if (challenge.provider === "msg91") {
+      // Only a validated widget access token proves ownership; a typed code never does.
+      matches = accessToken !== null && (await confirmWidgetToken(db, challenge, accessToken, input.correlationId))
+    } else if (accessToken !== null) {
+      matches = false
+    } else if (challenge.code_hash) {
       const expected = Buffer.from(challenge.code_hash, "hex")
-      const actual = Buffer.from(hashCode(_id, input.code), "hex")
+      const actual = Buffer.from(hashCode(_id, code), "hex")
       matches = expected.length === actual.length && crypto.timingSafeEqual(expected, actual)
     } else if (challenge.provider === "twilio" && twilioProvider.check) {
-      matches = await twilioProvider.check({ phoneE164: challenge.phone_e164, code: input.code })
+      matches = await twilioProvider.check({ phoneE164: challenge.phone_e164, code })
     }
   }
 
@@ -400,7 +563,7 @@ export async function consumeOtpChallenge(input: {
       await challenges.updateOne({ _id, status: "pending" }, { $set: { status: "locked" } })
       throw otpError("OTP_TOO_MANY_ATTEMPTS", 429)
     }
-    throw otpError("OTP_INCORRECT", 400, { attemptsRemaining })
+    throw otpError(challenge.provider === "msg91" ? "OTP_TOKEN_INVALID" : "OTP_INCORRECT", 400, { attemptsRemaining })
   }
 
   const consumed = await challenges.updateOne(

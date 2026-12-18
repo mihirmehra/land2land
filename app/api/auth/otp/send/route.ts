@@ -2,12 +2,15 @@ import { getDatabase } from "@/lib/mongodb"
 import { normalizePhoneE164 } from "@/lib/phone"
 import {
   clientIp,
+  getOtpProvider,
   newCorrelationId,
   otpErrorResponse,
+  resendClientDrivenChallenge,
   startOtpChallenge,
   type OtpPurpose,
 } from "@/lib/otp-auth"
 import { otpError } from "@/lib/otp-auth/errors"
+import { msg91IdentifierFor } from "@/lib/otp-auth/providers/msg91"
 import { isOtpLoginEligible, findUsersByPhone } from "@/lib/otp-auth/users"
 
 export async function POST(request: Request) {
@@ -31,17 +34,39 @@ export async function POST(request: Request) {
     // numbers get an undeliverable challenge, so the response never reveals
     // whether an account exists or what kind it is.
     const deliver = purpose === "register" || (matches.length === 1 && isOtpLoginEligible(matches[0]))
-    const result = await startOtpChallenge({
-      phoneE164,
-      purpose,
-      ip: clientIp(request),
-      deliver,
-      correlationId: requestId,
-    })
+    const resendChallengeId = typeof body.resend_challenge_id === "string" ? body.resend_challenge_id : null
+    const result = resendChallengeId
+      ? await resendClientDrivenChallenge({
+          challengeId: resendChallengeId,
+          phoneE164,
+          purpose,
+          ip: clientIp(request),
+          correlationId: requestId,
+        })
+      : await startOtpChallenge({
+          phoneE164,
+          purpose,
+          ip: clientIp(request),
+          deliver,
+          correlationId: requestId,
+        })
 
     // "unknown" delivery is only reported for registration; on login it would
     // reveal that the number belongs to a real account.
     const delivery = purpose === "register" && result.delivery === "unknown" ? "unknown" : "accepted"
+
+    // With a client-driven provider (MSG91) the browser widget sends the OTP.
+    // `send` is false for undeliverable login numbers so the response shape
+    // stays identical and never reveals whether an account exists.
+    const widget =
+      getOtpProvider().clientDriven === true
+        ? {
+            provider: "msg91",
+            identifier: msg91IdentifierFor(phoneE164),
+            send: result.delivery === "client",
+            retry: resendChallengeId !== null,
+          }
+        : undefined
 
     return Response.json(
       {
@@ -50,6 +75,7 @@ export async function POST(request: Request) {
         expires_at: result.expiresAt.toISOString(),
         resend_after_ms: result.resendAfterMs,
         delivery,
+        ...(widget ? { widget } : {}),
         message:
           delivery === "unknown"
             ? "Your OTP is being processed. Please wait a moment before requesting another."

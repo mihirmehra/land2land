@@ -36,11 +36,12 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
     setVerifying(true)
     setError("")
     try {
+      const proof = await otp.proof(value)
       const response = await fetch("/api/auth/otp/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ phone, challenge_id: otp.challengeId, code: value }),
+        body: JSON.stringify({ phone, challenge_id: otp.challengeId, ...proof }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || "Could not verify the code.")

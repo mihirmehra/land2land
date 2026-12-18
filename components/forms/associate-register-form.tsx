@@ -73,6 +73,7 @@ export default function AssociateRegisterForm() {
     setLoading(true)
 
     try {
+      const proof = await otp.proof(otpCode)
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -83,7 +84,8 @@ export default function AssociateRegisterForm() {
           password: formData.password,
           phone_number: formData.phone_number,
           challenge_id: otp.challengeId,
-          otp_code: otpCode,
+          otp_code: proof.code,
+          access_token: proof.access_token,
           company_name: formData.company_name,
           user_type: "associate",
         }),

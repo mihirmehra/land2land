@@ -15,6 +15,8 @@ export type OtpErrorCode =
   | "OTP_SUPERSEDED"
   | "OTP_TOO_MANY_ATTEMPTS"
   | "OTP_INVALID_CHALLENGE"
+  | "OTP_TOKEN_INVALID"
+  | "OTP_RESEND_LIMIT"
   | "OTP_NOT_ELIGIBLE"
   | "OTP_PROVIDER_NOT_CONFIGURED"
   | "OTP_PROVIDER_UNAVAILABLE"
@@ -36,6 +38,8 @@ export const OTP_MESSAGES: Record<OtpErrorCode, string> = {
   OTP_SUPERSEDED: "A newer OTP was requested. Please use the latest OTP or request a new one.",
   OTP_TOO_MANY_ATTEMPTS: "Too many incorrect attempts. Please request a new OTP.",
   OTP_INVALID_CHALLENGE: "This verification session is no longer valid. Please request a new OTP.",
+  OTP_TOKEN_INVALID: "We could not confirm your OTP. Enter it again or request a new one.",
+  OTP_RESEND_LIMIT: "You have reached the resend limit. Change the number or try again later.",
   OTP_NOT_ELIGIBLE: "We could not sign you in with this number. Try another sign-in method.",
   OTP_PROVIDER_NOT_CONFIGURED: "Phone verification is temporarily unavailable. Please try again later or sign in another way.",
   OTP_PROVIDER_UNAVAILABLE: "OTP service is temporarily unavailable. Please try again shortly.",
