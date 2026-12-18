@@ -30,9 +30,10 @@ export async function POST(request: Request) {
 
     if (purpose === "register" && matches.length > 0) throw otpError("OTP_ALREADY_REGISTERED", 409)
 
-    // Login always answers the same way. Unknown, ambiguous and ineligible (admin)
-    // numbers get an undeliverable challenge, so the response never reveals
-    // whether an account exists or what kind it is.
+    if (purpose === "login" && matches.length === 0) throw otpError("OTP_NOT_REGISTERED", 404)
+
+    // Ambiguous and ineligible (admin) numbers still get an undeliverable
+    // challenge, so the response does not reveal what kind of account owns them.
     const deliver = purpose === "register" || (matches.length === 1 && isOtpLoginEligible(matches[0]))
     const resendChallengeId = typeof body.resend_challenge_id === "string" ? body.resend_challenge_id : null
     const result = resendChallengeId

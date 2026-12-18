@@ -2,10 +2,11 @@
 
 import type React from "react"
 import { useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
-import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
+import { OtpRequestError, useOtpChallenge } from "@/components/auth/use-otp-challenge"
 import { Msg91Captcha } from "@/components/auth/msg91-captcha"
 import { isValidIndianMobileInput } from "@/lib/phone"
 
@@ -13,21 +14,26 @@ interface PhoneOtpLoginProps {
   /** Redirects to this path when the verified account has the matching role. */
   preferredRole?: "associate"
   preferredPath?: string
+  /** Where the "Register" link goes when the number has no account. */
+  registerHref?: string
 }
 
-export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginProps) {
+export function PhoneOtpLogin({ preferredRole, preferredPath, registerHref = "/auth/register" }: PhoneOtpLoginProps) {
   const [phone, setPhone] = useState("")
   const [code, setCode] = useState("")
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState("")
+  const [notRegistered, setNotRegistered] = useState(false)
   const otp = useOtpChallenge("login")
 
   const sendCode = async () => {
     setError("")
+    setNotRegistered(false)
     setCode("")
     try {
       await otp.send(phone)
     } catch (err) {
+      setNotRegistered(err instanceof OtpRequestError && err.code === "OTP_NOT_REGISTERED")
       setError(err instanceof Error ? err.message : "Could not send the code.")
     }
   }
@@ -94,6 +100,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
           onPhoneChange={(value) => {
             setPhone(value)
             setError("")
+            setNotRegistered(false)
           }}
           disabled={otp.sending}
         />
@@ -102,6 +109,14 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
       {error && (
         <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
           {error}
+          {notRegistered && (
+            <>
+              {" "}
+              <Link href={registerHref} className="font-semibold underline underline-offset-2">
+                Register now
+              </Link>
+            </>
+          )}
         </p>
       )}
 

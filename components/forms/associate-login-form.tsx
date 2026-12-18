@@ -60,7 +60,7 @@ export default function AssociateLoginForm() {
   return (
     <div className="flex flex-col gap-3">
       {method === "phone" ? (
-        <PhoneOtpLogin preferredRole="associate" preferredPath={associateNextPath()} />
+        <PhoneOtpLogin preferredRole="associate" preferredPath={associateNextPath()} registerHref="/associate/register" />
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">

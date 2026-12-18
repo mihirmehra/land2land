@@ -19,5 +19,5 @@ export function Msg91Captcha() {
     return unmount
   }, [])
 
-  return <div ref={hostRef} className="flex justify-center empty:hidden" role="group" aria-label="Human verification" />
+  return <div ref={hostRef} className="flex justify-center empty:hidden has-[#msg91-captcha-container:empty]:hidden" role="group" aria-label="Human verification" />
 }
