@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { retryWidgetOtp, sendWidgetOtp, verifyWidgetOtp, WidgetError } from "./msg91-widget"
+import { MSG91_OTP_LENGTH, retryWidgetOtp, sendWidgetOtp, verifyWidgetOtp, WidgetError } from "./msg91-widget"
+
+const DEFAULT_OTP_LENGTH = 6
 
 export type OtpPurpose = "login" | "register"
 
@@ -34,7 +36,7 @@ const DELIVERY_NOTICES = {
 } as const
 
 const WIDGET_SEND_ERROR =
-  "We could not send the OTP. If an \"I am human\" check appeared, complete it and tap Send OTP again."
+  "We could not send the OTP. Tick the \"I am human\" box above the button, then tap Send OTP again."
 const WIDGET_VERIFY_ERROR = "That code is incorrect or has expired. Check it or request a new OTP."
 const WIDGET_UNAVAILABLE_ERROR = "The verification service is unavailable right now. Please try again shortly."
 
@@ -49,6 +51,7 @@ export function useOtpChallenge(purpose: OtpPurpose) {
   const [challengeId, setChallengeId] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState("")
+  const [codeLength, setCodeLength] = useState(DEFAULT_OTP_LENGTH)
   const [resendAt, setResendAt] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const inFlight = useRef<Promise<string> | null>(null)
@@ -96,6 +99,7 @@ export function useOtpChallenge(purpose: OtpPurpose) {
           const widget = data.widget as WidgetInstruction | undefined
           if (widget?.provider === "msg91") {
             widgetMode.current = true
+            setCodeLength(MSG91_OTP_LENGTH)
             if (widget.send) {
               try {
                 if (widget.retry && widgetRequestId.current) {
@@ -110,6 +114,7 @@ export function useOtpChallenge(purpose: OtpPurpose) {
           } else {
             widgetMode.current = false
             widgetRequestId.current = null
+            setCodeLength(DEFAULT_OTP_LENGTH)
           }
 
           challengePhone.current = phone
@@ -159,6 +164,7 @@ export function useOtpChallenge(purpose: OtpPurpose) {
     challengeId,
     sending,
     notice,
+    codeLength,
     send,
     proof,
     reset,

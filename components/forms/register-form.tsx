@@ -14,6 +14,7 @@ import type { UserType } from "@/lib/agreement-links"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
 import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
+import { Msg91Captcha } from "@/components/auth/msg91-captcha"
 
 export default function RegisterForm() {
   const router = useRouter()
@@ -76,8 +77,8 @@ export default function RegisterForm() {
       return
     }
 
-    if (otpCode.length !== 6) {
-      setError("Enter the 6-digit code sent to your mobile number")
+    if (otpCode.length !== otp.codeLength) {
+      setError(`Enter the ${otp.codeLength}-digit code sent to your mobile number`)
       return
     }
 
@@ -243,6 +244,7 @@ export default function RegisterForm() {
           }}
           disabled={loading}
             maskedPhone={maskPhoneForDisplay(formData.phone_number)}
+            length={otp.codeLength}
             notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}
@@ -257,6 +259,8 @@ export default function RegisterForm() {
 
       {error && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
       {googleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
+
+      {!otp.challengeId && <Msg91Captcha />}
 
       <Button type="submit" disabled={loading || otp.sending} className="w-full h-8 text-xs">
         {loading

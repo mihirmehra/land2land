@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
 import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
+import { Msg91Captcha } from "@/components/auth/msg91-captcha"
 import { isValidIndianMobileInput } from "@/lib/phone"
 
 interface PhoneOtpLoginProps {
@@ -32,7 +33,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
   }
 
   const verify = async (value = code) => {
-    if (!otp.challengeId || value.length !== 6 || verifying) return
+    if (!otp.challengeId || value.length !== otp.codeLength || verifying) return
     setVerifying(true)
     setError("")
     try {
@@ -75,6 +76,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
           onComplete={(value) => void verify(value)}
           disabled={verifying}
           maskedPhone={maskPhoneForDisplay(phone)}
+          length={otp.codeLength}
           notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}
@@ -104,17 +106,20 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
       )}
 
       {otp.challengeId ? (
-        <Button type="submit" disabled={verifying || code.length !== 6} className="h-11 w-full text-sm">
+        <Button type="submit" disabled={verifying || code.length !== otp.codeLength} className="h-11 w-full text-sm">
           {verifying ? "Verifying..." : "Verify and sign in"}
         </Button>
       ) : (
-        <Button
-          type="submit"
-          disabled={otp.sending || !isValidIndianMobileInput(phone) || otp.resendInSeconds > 0}
-          className="h-11 w-full text-sm"
-        >
-          {otp.sending ? "Sending code..." : otp.resendInSeconds > 0 ? `Try again in ${otp.resendInSeconds}s` : "Send OTP"}
-        </Button>
+        <>
+          <Msg91Captcha />
+          <Button
+            type="submit"
+            disabled={otp.sending || !isValidIndianMobileInput(phone) || otp.resendInSeconds > 0}
+            className="h-11 w-full text-sm"
+          >
+            {otp.sending ? "Sending code..." : otp.resendInSeconds > 0 ? `Try again in ${otp.resendInSeconds}s` : "Send OTP"}
+          </Button>
+        </>
       )}
     </form>
   )

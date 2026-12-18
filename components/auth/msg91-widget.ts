@@ -36,25 +36,43 @@ const CAPTCHA_CONTAINER_ID = "msg91-captcha-container"
 
 let readyPromise: Promise<void> | null = null
 
-/**
- * MSG91 rejects sendOtp with 403 when the widget has captcha enabled and the
- * challenge is not completed. The captcha renders into this container, which
- * stays hidden until a send is rejected so users are not shown it needlessly.
- */
-function ensureCaptchaContainer(): string {
-  if (!document.getElementById(CAPTCHA_CONTAINER_ID)) {
-    const container = document.createElement("div")
-    container.id = CAPTCHA_CONTAINER_ID
-    container.style.cssText =
-      "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:2147483000;display:none;justify-content:center;padding:8px;border-radius:8px;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.2)"
-    document.body.appendChild(container)
-  }
-  return CAPTCHA_CONTAINER_ID
+/** The MSG91 widget sends a 4-digit code unless the widget is configured otherwise in the MSG91 dashboard. */
+export const MSG91_OTP_LENGTH = 4
+
+export function isWidgetConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_MSG91_WIDGET_ID && process.env.NEXT_PUBLIC_MSG91_WIDGET_TOKEN)
 }
 
-function setCaptchaVisible(visible: boolean) {
-  const container = document.getElementById(CAPTCHA_CONTAINER_ID)
-  if (container) container.style.display = visible ? "flex" : "none"
+/**
+ * MSG91 rejects sendOtp with 403 when the widget has captcha enabled and the
+ * challenge is not completed. The captcha renders into one persistent element
+ * that stays hidden until a form places it above its submit button with
+ * mountCaptcha, so the "I am human" check is visible before the user sends.
+ */
+function getCaptchaContainer(): HTMLElement {
+  let container = document.getElementById(CAPTCHA_CONTAINER_ID)
+  if (!container) {
+    container = document.createElement("div")
+    container.id = CAPTCHA_CONTAINER_ID
+    container.style.cssText = "display:none;justify-content:center"
+    document.body.appendChild(container)
+  }
+  return container
+}
+
+function ensureCaptchaContainer(): string {
+  return getCaptchaContainer().id
+}
+
+/** Moves the captcha into `host` and shows it. The returned function hides it again. */
+export function mountCaptcha(host: HTMLElement): () => void {
+  const container = getCaptchaContainer()
+  host.appendChild(container)
+  container.style.display = "flex"
+  return () => {
+    container.style.display = "none"
+    document.body.appendChild(container)
+  }
 }
 
 function widgetWindow(): WidgetWindow {
@@ -188,14 +206,7 @@ function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure)
 /** Sends an OTP. `identifier` is the number with country code and no "+". Returns MSG91's request id. */
 export async function sendWidgetOtp(identifier: string): Promise<string> {
   await ensureWidgetReady()
-  let data: unknown
-  try {
-    data = await callWidget((ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
-  } catch (error) {
-    if (error instanceof WidgetError && error.code === "rejected") setCaptchaVisible(true)
-    throw error
-  }
-  setCaptchaVisible(false)
+  const data = await callWidget((ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
   const reqId = messageOf(data)
   if (!reqId) throw new WidgetError("The verification service returned no request id.", "rejected")
   return reqId

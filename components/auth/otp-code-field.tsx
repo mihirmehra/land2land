@@ -9,6 +9,8 @@ interface OtpCodeFieldProps {
   onComplete?: (value: string) => void
   disabled?: boolean
   maskedPhone: string
+  /** Number of digits in the code; MSG91 sends 4, other providers 6. */
+  length?: number
   /** Status line shown after a send, e.g. "OTP request submitted successfully." */
   notice?: string
   resendInSeconds: number
@@ -23,6 +25,7 @@ export function OtpCodeField({
   onComplete,
   disabled,
   maskedPhone,
+  length = 6,
   notice,
   resendInSeconds,
   sending,
@@ -33,7 +36,7 @@ export function OtpCodeField({
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <label htmlFor="otp-code" className="text-sm font-medium text-foreground">
-          Enter the 6-digit code
+          {`Enter the ${length}-digit code`}
         </label>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {"Sent to "}
@@ -49,7 +52,7 @@ export function OtpCodeField({
 
       <InputOTP
         id="otp-code"
-        maxLength={6}
+        maxLength={length}
         pattern={REGEXP_ONLY_DIGITS}
         inputMode="numeric"
         autoComplete="one-time-code"
@@ -60,9 +63,13 @@ export function OtpCodeField({
         containerClassName="justify-center"
         aria-label="One-time code"
       >
-        <InputOTPGroup>
-          {Array.from({ length: 6 }, (_, index) => (
-            <InputOTPSlot key={index} index={index} className="size-11 text-base" />
+        <InputOTPGroup className="gap-2">
+          {Array.from({ length }, (_, index) => (
+            <InputOTPSlot
+              key={index}
+              index={index}
+              className="size-12 rounded-md border-2 border-muted-foreground/40 bg-background text-lg font-semibold first:rounded-md first:border-2 last:rounded-md"
+            />
           ))}
         </InputOTPGroup>
       </InputOTP>
