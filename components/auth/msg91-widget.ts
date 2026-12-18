@@ -32,7 +32,30 @@ export class WidgetError extends Error {
   }
 }
 
+const CAPTCHA_CONTAINER_ID = "msg91-captcha-container"
+
 let readyPromise: Promise<void> | null = null
+
+/**
+ * MSG91 rejects sendOtp with 403 when the widget has captcha enabled and the
+ * challenge is not completed. The captcha renders into this container, which
+ * stays hidden until a send is rejected so users are not shown it needlessly.
+ */
+function ensureCaptchaContainer(): string {
+  if (!document.getElementById(CAPTCHA_CONTAINER_ID)) {
+    const container = document.createElement("div")
+    container.id = CAPTCHA_CONTAINER_ID
+    container.style.cssText =
+      "position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:2147483000;display:none;justify-content:center;padding:8px;border-radius:8px;background:#fff;box-shadow:0 4px 24px rgba(0,0,0,.2)"
+    document.body.appendChild(container)
+  }
+  return CAPTCHA_CONTAINER_ID
+}
+
+function setCaptchaVisible(visible: boolean) {
+  const container = document.getElementById(CAPTCHA_CONTAINER_ID)
+  if (container) container.style.display = visible ? "flex" : "none"
+}
 
 function widgetWindow(): WidgetWindow {
   return window as WidgetWindow
@@ -110,6 +133,7 @@ export function ensureWidgetReady(): Promise<void> {
       widgetId,
       tokenAuth,
       exposeMethods: true,
+      captchaRenderId: ensureCaptchaContainer(),
       success: () => {},
       failure: () => {},
     })
@@ -151,7 +175,8 @@ function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure)
 
     try {
       invoke(
-        (data) => finish(() => (isSuccess(data) || data === undefined ? resolve(data) : reject(new WidgetError("rejected", "rejected")))),
+        (data) =>
+          finish(() => (isSuccess(data) || data === undefined ? resolve(data) : reject(new WidgetError("rejected", "rejected")))),
         () => finish(() => reject(new WidgetError("rejected", "rejected"))),
       )
     } catch {
@@ -163,7 +188,14 @@ function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure)
 /** Sends an OTP. `identifier` is the number with country code and no "+". Returns MSG91's request id. */
 export async function sendWidgetOtp(identifier: string): Promise<string> {
   await ensureWidgetReady()
-  const data = await callWidget((ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
+  let data: unknown
+  try {
+    data = await callWidget((ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
+  } catch (error) {
+    if (error instanceof WidgetError && error.code === "rejected") setCaptchaVisible(true)
+    throw error
+  }
+  setCaptchaVisible(false)
   const reqId = messageOf(data)
   if (!reqId) throw new WidgetError("The verification service returned no request id.", "rejected")
   return reqId

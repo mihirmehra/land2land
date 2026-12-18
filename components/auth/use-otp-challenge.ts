@@ -33,7 +33,8 @@ const DELIVERY_NOTICES = {
   unknown: "Your OTP is being processed. Please wait a moment before requesting another.",
 } as const
 
-const WIDGET_SEND_ERROR = "We could not send the OTP. Please try again in a moment."
+const WIDGET_SEND_ERROR =
+  "We could not send the OTP. If an \"I am human\" check appeared, complete it and tap Send OTP again."
 const WIDGET_VERIFY_ERROR = "That code is incorrect or has expired. Check it or request a new OTP."
 const WIDGET_UNAVAILABLE_ERROR = "The verification service is unavailable right now. Please try again shortly."
 
