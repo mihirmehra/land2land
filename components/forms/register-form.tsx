@@ -30,7 +30,6 @@ export default function RegisterForm() {
   const [googleError, setGoogleError] = useState("")
   const [appleError, setAppleError] = useState("")
   const [termsAccepted, setTermsAccepted] = useState(false)
-  const [countryCode, setCountryCode] = useState("91")
   const [otpCode, setOtpCode] = useState("")
   const otp = useOtpChallenge("register")
 
@@ -38,7 +37,7 @@ export default function RegisterForm() {
     setError("")
     setOtpCode("")
     try {
-      await otp.send(formData.phone_number, countryCode)
+      await otp.send(formData.phone_number)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the code.")
     }
@@ -94,7 +93,6 @@ export default function RegisterForm() {
           email: formData.email,
           password: formData.password,
           phone_number: formData.phone_number,
-          country_code: countryCode,
           challenge_id: otp.challengeId,
           otp_code: otpCode,
           user_type: formData.user_type,
@@ -159,9 +157,7 @@ export default function RegisterForm() {
         id="phone"
         size="sm"
         phone={formData.phone_number}
-        countryCode={countryCode}
         onPhoneChange={(value) => setFormData((prev) => ({ ...prev, phone_number: value }))}
-        onCountryCodeChange={setCountryCode}
         disabled={Boolean(otp.challengeId) || otp.sending}
       />
 
@@ -244,7 +240,7 @@ export default function RegisterForm() {
             setError("")
           }}
           disabled={loading}
-            maskedPhone={maskPhoneForDisplay(countryCode, formData.phone_number)}
+            maskedPhone={maskPhoneForDisplay(formData.phone_number)}
             notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}

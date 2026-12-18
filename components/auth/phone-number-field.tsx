@@ -2,22 +2,12 @@
 
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-
-const COUNTRIES = [
-  { code: "91", label: "IN +91" },
-  { code: "1", label: "US +1" },
-  { code: "44", label: "UK +44" },
-  { code: "971", label: "AE +971" },
-  { code: "65", label: "SG +65" },
-  { code: "61", label: "AU +61" },
-]
+import { sanitizeIndianMobileInput } from "@/lib/phone"
 
 interface PhoneNumberFieldProps {
   id: string
   phone: string
-  countryCode: string
   onPhoneChange: (value: string) => void
-  onCountryCodeChange: (value: string) => void
   disabled?: boolean
   size?: "sm" | "md"
   label?: string
@@ -26,9 +16,7 @@ interface PhoneNumberFieldProps {
 export function PhoneNumberField({
   id,
   phone,
-  countryCode,
   onPhoneChange,
-  onCountryCodeChange,
   disabled,
   size = "md",
   label = "Mobile number",
@@ -40,39 +28,35 @@ export function PhoneNumberField({
         {label}
       </label>
       <div className="flex gap-2">
-        <label htmlFor={`${id}-country`} className="sr-only">
-          Country code
-        </label>
-        <select
-          id={`${id}-country`}
-          value={countryCode}
-          onChange={(event) => onCountryCodeChange(event.target.value)}
-          disabled={disabled}
+        <span
+          aria-hidden="true"
           className={cn(
-            "shrink-0 rounded-md border border-input bg-background px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+            "flex shrink-0 items-center rounded-md border border-input bg-muted px-3 font-medium text-foreground",
             height,
           )}
         >
-          {COUNTRIES.map((country) => (
-            <option key={country.code} value={country.code}>
-              {country.label}
-            </option>
-          ))}
-        </select>
+          +91
+        </span>
         <Input
           id={id}
           name="phone"
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
-          placeholder={countryCode === "91" ? "98765 43210" : "Mobile number"}
+          placeholder="98765 43210"
+          maxLength={14}
+          pattern="[6-9][0-9]{9}"
+          aria-describedby={`${id}-hint`}
           value={phone}
-          onChange={(event) => onPhoneChange(event.target.value.replace(/[^\d\s-]/g, "").slice(0, 16))}
+          onChange={(event) => onPhoneChange(sanitizeIndianMobileInput(event.target.value))}
           disabled={disabled}
           required
           className={height}
         />
       </div>
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        Indian mobile numbers only (10 digits).
+      </p>
     </div>
   )
 }

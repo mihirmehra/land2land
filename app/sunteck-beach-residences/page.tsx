@@ -490,7 +490,7 @@ export default function SunteckBeachResidencesPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">Phone Number *</label>
-                    <input type="tel" name="user_phone" required className="w-full border-b border-gray-300 py-2 text-sm bg-transparent focus:outline-none focus:border-[#b49a5b] transition placeholder-gray-400" placeholder="+91 XXXXX XXXXX" />
+                    <input type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number" name="user_phone" required className="w-full border-b border-gray-300 py-2 text-sm bg-transparent focus:outline-none focus:border-[#b49a5b] transition placeholder-gray-400" placeholder="+91 XXXXX XXXXX" />
                   </div>
                 </div>
                 

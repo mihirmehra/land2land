@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
 import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
+import { isValidIndianMobileInput } from "@/lib/phone"
 
 interface PhoneOtpLoginProps {
   /** Redirects to this path when the verified account has the matching role. */
@@ -15,7 +16,6 @@ interface PhoneOtpLoginProps {
 
 export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginProps) {
   const [phone, setPhone] = useState("")
-  const [countryCode, setCountryCode] = useState("91")
   const [code, setCode] = useState("")
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState("")
@@ -25,7 +25,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
     setError("")
     setCode("")
     try {
-      await otp.send(phone, countryCode)
+      await otp.send(phone)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the code.")
     }
@@ -40,7 +40,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ phone, country_code: countryCode, challenge_id: otp.challengeId, code: value }),
+        body: JSON.stringify({ phone, challenge_id: otp.challengeId, code: value }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.error || "Could not verify the code.")
@@ -73,7 +73,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
           }}
           onComplete={(value) => void verify(value)}
           disabled={verifying}
-          maskedPhone={maskPhoneForDisplay(countryCode, phone)}
+          maskedPhone={maskPhoneForDisplay(phone)}
           notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}
@@ -88,12 +88,10 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
         <PhoneNumberField
           id="login-phone"
           phone={phone}
-          countryCode={countryCode}
           onPhoneChange={(value) => {
             setPhone(value)
             setError("")
           }}
-          onCountryCodeChange={setCountryCode}
           disabled={otp.sending}
         />
       )}
@@ -111,7 +109,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
       ) : (
         <Button
           type="submit"
-          disabled={otp.sending || phone.replace(/\D/g, "").length < 7 || otp.resendInSeconds > 0}
+          disabled={otp.sending || !isValidIndianMobileInput(phone) || otp.resendInSeconds > 0}
           className="h-11 w-full text-sm"
         >
           {otp.sending ? "Sending code..." : otp.resendInSeconds > 0 ? `Try again in ${otp.resendInSeconds}s` : "Send OTP"}

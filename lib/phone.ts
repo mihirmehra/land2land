@@ -1,41 +1,51 @@
 /**
  * Phone normalization shared by OTP login and registration.
  *
- * Canonical format is E.164 (e.g. "+919876543210"), stored on users as
- * `phone_e164`. Legacy records store `phone_number` as a bare 10-digit Indian
- * number (and occasionally with a 91 / 0 / +91 prefix), so lookups also match
- * those variants via `legacyPhoneVariants`.
+ * Only Indian mobile numbers are supported. The canonical format is E.164
+ * (e.g. "+919876543210"), stored on users as `phone_e164`. Legacy records store
+ * `phone_number` as a bare 10-digit number (and occasionally with a 91 / 0 /
+ * +91 prefix), so lookups also match those variants via `legacyPhoneVariants`.
  */
 
-export const SUPPORTED_COUNTRY_CODES = ["91", "1", "44", "971", "65", "61"] as const
-export type CountryCode = (typeof SUPPORTED_COUNTRY_CODES)[number]
+export const COUNTRY_DIAL_CODE = "91"
+const INDIAN_E164 = /^\+91[6-9]\d{9}$/
 
-export function normalizePhoneE164(rawPhone: unknown, rawCountryCode: unknown = "91"): string | null {
+/**
+ * Cleans what a user types or pastes into the mobile number field down to at
+ * most 10 national digits, dropping a leading +91 / 91 / 0 prefix.
+ */
+export function sanitizeIndianMobileInput(raw: string): string {
+  let digits = raw.replace(/\D/g, "")
+  if (digits.length > 10 && digits.startsWith("91")) digits = digits.slice(2)
+  if (digits.length > 10 && digits.startsWith("0")) digits = digits.slice(1)
+  return digits.slice(0, 10)
+}
+
+/** True when the value is a complete 10-digit Indian mobile number (starts 6-9). */
+export function isValidIndianMobileInput(raw: string): boolean {
+  return /^[6-9]\d{9}$/.test(sanitizeIndianMobileInput(raw))
+}
+
+/** Returns the +91 E.164 form of an Indian mobile number, or null when it is not one. */
+export function normalizePhoneE164(rawPhone: unknown): string | null {
   if (typeof rawPhone !== "string" || rawPhone.length > 32) return null
-  const countryCode = typeof rawCountryCode === "string" ? rawCountryCode.replace(/\D/g, "") : "91"
-  if (!(SUPPORTED_COUNTRY_CODES as readonly string[]).includes(countryCode)) return null
 
   const trimmed = rawPhone.trim()
   let digits = trimmed.replace(/\D/g, "")
   if (!digits) return null
 
-  let e164: string
-  if (trimmed.startsWith("+")) {
-    e164 = `+${digits}`
-  } else if (countryCode === "91") {
-    if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1)
-    if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2)
-    e164 = `+91${digits}`
-  } else {
-    e164 = `+${countryCode}${digits.replace(/^0+/, "")}`
-  }
+  // An explicit non-Indian international prefix is never accepted.
+  if (trimmed.startsWith("+") && !digits.startsWith(COUNTRY_DIAL_CODE)) return null
 
-  if (e164.startsWith("+91")) return /^\+91[6-9]\d{9}$/.test(e164) ? e164 : null
-  return /^\+[1-9]\d{7,14}$/.test(e164) ? e164 : null
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1)
+  if (digits.length === 12 && digits.startsWith(COUNTRY_DIAL_CODE)) digits = digits.slice(2)
+
+  const e164 = `+${COUNTRY_DIAL_CODE}${digits}`
+  return INDIAN_E164.test(e164) ? e164 : null
 }
 
 export function isIndianE164(e164: string): boolean {
-  return /^\+91[6-9]\d{9}$/.test(e164)
+  return INDIAN_E164.test(e164)
 }
 
 /** Formats historically written to `users.phone_number` for the same number. */

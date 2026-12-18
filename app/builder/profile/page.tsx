@@ -80,7 +80,7 @@ export default function BuilderProfilePage() {
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">Phone Number</label>
           <Input
-            type="tel"
+            type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
             placeholder="+91 98765 43210"
             value={phoneNumber}
             onChange={(e) => setPhoneNumber(e.target.value)}

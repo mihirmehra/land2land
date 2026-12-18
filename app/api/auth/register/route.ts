@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const phoneE164 = normalizePhoneE164(phone_number, body.country_code ?? "91")
+    const phoneE164 = normalizePhoneE164(phone_number)
     if (!phoneE164) {
       return NextResponse.json({ error: "Enter a valid mobile number." }, { status: 400 })
     }

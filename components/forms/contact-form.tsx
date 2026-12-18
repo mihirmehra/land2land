@@ -106,8 +106,8 @@ export default function ContactForm() {
           <Input
             id="phone"
             name="phone"
-            type="tel"
-            placeholder="+1 (555) 000-0000"
+            type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
+            placeholder="+91 98765 43210"
             value={formData.phone}
             onChange={handleChange}
             className="h-8 text-xs"

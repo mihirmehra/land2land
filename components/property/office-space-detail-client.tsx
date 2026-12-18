@@ -816,6 +816,8 @@ function CompactEnquiryForm({
           </label>
           <input
             type="tel"
+            inputMode="tel"
+            title="Enter a valid 10-digit Indian mobile number"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="10-digit number"

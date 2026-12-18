@@ -494,7 +494,7 @@ export default function AdminUsersPage() {
                 </label>
                 <input
                   id="phone"
-                  type="tel"
+                  type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
                   value={form.phone_number}
                   onChange={(e) => setForm({ ...form, phone_number: e.target.value })}
                   placeholder="9876543210"

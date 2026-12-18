@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const purpose = body.purpose as OtpPurpose
     if (purpose !== "login" && purpose !== "register") throw otpError("OTP_INVALID_REQUEST", 400)
 
-    const phoneE164 = normalizePhoneE164(body.phone, body.country_code ?? "91")
+    const phoneE164 = normalizePhoneE164(body.phone)
     if (!phoneE164) throw otpError("OTP_INVALID_PHONE", 400)
 
     const db = await getDatabase()

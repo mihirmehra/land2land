@@ -95,7 +95,7 @@ export function OtpCodeField({
   )
 }
 
-export function maskPhoneForDisplay(countryCode: string, phone: string): string {
+export function maskPhoneForDisplay(phone: string): string {
   const digits = phone.replace(/\D/g, "")
-  return `+${countryCode} ${"*".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`
+  return `+91 ${"*".repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`
 }

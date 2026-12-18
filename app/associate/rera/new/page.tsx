@@ -202,7 +202,7 @@ export default function NewAssociateReraRequestPage() {
                 Contact Phone *
               </label>
               <input
-                type="tel"
+                type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
                 value={form.contact_phone}
                 onChange={(e) => set("contact_phone", e.target.value)}
                 className={inputCls}

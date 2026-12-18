@@ -121,7 +121,7 @@ export default function AssociateProfilePage() {
               Phone Number
             </label>
             <Input
-              type="tel"
+              type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
               placeholder="+91 98765 43210"
               value={formData.phone_number}
               onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
