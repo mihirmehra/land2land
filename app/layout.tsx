@@ -108,9 +108,10 @@ export default async function RootLayout({
   const isMedianApp = isMedianUserAgent(userAgent)
 
   return (
-    <html lang="en" className={isMedianApp ? "bg-white median-app" : "bg-white"}>
+    <html lang="en" className={isMedianApp ? "bg-white median-app" : "bg-white"} suppressHydrationWarning>
       <head>
         <script
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: `window.dataLayer = window.dataLayer || []; function gtag(){window.dataLayer.push(arguments);} gtag('js', new Date());`,
           }}
@@ -130,6 +131,7 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://ik.imagekit.io" crossOrigin="anonymous" />
         <script
           type="application/ld+json"
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
@@ -198,6 +200,7 @@ export default async function RootLayout({
         />
         <script
           type="application/ld+json"
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
@@ -222,7 +225,7 @@ export default async function RootLayout({
         />
         <CustomHeadTags />
       </head>
-      <body className={`${geist.className} antialiased`}>
+      <body className={`${geist.className} antialiased`} suppressHydrationWarning>
         
         {/* --- Google Analytics Scripts Added Here --- */}
         <Script

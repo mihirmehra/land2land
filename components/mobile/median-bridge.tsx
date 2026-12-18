@@ -33,6 +33,9 @@ type MedianBridge = {
     userId?: () => Promise<unknown>
   }
   share?: { downloadFile?: (opts: unknown) => void }
+  statusbar?: {
+    set?: (options: { style?: "light" | "dark" | "auto"; color?: string; overlay?: boolean; blur?: boolean }) => void
+  }
   /** Biometric authentication bridge (Face ID / Touch ID / Fingerprint). */
   auth?: {
     /** Returns the device's biometric capability: none | touchId | faceId | fingerprint */
@@ -97,6 +100,27 @@ export default function MedianBridge() {
 
     if (!isMedian) return
 
+    // App Studio renders the WebView underneath a translucent status bar
+    // (overlay). Android WebViews report no top safe-area inset in that mode,
+    // so the header slid behind the clock and battery icons. Force a solid,
+    // non-overlay status bar matching the white app header (black icons).
+    // With overlay off the inset is 0, so CSS safe-area padding never doubles.
+    let statusAttempts = 0
+    const statusTimer = window.setInterval(() => {
+      statusAttempts += 1
+      const setStatusBar = (window.median || window.gonative)?.statusbar?.set
+      if (typeof setStatusBar === "function") {
+        try {
+          setStatusBar({ style: "light", color: "ffffff", overlay: false, blur: false })
+        } catch {
+          // Never surface bridge errors to the user.
+        }
+        window.clearInterval(statusTimer)
+      } else if (statusAttempts >= 20) {
+        window.clearInterval(statusTimer)
+      }
+    }, 250)
+
     // Register for push notifications via Median's OneSignal bridge.
     // The bridge may attach slightly after load, so we retry briefly.
     let attempts = 0
@@ -117,7 +141,10 @@ export default function MedianBridge() {
       }
     }, 500)
 
-    return () => window.clearInterval(timer)
+    return () => {
+      window.clearInterval(timer)
+      window.clearInterval(statusTimer)
+    }
   }, [])
 
   // ── Native feature 2: Biometric availability check ───────────────────────

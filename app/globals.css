@@ -2056,3 +2056,14 @@ header.header-scroll-aware.header-scrolled {
     margin-top: -28px;
   }
 }
+
+/* ---- Centralized safe-area helpers ----
+   Median sets overlay:false at runtime (components/mobile/median-bridge.tsx), so
+   inside the native app env(safe-area-inset-top) resolves to 0 and the native
+   status bar owns that space. On iOS Safari / installed PWAs with
+   viewport-fit=cover the inset is non-zero and is applied here exactly once. */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}

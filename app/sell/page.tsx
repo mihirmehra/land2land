@@ -318,7 +318,7 @@ export default function SellPage() {
               <div>
                 <label className={labelClass}>Phone Number <span className="text-red-500">*</span></label>
                 <input
-                  type="tel"
+                  type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
                   placeholder="+91 98765 43210"
                   value={form.ownerPhone}
                   onChange={(e) => set("ownerPhone", e.target.value)}

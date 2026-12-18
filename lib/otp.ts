@@ -13,19 +13,18 @@ import crypto from "crypto"
  * No MongoDB needed — session state lives on 2factor.in's side.
  */
 
-const TWOFACTOR_API_KEY = "efda3ceb-8be6-11f1-908b-0200cd936042"
 const TWOFACTOR_BASE    = "https://2factor.in/API/V1"
 
 const TOKEN_TTL_MS       = 30 * 60 * 1000  // verified token valid 30 minutes
-const RESEND_COOLDOWN_MS = 60 * 1000        // 60 s between sends (client-enforced)
 
-function getSecret(): string {
-  return (
-    process.env.OTP_SECRET   ||
-    process.env.OTP_SECRET_2 ||
-    process.env.SMTP_PASS    ||
-    "land2land-fallback-otp-secret-change-me"
-  )
+/** The API key comes from the environment only; there is no built-in fallback. */
+function getApiKey(): string | null {
+  return process.env.TWOFACTOR_API_KEY?.trim() || null
+}
+
+/** Signing secret for verification tokens. Returns null when unset so tokens fail closed. */
+function getSecret(): string | null {
+  return process.env.OTP_SECRET || process.env.OTP_SECRET_2 || process.env.SMTP_PASS || null
 }
 
 // ---------------------------------------------------------------------------
@@ -49,16 +48,20 @@ export function isValidIndianMobile(phone: string): boolean {
 // ---------------------------------------------------------------------------
 
 export function createVerificationToken(phone: string): string {
+  const secret = getSecret()
+  if (!secret) throw new Error("OTP signing secret is not configured")
   const normalized = normalizePhone(phone)
   const expiry     = Date.now() + TOKEN_TTL_MS
   const payload    = `${normalized}.${expiry}`
-  const sig        = crypto.createHmac("sha256", getSecret()).update(payload).digest("hex")
+  const sig        = crypto.createHmac("sha256", secret).update(payload).digest("hex")
   const encoded    = Buffer.from(payload).toString("base64url")
   return `${encoded}.${sig}`
 }
 
 export function verifyVerificationToken(token: string, phone: string): boolean {
   if (!token || typeof token !== "string") return false
+  const secret = getSecret()
+  if (!secret) return false
   const parts = token.split(".")
   if (parts.length !== 2) return false
   const [encoded, sig] = parts
@@ -67,7 +70,7 @@ export function verifyVerificationToken(token: string, phone: string): boolean {
   try { payload = Buffer.from(encoded, "base64url").toString("utf8") }
   catch { return false }
 
-  const expected = crypto.createHmac("sha256", getSecret()).update(payload).digest("hex")
+  const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex")
   const sigBuf   = Buffer.from(sig)
   const expBuf   = Buffer.from(expected)
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return false
@@ -99,11 +102,17 @@ export async function sendOtp(rawPhone: string): Promise<SendOtpResult> {
     return { ok: false, error: "Please enter a valid 10-digit Indian mobile number." }
   }
 
+  const apiKey = getApiKey()
+  if (!apiKey) {
+    console.error("[otp] TWOFACTOR_API_KEY is not configured")
+    return { ok: false, error: "Phone verification is temporarily unavailable. Please try again later." }
+  }
+
   // Generate our own 6-digit code so it always matches the 6-slot input field.
   const code = String(crypto.randomInt(100000, 1000000))
 
   // VOICE endpoint places an automated phone call that reads out the code.
-  const url = `${TWOFACTOR_BASE}/${TWOFACTOR_API_KEY}/VOICE/${phone}/${code}`
+  const url = `${TWOFACTOR_BASE}/${encodeURIComponent(apiKey)}/VOICE/${phone}/${code}`
 
   let data: { Status: string; Details: string }
   try {
@@ -152,7 +161,13 @@ export async function verifyOtp(
     return { ok: false, error: "Session expired. Please request a new code." }
   }
 
-  const url = `${TWOFACTOR_BASE}/${TWOFACTOR_API_KEY}/VOICE/VERIFY/${sessionId}/${code}`
+  const apiKey = getApiKey()
+  if (!apiKey || !getSecret()) {
+    console.error("[otp] OTP provider is not fully configured")
+    return { ok: false, error: "Phone verification is temporarily unavailable. Please try again later." }
+  }
+
+  const url = `${TWOFACTOR_BASE}/${encodeURIComponent(apiKey)}/VOICE/VERIFY/${encodeURIComponent(sessionId)}/${code}`
 
   let data: { Status: string; Details: string }
   try {

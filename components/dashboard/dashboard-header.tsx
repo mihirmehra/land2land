@@ -94,8 +94,8 @@ export default function DashboardHeader({ userName, userRole }: DashboardHeaderP
   }
 
   return (
-    <header className="h-14 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
-      <div className="flex items-center justify-between h-full px-4 lg:px-6">
+    <header className="safe-area-top border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
+      <div className="flex items-center justify-between h-14 px-4 lg:px-6">
         {/* Logo and Brand */}
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-2">

@@ -2,14 +2,14 @@
 
 import type React from "react"
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import GoogleSignInButton from "@/components/auth/google-sign-in-button"
 import AppleSignInButton from "@/components/auth/apple-sign-in-button"
+import { PhoneOtpLogin } from "@/components/auth/phone-otp-login"
 
 export default function LoginForm() {
-  const router = useRouter()
+  const [method, setMethod] = useState<"phone" | "email">("phone")
   const [formData, setFormData] = useState({ email: "", password: "" })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
@@ -57,47 +57,67 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="space-y-1">
-        <label htmlFor="email" className="text-sm font-medium text-foreground">
-          Email
-        </label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="your@email.com"
-          value={formData.email}
-          onChange={handleChange}
-          required
-          className="h-11 text-sm"
-        />
-      </div>
+    <div className="flex flex-col gap-3">
+      {method === "phone" ? (
+        <PhoneOtpLogin />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="email" className="text-sm font-medium text-foreground">
+              Email
+            </label>
+            <Input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="your@email.com"
+              value={formData.email}
+              onChange={handleChange}
+              required
+              className="h-11 text-sm"
+            />
+          </div>
 
-      <div className="space-y-1">
-        <label htmlFor="password" className="text-sm font-medium text-foreground">
-          Password
-        </label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          placeholder="••••••••"
-          value={formData.password}
-          onChange={handleChange}
-          required
-          className="h-11 text-sm"
-        />
-      </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="password" className="text-sm font-medium text-foreground">
+              Password
+            </label>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="••••••••"
+              value={formData.password}
+              onChange={handleChange}
+              required
+              className="h-11 text-sm"
+            />
+          </div>
 
-      {error && <p className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
+          {error && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{error}</p>}
+
+          <Button type="submit" disabled={loading} className="w-full h-11 text-sm">
+            {loading ? "Signing in..." : "Sign In"}
+          </Button>
+        </form>
+      )}
+
+      <button
+        type="button"
+        onClick={() => {
+          setMethod(method === "phone" ? "email" : "phone")
+          setError("")
+        }}
+        className="self-center text-xs font-medium text-primary underline-offset-2 hover:underline"
+      >
+        {method === "phone" ? "Use email and password instead" : "Sign in with mobile OTP instead"}
+      </button>
+
       {googleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{googleError}</p>}
 
-      <Button type="submit" disabled={loading} className="w-full h-11 text-sm">
-        {loading ? "Signing in..." : "Sign In"}
-      </Button>
-
-      <div className="relative my-4">
+      <div className="relative my-2">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t border-border" />
         </div>
@@ -106,8 +126,8 @@ export default function LoginForm() {
         </div>
       </div>
 
-      <GoogleSignInButton 
-        mode="login" 
+      <GoogleSignInButton
+        mode="login"
         onError={(err) => {
           setGoogleError(err)
           setError("")
@@ -121,6 +141,6 @@ export default function LoginForm() {
         }}
       />
       {appleError && <p role="alert" className="text-xs text-red-600 bg-red-50 p-2 rounded">{appleError}</p>}
-    </form>
+    </div>
   )
 }
