@@ -28,13 +28,20 @@ export const twoFactorProvider: OtpProvider = {
         signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       })
       data = await res.json().catch(() => null)
-    } catch {
-      throw new OtpProviderError("Verification call provider did not respond.", "delivery")
+    } catch (error) {
+      const name = (error as { name?: string } | null)?.name
+      const timedOut = name === "TimeoutError" || name === "AbortError"
+      throw new OtpProviderError("Verification call provider did not respond.", "delivery", {
+        category: timedOut ? "timeout" : "network",
+        retryable: true,
+        ambiguous: timedOut,
+      })
     }
     if (data?.Status !== "Success") {
-      console.error("[otp-auth] 2factor send failed")
-      throw new OtpProviderError("Could not place the verification call.", "delivery")
+      throw new OtpProviderError("Could not place the verification call.", "delivery", {
+        category: data ? "provider_rejected" : "malformed_response",
+      })
     }
-    return { providerRef: data.Details }
+    return { providerRef: data.Details, deliveryState: "PROVIDER_ACCEPTED" }
   },
 }

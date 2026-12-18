@@ -244,7 +244,8 @@ export default function RegisterForm() {
             setError("")
           }}
           disabled={loading}
-          maskedPhone={maskPhoneForDisplay(countryCode, formData.phone_number)}
+            maskedPhone={maskPhoneForDisplay(countryCode, formData.phone_number)}
+            notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}
           onResend={() => void sendCode()}

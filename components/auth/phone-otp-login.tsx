@@ -74,6 +74,7 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
           onComplete={(value) => void verify(value)}
           disabled={verifying}
           maskedPhone={maskPhoneForDisplay(countryCode, phone)}
+          notice={otp.notice}
           resendInSeconds={otp.resendInSeconds}
           sending={otp.sending}
           onResend={() => void sendCode()}

@@ -15,6 +15,14 @@ export async function findUsersByPhone(db: Db, phoneE164: string): Promise<WithI
     .toArray()
 }
 
+/**
+ * Admin accounts must sign in with a password: a phone OTP alone is not an
+ * adequate factor for the highest-privilege role.
+ */
+export function isOtpLoginEligible(user: Record<string, unknown>): boolean {
+  return user.user_type !== "admin"
+}
+
 export async function setAuthSessionCookie(user: { _id: unknown; email?: string | null }) {
   const token = createSessionToken({ userId: user._id, email: user.email ?? null })
   const cookieStore = await cookies()

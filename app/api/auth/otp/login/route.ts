@@ -1,16 +1,19 @@
 import { getDatabase } from "@/lib/mongodb"
 import { dashboardPathFor } from "@/lib/dashboard-path"
 import { legacyPhoneNumberFor, normalizePhoneE164 } from "@/lib/phone"
-import { clientIp, consumeOtpChallenge, OtpError, otpErrorResponse } from "@/lib/otp-auth"
-import { findUsersByPhone, setAuthSessionCookie } from "@/lib/otp-auth/users"
+import { clientIp, consumeOtpChallenge, newCorrelationId, otpErrorResponse } from "@/lib/otp-auth"
+import { otpError } from "@/lib/otp-auth/errors"
+import { logOtpEvent } from "@/lib/otp-auth/log"
+import { findUsersByPhone, isOtpLoginEligible, setAuthSessionCookie } from "@/lib/otp-auth/users"
 
 export async function POST(request: Request) {
+  const requestId = newCorrelationId()
   try {
     const body = await request.json().catch(() => null)
-    if (!body || typeof body !== "object") throw new OtpError("Invalid request.", 400)
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw otpError("OTP_INVALID_REQUEST", 400)
 
     const phoneE164 = normalizePhoneE164(body.phone, body.country_code ?? "91")
-    if (!phoneE164) throw new OtpError("Enter a valid mobile number.", 400)
+    if (!phoneE164) throw otpError("OTP_INVALID_PHONE", 400)
 
     await consumeOtpChallenge({
       challengeId: body.challenge_id,
@@ -18,13 +21,21 @@ export async function POST(request: Request) {
       phoneE164,
       purpose: "login",
       ip: clientIp(request),
+      correlationId: requestId,
     })
 
     const db = await getDatabase()
     const matches = await findUsersByPhone(db, phoneE164)
-    if (matches.length !== 1) {
-      if (matches.length > 1) console.error("[otp-auth] ambiguous phone login rejected")
-      throw new OtpError("We could not sign you in with this number. Try another sign-in method.", 401)
+    if (matches.length !== 1 || !isOtpLoginEligible(matches[0])) {
+      logOtpEvent({
+        event: "otp.login.rejected",
+        level: "warn",
+        correlationId: requestId,
+        purpose: "login",
+        phoneE164,
+        detail: matches.length > 1 ? "ambiguous phone match" : "no eligible account",
+      })
+      throw otpError("OTP_NOT_ELIGIBLE", 401)
     }
     const user = matches[0]
 
@@ -45,21 +56,22 @@ export async function POST(request: Request) {
       )
     } catch (error) {
       // Duplicate key on phone_e164: another account already owns this number.
-      if ((error as { code?: number })?.code === 11000) {
-        throw new OtpError("We could not sign you in with this number. Try another sign-in method.", 401)
-      }
+      if ((error as { code?: number })?.code === 11000) throw otpError("OTP_NOT_ELIGIBLE", 401)
       throw error
     }
 
     await setAuthSessionCookie(user)
     const userType = typeof user.user_type === "string" ? user.user_type : "customer"
 
-    return Response.json({
-      success: true,
-      user: { id: user._id, username: user.username, email: user.email ?? null, user_type: userType },
-      redirect: dashboardPathFor(userType),
-    })
+    return Response.json(
+      {
+        success: true,
+        user: { id: user._id, username: user.username, email: user.email ?? null, user_type: userType },
+        redirect: dashboardPathFor(userType),
+      },
+      { headers: { "X-Request-Id": requestId } },
+    )
   } catch (error) {
-    return otpErrorResponse(error)
+    return otpErrorResponse(error, requestId)
   }
 }

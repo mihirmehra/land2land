@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Invalid registration details" }, { status: 400 })
     }
@@ -148,28 +148,30 @@ export async function POST(request: Request) {
 
     await setAuthSessionCookie({ _id: result.insertedId, email: email.trim().toLowerCase() })
 
-    // Send welcome email to user
-    await sendEmail({
-      to: email,
-      subject: `Welcome to Land2Land!`,
-      html: welcomeUserTemplate({
-        name: username,
-        email,
-        user_type: userType,
-      }),
-    })
-
-    // Send notification to admin
-    await sendEmail({
-      to: COMPANY_EMAIL,
-      subject: `New User Registration: ${username}`,
-      html: newUserAdminTemplate({
-        name: username,
-        email,
-        phone: phone_number,
-        user_type: userType,
-      }),
-    })
+    // The account already exists and is signed in; a mail failure must not turn into a 500.
+    try {
+      await sendEmail({
+        to: email,
+        subject: `Welcome to Land2Land!`,
+        html: welcomeUserTemplate({
+          name: username,
+          email,
+          user_type: userType,
+        }),
+      })
+      await sendEmail({
+        to: COMPANY_EMAIL,
+        subject: `New User Registration: ${username}`,
+        html: newUserAdminTemplate({
+          name: username,
+          email,
+          phone: phone_number,
+          user_type: userType,
+        }),
+      })
+    } catch (error) {
+      console.error("[Register API] Notification email failed:", error instanceof Error ? error.message : error)
+    }
 
     return NextResponse.json(
       {

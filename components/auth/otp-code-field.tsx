@@ -9,6 +9,8 @@ interface OtpCodeFieldProps {
   onComplete?: (value: string) => void
   disabled?: boolean
   maskedPhone: string
+  /** Status line shown after a send, e.g. "OTP request submitted successfully." */
+  notice?: string
   resendInSeconds: number
   sending: boolean
   onResend: () => void
@@ -21,6 +23,7 @@ export function OtpCodeField({
   onComplete,
   disabled,
   maskedPhone,
+  notice,
   resendInSeconds,
   sending,
   onResend,
@@ -37,6 +40,11 @@ export function OtpCodeField({
           <span className="font-medium text-foreground">{maskedPhone}</span>
           {". The code expires in 5 minutes."}
         </p>
+        {notice && (
+          <p role="status" className="text-xs font-medium leading-relaxed text-primary">
+            {notice}
+          </p>
+        )}
       </div>
 
       <InputOTP
