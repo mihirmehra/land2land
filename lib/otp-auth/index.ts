@@ -61,13 +61,29 @@ export interface ChallengeDoc {
   consumed_at?: Date
 }
 
-export function getOtpProvider(): OtpProvider {
-  const selected = (process.env.OTP_PROVIDER || "").trim().toLowerCase().replace(/[\s_-]/g, "")
+function providerByName(value: string | undefined): OtpProvider | null {
+  const selected = (value || "").trim().toLowerCase().replace(/[\s_-]/g, "")
   if (selected === "twilio") return twilioProvider
   if (selected === "2factor" || selected === "twofactor") return twoFactorProvider
   if (selected === "airtel" || selected === "airteliq") return airtelProvider
   if (selected === "msg91") return msg91Provider
-  throw providerError("configuration", "OTP_PROVIDER must be one of: airtel, twilio, 2factor, msg91.")
+  return null
+}
+
+/**
+ * OTP_PROVIDER is the primary provider. OTP_PROVIDER_2 is used only when the
+ * primary is missing or not fully configured, so a half-set-up provider never
+ * blocks sign-in while a working one is available.
+ */
+export function getOtpProvider(): OtpProvider {
+  const candidates = [providerByName(process.env.OTP_PROVIDER), providerByName(process.env.OTP_PROVIDER_2)].filter(
+    (provider): provider is OtpProvider => provider !== null,
+  )
+  if (!candidates.length) {
+    throw providerError("configuration", "OTP_PROVIDER must be one of: airtel, twilio, 2factor, msg91.")
+  }
+  const configured = candidates.find((provider) => provider.diagnostics?.().configured !== false)
+  return configured ?? candidates[0]
 }
 
 function hashSecret(): string {
