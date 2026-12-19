@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, startTransition, useCallback } from "react"
-import { Search, Building2, Home, MapPin, Sparkles, ArrowRight, Mic, MicOff, Loader2, X, Navigation, AlertCircle } from "lucide-react"
+import { Search, Building2, MapPin, ArrowRight, Mic, MicOff, Loader2, X, Navigation, AlertCircle, ChevronDown, Sprout } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -22,16 +22,6 @@ const PLACEHOLDER_SUGGESTIONS = [
   "Corner land listings",
   "Land with water & electricity",
   "Freehold land for sale",
-]
-
-const CATEGORIES = [
-  { name: "Agricultural Land", icon: MapPin, href: "/land/agricultural", color: "bg-green-500/10 text-green-700" },
-  { name: "Residential Land", icon: Home, href: "/land/residential-plot", color: "bg-emerald-500/10 text-emerald-700" },
-  { name: "Commercial Land", icon: Building2, href: "/land/commercial-plot", color: "bg-amber-600/10 text-amber-700" },
-  { name: "Industrial Land", icon: Building2, href: "/land/industrial", color: "bg-blue-500/10 text-blue-700" },
-  { name: "Farmland", icon: MapPin, href: "/land/farmland", color: "bg-yellow-500/10 text-yellow-700" },
-  { name: "Vacant Land", icon: Home, href: "/land/vacant", color: "bg-cyan-500/10 text-cyan-700" },
-  { name: "Abadi Land", icon: Home, href: "/land/abadi-land", color: "bg-orange-500/10 text-orange-700" },
 ]
 
 // Budget categories for quick selection
@@ -121,6 +111,7 @@ export default function AdvancedSearch() {
   const [properties, setProperties] = useState<any[]>([])
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [isTyping, setIsTyping] = useState(false)
+  const [selectedState, setSelectedState] = useState("")
   const [displayedPlaceholder, setDisplayedPlaceholder] = useState("Agricultural land in Punjab")
   const searchRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -336,11 +327,18 @@ export default function AdvancedSearch() {
     setSuggestions(filtered)
   }, [searchTerm, properties])
 
+  const buildSearchUrl = (term: string) => {
+    const params = new URLSearchParams()
+    if (term.trim()) params.set("search", term.trim())
+    if (selectedState) params.set("state", selectedState)
+    return `/properties?${params.toString()}`
+  }
+
   const handleSearch = () => {
-    if (searchTerm.trim()) {
+    if (searchTerm.trim() || selectedState) {
       setShowVoiceResults(false)
       setVoiceSearchResults(null)
-      router.push(`/properties?search=${encodeURIComponent(searchTerm)}`)
+      router.push(buildSearchUrl(searchTerm))
     }
   }
 
@@ -348,7 +346,7 @@ export default function AdvancedSearch() {
     setSearchTerm(suggestion)
     setShowSuggestions(false)
     setShowVoiceResults(false)
-    router.push(`/properties?search=${encodeURIComponent(suggestion)}`)
+    router.push(buildSearchUrl(suggestion))
   }
   
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -379,27 +377,38 @@ export default function AdvancedSearch() {
   }
 
   return (
-    <div className="relative -mt-10 z-10 max-w-8xl mx-auto px-4">
-      {/* Fixed min-height to prevent CLS */}
+    <div className="relative z-10 mx-auto w-[calc(100%-2.5rem)] max-w-[1600px] sm:w-[calc(100%-4rem)] lg:w-[83.5%]">
+      <h2 className="sr-only">Search verified land listings across India</h2>
+
+      {/* Mode tabs are flush with the panel's top-left edge so they read as one object */}
+      <nav aria-label="Buy or list land" className="relative z-10 -mb-px flex items-end">
+        <Link
+          href="/properties"
+          aria-current="page"
+          className="inline-flex h-11 flex-none items-center justify-center gap-2 rounded-t-[clamp(14px,1.2vw,22px)] bg-forest px-4 text-[13px] font-bold text-white sm:px-6 sm:text-base lg:h-[clamp(44px,2.98vw,56px)] lg:min-w-[clamp(140px,11.2vw,210px)] lg:px-[clamp(20px,2vw,36px)] lg:text-[clamp(15px,1.06vw,20px)]"
+        >
+          <Search className="size-4 lg:size-[clamp(16px,1.15vw,22px)]" aria-hidden="true" />
+          Buy Land
+        </Link>
+        <Link
+          href="/sell"
+          className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-t-[clamp(14px,1.2vw,22px)] bg-white/90 px-3 text-[13px] font-bold text-forest backdrop-blur-sm transition-colors hover:bg-white sm:flex-none sm:px-6 sm:text-base lg:h-[clamp(44px,2.98vw,56px)] lg:min-w-[clamp(190px,15.4vw,290px)] lg:px-[clamp(20px,2vw,36px)] lg:text-[clamp(15px,1.06vw,20px)]"
+        >
+          <Sprout className="size-4 text-brand lg:size-[clamp(16px,1.15vw,22px)]" aria-hidden="true" />
+          List Your Land Free
+        </Link>
+      </nav>
+
       <div
-        className="bg-white rounded-2xl shadow-2xl overflow-hidden min-h-[220px] md:min-h-[200px]"
+        className="overflow-visible rounded-b-[clamp(18px,1.5vw,28px)] rounded-tr-[clamp(18px,1.5vw,28px)] border border-line bg-white shadow-[0_24px_60px_-28px_rgba(23,74,44,0.4)]"
         ref={searchRef}
       >
         {/* Main Search Area */}
-        <div className="p-4 md:p-8">
-          <div className="home-search-intro flex items-center gap-2 mb-3 md:mb-4">
-            <div className="home-search-icon p-2 rounded-lg bg-primary/10">
-              <Sparkles className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h2 className="home-search-title text-base md:text-xl font-bold text-foreground">Buy, Sell & Invest in Verified Land Across India with Complete Title Clarity</h2>
-              <p className="home-search-description text-xs text-muted-foreground">Browse thousands of verified agricultural, residential, commercial and industrial properties across India. Compare prices, verify ownership records and connect directly with trusted buyers, sellers and real estate professionals.</p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
+        <div className="p-3 sm:p-4 lg:p-[clamp(14px,0.85vw,16px)]">
+          <div className="flex flex-col gap-3 md:flex-row md:gap-[clamp(10px,0.8vw,16px)]">
+            <div className="flex min-w-0 flex-1 flex-col rounded-[clamp(14px,1.2vw,22px)] border border-line bg-ivory transition-all duration-200 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 md:flex-row md:items-stretch">
             <div className="flex-1 relative group">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink transition-colors group-focus-within:text-brand lg:left-[clamp(16px,1.2vw,24px)] lg:size-[clamp(20px,1.4vw,26px)]" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
@@ -418,11 +427,11 @@ export default function AdvancedSearch() {
                   }
                 }}
                 className={cn(
-                  "w-full h-14 pl-12 pr-12 text-base rounded-xl",
-                  "border-2 border-border bg-muted/30",
-                  "focus:outline-none focus:border-primary focus:bg-background",
-                  "transition-all duration-300",
-                  "placeholder:text-muted-foreground/60"
+                  "h-[52px] w-full bg-transparent pl-12 pr-12 text-base text-ink",
+                  "rounded-t-[clamp(14px,1.2vw,22px)] md:rounded-l-[clamp(14px,1.2vw,22px)] md:rounded-tr-none",
+                  "focus:outline-none",
+                  "lg:h-[clamp(52px,3.72vw,70px)] lg:pl-[clamp(48px,3.6vw,68px)] lg:text-[clamp(15px,1.06vw,20px)]",
+                  "placeholder:text-ink-soft/80"
                 )}
               />
 
@@ -717,50 +726,33 @@ export default function AdvancedSearch() {
               )}
             </div>
 
+            <div className="relative border-t border-line md:w-[clamp(180px,15vw,280px)] md:flex-none md:border-l md:border-t-0">
+              <MapPin className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-ink lg:left-[clamp(16px,1.2vw,24px)] lg:size-[clamp(20px,1.4vw,26px)]" aria-hidden="true" />
+              <select
+                aria-label="Select location"
+                value={selectedState}
+                onChange={(e) => setSelectedState(e.target.value)}
+                className="h-[52px] w-full cursor-pointer appearance-none rounded-b-[clamp(14px,1.2vw,22px)] bg-transparent pl-12 pr-10 text-base font-medium text-ink focus:outline-none md:rounded-b-none md:rounded-r-[clamp(14px,1.2vw,22px)] lg:h-[clamp(52px,3.72vw,70px)] lg:pl-[clamp(48px,3.6vw,68px)] lg:text-[clamp(15px,1.06vw,20px)]"
+              >
+                <option value="">All India</option>
+                {locations.map((state) => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-ink lg:size-[clamp(16px,1.2vw,22px)]" aria-hidden="true" />
+            </div>
+            </div>
+
             <Button
               onClick={handleSearch}
               size="lg"
-              className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all duration-300"
+              className="h-[52px] rounded-[clamp(14px,1.2vw,22px)] bg-brand px-8 text-base font-bold text-white shadow-lg shadow-brand/25 transition-all duration-200 hover:bg-forest hover:shadow-xl hover:shadow-brand/30 md:w-[clamp(140px,12.7vw,240px)] md:flex-none md:px-6 lg:h-[clamp(52px,3.72vw,70px)] lg:text-[clamp(15px,1.12vw,21px)]"
             >
-              <Search className="h-5 w-5 mr-2" />
+              <Search className="mr-2 size-5 lg:size-[clamp(20px,1.3vw,25px)]" aria-hidden="true" />
               Search
             </Button>
-          </div>
-        </div>
-
-        {/* Categories Section */}
-        <div className="border-t border-border bg-muted/20 px-6 md:px-8 py-4">
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Explore Properties by Category</p>
-            <Link
-              href="/properties"
-              className="text-xs font-medium text-primary hover:text-primary/80 transition-colors flex items-center gap-1"
-            >
-              View All
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {CATEGORIES.map((category) => (
-              <Link
-                key={category.name}
-                href={category.href}
-                className={cn(
-                  "flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap",
-                  "border border-border bg-background",
-                  "hover:border-primary/30 hover:shadow-sm",
-                  "transition-all duration-200",
-                  "group"
-                )}
-              >
-                <div className={cn("p-1 rounded-md", category.color)}>
-                  <category.icon className="h-3.5 w-3.5" />
-                </div>
-                <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
-                  {category.name}
-                </span>
-              </Link>
-            ))}
           </div>
         </div>
       </div>
