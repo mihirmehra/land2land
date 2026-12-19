@@ -106,7 +106,7 @@ export function MasterPlanSection({ masterPlan, propertyName }: MasterPlanSectio
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: `max(16px, env(safe-area-inset-top, 16px)) 20px 16px`,
+          padding: `max(16px, var(--app-safe-top)) 20px 16px`,
           backgroundColor: 'rgba(0, 0, 0, 0.8)',
           borderBottom: '1px solid rgba(255, 255, 255, 0.15)',
           flexShrink: 0,

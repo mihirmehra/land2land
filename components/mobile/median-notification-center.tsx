@@ -117,7 +117,7 @@ export default function MedianNotificationCenter() {
           id="median-notification-panel"
           aria-label="Notifications"
           className="fixed right-3 z-[60] flex max-h-[70dvh] w-[22rem] flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl sm:right-6"
-          style={{ top: "calc(52px + env(safe-area-inset-top, 0px) + 8px)", right: "max(12px, env(safe-area-inset-right, 0px))", maxWidth: "calc(100vw - 1.5rem)", maxHeight: "min(70dvh, 34rem)" }}
+          style={{ top: "calc(var(--app-header-height) + 8px)", right: "max(12px, env(safe-area-inset-right, 0px))", maxWidth: "calc(100vw - 1.5rem)", maxHeight: "min(70dvh, 34rem)" }}
         >
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="min-w-0">

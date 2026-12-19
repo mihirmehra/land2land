@@ -662,7 +662,7 @@ export function OfficeSpaceDetailClient({ property, developer }: OfficeSpaceDeta
                 setShowFullscreen(false)
               }}
               className="absolute right-4 p-2 bg-white/10 hover:bg-white/20 rounded-full text-white z-10"
-              style={{ top: "max(1rem, env(safe-area-inset-top, 1rem))" }}
+              style={{ top: "max(1rem, var(--app-safe-top))" }}
               aria-label="Close gallery"
             >
               <X className="h-6 w-6" />

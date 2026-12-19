@@ -1012,34 +1012,30 @@ header.header-scroll-aware.header-scrolled {
   overscroll-behavior-y: none;
 }
 
-/* ---- Compact app bar: fill behind the iOS/Android status bar ---- */
+/* ---- Compact app bar ---- */
 /*
-  layout.tsx sets viewportFit=cover + appleWebApp statusBarStyle=black-translucent.
-  This extends the WebView UNDER the native status bar — the status bar is
-  transparent and the app draws behind it. The header MUST pad itself by
-  env(safe-area-inset-top) so its content clears the status bar text/icons.
-  Without this, the logo/icons sit underneath the carrier/time text = white gap.
+  The header height and its internal top padding both come from the single
+  --app-safe-top variable defined in the "Top safe-area" block at the end of
+  this file, so the status-bar inset is applied exactly once per header.
 */
 .median-app .median-app-header,
 .pwa-standalone .median-app-header {
-  /* Keep app chrome compact while leaving room for the native status bar. */
-  height: calc(52px + env(safe-area-inset-top, 0px)) !important;
-  min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
-  padding-top: 0 !important;
+  height: var(--app-header-height);
+  min-height: var(--app-header-height);
+  padding-top: 0;
   background-color: white;
 }
 
 .median-app .median-app-header nav,
 .pwa-standalone .median-app-header nav {
-  /* Keep the logo and controls centered in the compact header below the status bar. */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--app-safe-top);
   height: 100%;
   align-items: center;
 }
 
 .median-app .median-app-header-spacer,
 .pwa-standalone .median-app-header-spacer {
-  height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  height: var(--app-header-height);
 }
 
 .median-app .bottom-nav-container,
@@ -1080,7 +1076,7 @@ header.header-scroll-aware.header-scrolled {
 
 .median-app .mobile-navigation,
 .pwa-standalone .mobile-navigation {
-  top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  top: var(--app-header-height) !important;
 }
 
 /* ---- Hide footer in the app wrapper — bottom nav replaces it ---- */
@@ -2057,13 +2053,35 @@ header.header-scroll-aware.header-scrolled {
   }
 }
 
-/* ---- Centralized safe-area helpers ----
-   Median sets overlay:false at runtime (components/mobile/median-bridge.tsx), so
-   inside the native app env(safe-area-inset-top) resolves to 0 and the native
-   status bar owns that space. On iOS Safari / installed PWAs with
-   viewport-fit=cover the inset is non-zero and is applied here exactly once. */
+/* ---- Top safe-area: single source of truth ----
+   --app-safe-top is the ONLY top inset any header or top-anchored element may
+   use. Never read env(safe-area-inset-top) directly elsewhere.
+
+   - Browsers, iOS Safari and installed PWAs (viewport-fit=cover): the page can
+     draw under the notch / translucent status bar, so the inset is the real
+     env() value and is applied once.
+   - Median native app: MedianBridge asks the shell for a solid, non-overlay
+     status bar (overlay:false), so the WebView already starts below it and the
+     native layer owns that space. Adding env() on top of that creates the white
+     gap, so the inset is 0. The html[data-status-bar="web"] attribute is set by
+     MedianBridge only if the native status-bar API turns out to be unavailable,
+     in which case the page falls back to the env() value. */
+:root {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-header-content-height: 52px;
+  --app-header-height: calc(var(--app-header-content-height) + var(--app-safe-top));
+}
+
+html.median-app {
+  --app-safe-top: 0px;
+}
+
+html.median-app[data-status-bar="web"] {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+}
+
 .safe-area-top {
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--app-safe-top);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
