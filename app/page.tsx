@@ -4,6 +4,7 @@ import dynamic from "next/dynamic"
 import MedianHomePage from "@/components/mobile/median-home-page"
 import BannerImage from "@/components/sections/banner-image"
 import TrustHighlights from "@/components/sections/trust-highlights"
+import CategoryChips from "@/components/sections/category-chips"
 import { isMedianUserAgent } from "@/lib/median-server"
 import { LAND_TYPES, type LandType } from "@/lib/models"
 
@@ -11,15 +12,13 @@ import { LAND_TYPES, type LandType } from "@/lib/models"
 const AdvancedSearch = dynamic(() => import("@/components/sections/advanced-search"), {
   ssr: true,
   loading: () => (
-    <div className="relative z-10 mx-auto -mt-24 w-full max-w-6xl px-4 sm:-mt-28 lg:-mt-32">
-      <div className="h-[46px] w-52 rounded-t-2xl bg-forest/80 ml-2 sm:ml-5" />
-      <div className="animate-pulse overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
-        <div className="flex flex-col gap-3 p-3 sm:p-4 md:flex-row md:p-5">
-          <div className="h-14 flex-1 rounded-xl bg-mint" />
-          <div className="h-14 rounded-xl bg-mint md:w-60" />
-          <div className="h-14 rounded-xl bg-brand/30 md:w-36" />
+    <div className="relative z-10 mx-auto w-[calc(100%-2.5rem)] max-w-[1600px] sm:w-[calc(100%-4rem)] lg:w-[83.5%]">
+      <div className="h-11 w-36 rounded-t-2xl bg-forest/80 lg:h-[clamp(44px,2.98vw,56px)] lg:w-[clamp(140px,11.2vw,210px)]" />
+      <div className="animate-pulse rounded-b-3xl rounded-tr-3xl border border-line bg-white p-3 shadow-xl sm:p-4 lg:p-[clamp(14px,0.85vw,16px)]">
+        <div className="flex flex-col gap-3 md:flex-row">
+          <div className="h-[52px] flex-1 rounded-2xl bg-ivory lg:h-[clamp(52px,3.72vw,70px)]" />
+          <div className="h-[52px] rounded-2xl bg-brand/30 md:w-[clamp(140px,12.7vw,240px)] lg:h-[clamp(52px,3.72vw,70px)]" />
         </div>
-        <div className="h-[104px] border-t border-line bg-mint/60" />
       </div>
     </div>
   ),
@@ -111,9 +110,11 @@ function WebsiteHome() {
   return (
     <main className="l2l-home bg-background">
       {/* Critical above-the-fold content - loads immediately */}
-      <BannerImage />
-      <AdvancedSearch />
+      <BannerImage>
+        <AdvancedSearch />
+      </BannerImage>
       <TrustHighlights />
+      <CategoryChips />
 
       {/* Fresh Land Listings — shown first, right after search */}
       <Suspense fallback={<div className="h-80 bg-[#f4f9ef] animate-pulse" />}>

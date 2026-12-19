@@ -4,7 +4,22 @@ import { useState, useEffect, type ReactNode } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
-import { Menu, X, LogOut, User, ChevronDown, Search } from "lucide-react"
+import {
+  Menu,
+  X,
+  LogOut,
+  User,
+  UserRound,
+  ChevronDown,
+  Search,
+  House as Home,
+  BookOpen,
+  Users,
+  Layers,
+  TrendingUp,
+  Handshake,
+  ShoppingBag,
+} from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,7 +41,13 @@ interface CurrentUser {
 const landTypes = LAND_TYPE_LIST.map((t) => ({ name: t.label, href: `/land/${t.slug}` }))
 
 const navLinkBase =
-  "relative flex h-full items-center gap-1 whitespace-nowrap px-2.5 text-sm font-semibold text-ink transition-colors hover:text-brand focus-visible:outline-none focus-visible:text-brand 2xl:px-3.5"
+  "relative flex h-full items-center gap-[clamp(4px,0.42vw,8px)] whitespace-nowrap px-[clamp(8px,0.85vw,16px)] text-[clamp(13px,0.9vw,17px)] font-semibold text-ink transition-colors hover:text-brand focus-visible:outline-none focus-visible:text-brand"
+
+const navActiveClass =
+  "text-brand after:absolute after:inset-x-[clamp(8px,0.85vw,16px)] after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand"
+
+// Icons only appear where the nav has room for them (matches the wide-desktop reference)
+const navIconClass = "hidden size-[18px] shrink-0 text-brand min-[1500px]:block"
 
 function NavLink({
   href,
@@ -46,7 +67,7 @@ function NavLink({
       className={cn(
         navLinkBase,
         active &&
-          "text-brand after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand 2xl:after:inset-x-3.5",
+          "text-brand after:absolute after:inset-x-[clamp(8px,0.85vw,16px)] after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand",
         className,
       )}
     >
@@ -65,6 +86,7 @@ export default function MegaMenuHeader() {
 
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname?.startsWith(href) ?? false)
   const landTypeActive = pathname?.startsWith("/land/") ?? false
+  const guidesActive = isActive("/guides") || isActive("/bigha-to-acre")
 
   // Auto-hide header on scroll down, reveal on scroll up
   useEffect(() => {
@@ -158,44 +180,69 @@ export default function MegaMenuHeader() {
   }
 
   const profileButtonClass =
-    "flex size-10 shrink-0 items-center justify-center rounded-full bg-sage text-forest transition-colors hover:bg-leaf/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+    "flex size-[clamp(40px,2.7vw,52px)] shrink-0 items-center justify-center rounded-full bg-sage text-forest transition-colors hover:bg-leaf/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
 
   return (
     <>
       {/* 1. FIXED HEADER: Removed from document flow to prevent Flexbox squishing */}
       <header
         className={`font-body fixed top-0 left-0 right-0 z-50 w-full bg-white border-b border-line flex-none header-scroll-aware${headerHidden ? " header-hidden" : ""}${headerScrolled ? " header-scrolled" : ""}`}
-        style={{ height: "64px" }}
+        style={{ height: "var(--l2l-header-h)" }}
       >
-        <nav aria-label="Main navigation" className="flex h-full w-full items-center justify-between gap-3 overflow-visible px-4 md:px-6 xl:px-8">
+        <nav aria-label="Main navigation" className="flex h-full w-full items-center justify-between gap-3 overflow-visible px-4 md:px-6 xl:px-[clamp(24px,2.1vw,40px)]">
           {/* Logo Container - Hardlocked with inline minWidth/minHeight to prevent WebView squishing */}
           <Link href="/" className="flex items-center shrink-0" aria-label="Land2Land home">
             <Image
               src="/images/logo.png"
               alt="Land2Land Logo"
-              width={200}
-              height={40}
+              width={260}
+              height={52}
               priority
-              className="shrink-0 object-contain object-left w-[150px] md:w-[200px]"
-              style={{ minWidth: "150px", minHeight: "40px" }}
+              className="h-auto shrink-0 object-contain object-left w-[150px] md:w-[200px] xl:w-[clamp(190px,13.8vw,260px)]"
+              style={{ minWidth: "150px", minHeight: "30px" }}
             />
           </Link>
 
           {/* Desktop Mega Menu Navigation */}
           <div className="hidden h-full items-center lg:flex">
             <NavLink href="/" active={isActive("/")}>
+              <Home className={navIconClass} aria-hidden="true" />
               Home
             </NavLink>
 
-            <NavLink href="/guides" active={isActive("/guides")}>
-              State Guides
-            </NavLink>
+            {/* State Guides keeps the Bigha to Acre converter reachable */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(navLinkBase, guidesActive && navActiveClass)}
+                >
+                  <BookOpen className={navIconClass} aria-hidden="true" />
+                  State Guides
+                  <ChevronDown className="h-4 w-4 text-ink" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-60 rounded-xl border-line p-1.5">
+                <DropdownMenuItem asChild className="rounded-lg text-ink focus:bg-mint focus:text-forest">
+                  <Link href="/guides" className="w-full">
+                    State Guides
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="rounded-lg text-ink focus:bg-mint focus:text-forest">
+                  <Link href="/bigha-to-acre" className="w-full">
+                    Bigha to Acre Converter
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-            <NavLink href="/bigha-to-acre" active={isActive("/bigha-to-acre")}>
-              Bigha to Acre
+            <NavLink href="/properties" active={isActive("/properties")}>
+              <Search className={navIconClass} aria-hidden="true" />
+              Explore Lands
             </NavLink>
 
             <NavLink href="/find-associate" active={isActive("/find-associate")} className="hidden xl:flex">
+              <Users className={navIconClass} aria-hidden="true" />
               Find Associate
             </NavLink>
 
@@ -204,14 +251,11 @@ export default function MegaMenuHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={cn(
-                    navLinkBase,
-                    landTypeActive &&
-                      "text-brand after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand 2xl:after:inset-x-3.5",
-                  )}
+                  className={cn(navLinkBase, landTypeActive && navActiveClass)}
                 >
+                  <Layers className={navIconClass} aria-hidden="true" />
                   Land Types
-                  <ChevronDown className="h-4 w-4 text-brand" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4 text-ink" aria-hidden="true" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56 rounded-xl border-line p-1.5">
@@ -226,6 +270,7 @@ export default function MegaMenuHeader() {
             </DropdownMenu>
 
             <NavLink href="/investments" active={isActive("/investments")} className="hidden xl:flex">
+              <TrendingUp className={navIconClass} aria-hidden="true" />
               Investments
             </NavLink>
           </div>
@@ -266,21 +311,23 @@ export default function MegaMenuHeader() {
                   <Link
                     href="/auth/login"
                     aria-label="Post Free to Sell Land"
-                    className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full border border-forest bg-white px-4 text-sm font-semibold text-forest transition-colors hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 2xl:px-5"
+                    className="inline-flex h-[clamp(40px,2.7vw,52px)] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-brand bg-white px-[clamp(14px,1.1vw,22px)] text-[clamp(13px,0.8vw,15px)] font-semibold text-forest transition-colors hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   >
-                    <span className="2xl:hidden">Sell Land</span>
-                    <span className="hidden 2xl:inline">Post Free to Sell Land</span>
+                    <Handshake className="hidden size-[18px] text-brand min-[1500px]:block" aria-hidden="true" />
+                    <span className="min-[1340px]:hidden">Sell Land</span>
+                    <span className="hidden min-[1340px]:inline">Post Free to Sell Land</span>
                   </Link>
                   <Link
                     href="/auth/register"
                     aria-label="Post Free to Buy Land"
-                    className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-full bg-forest px-4 text-sm font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 2xl:px-5"
+                    className="inline-flex h-[clamp(40px,2.7vw,52px)] items-center justify-center gap-2 whitespace-nowrap rounded-full bg-forest px-[clamp(14px,1.1vw,22px)] text-[clamp(13px,0.8vw,15px)] font-semibold text-white transition-colors hover:bg-forest/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   >
-                    <span className="2xl:hidden">Buy Land</span>
-                    <span className="hidden 2xl:inline">Post Free to Buy Land</span>
+                    <ShoppingBag className="hidden size-[18px] min-[1500px]:block" aria-hidden="true" />
+                    <span className="min-[1340px]:hidden">Buy Land</span>
+                    <span className="hidden min-[1340px]:inline">Post Free to Buy Land</span>
                   </Link>
                   <Link href="/auth/login" className={profileButtonClass} aria-label="Sign in">
-                    <User size={20} aria-hidden="true" />
+                    <UserRound size={22} aria-hidden="true" />
                   </Link>
                 </>
               )
@@ -326,7 +373,7 @@ export default function MegaMenuHeader() {
       </header>
 
       {/* 2. INVISIBLE SPACER: Prevents the page content from hiding under the fixed header */}
-      <div className="w-full flex-none block" style={{ height: "64px" }} aria-hidden="true" />
+      <div className="w-full flex-none block" style={{ height: "var(--l2l-header-h)" }} aria-hidden="true" />
 
       {/* Mobile Navigation */}
       {mobileMenuOpen && (

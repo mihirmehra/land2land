@@ -452,6 +452,7 @@ header.header-scroll-aware.header-scrolled {
   --land-border: #ddd9ce;
 
   /* Land2Land homepage redesign palette */
+  --l2l-header-h: clamp(64px, 4.99vw, 94px);
   --l2l-forest: #174a2c;
   --l2l-brand: #2f852f;
   --l2l-leaf: #84b63d;
