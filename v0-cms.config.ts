@@ -6,6 +6,7 @@ export default defineConfig({
     guides: defineCollection({
       label: "State Land Guides",
       schema: defaultSchema.extend({
+        seoTitle: z.string().optional(),
         state: z.enum([
           "bihar",
           "gujarat",

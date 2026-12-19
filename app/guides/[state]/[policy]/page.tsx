@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: RouteParams): Promise<Metadat
   const article = await cms.getEntry("guides", policySlug)
   if (article?.data.status === "published" && article.data.state === state.slug) {
     return {
-      title: `${article.title} | Land2Land`,
+      title: `${article.data.seoTitle ?? article.title} | Land2Land`,
       description: article.data.description,
       alternates: { canonical: `https://land2land.com/guides/${state.slug}/${article.slug}` },
     }
