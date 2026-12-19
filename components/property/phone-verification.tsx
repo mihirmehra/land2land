@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { Phone, Loader2, CheckCircle2, ShieldCheck, RefreshCw, ArrowRight, PhoneCall } from "lucide-react"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 
 interface PhoneVerificationProps {
   phone: string
@@ -84,7 +84,7 @@ export function PhoneVerification({
         setStage("code")
         setCode("")
         startCooldown(60)
-        toast.success("Verification call initiated", {
+        notify.success("Verification call initiated", {
           description: `You will receive a call on +91 ${cleanPhone} with your OTP code.`,
         })
       } else {
@@ -116,7 +116,7 @@ export function PhoneVerification({
       if (res.ok && data.token) {
         setStage("verified")
         onVerified(data.token)
-        toast.success("Phone verified successfully", {
+        notify.success("Phone verified successfully", {
           description: "Your number has been verified via call.",
         })
       } else {

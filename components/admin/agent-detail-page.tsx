@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { ArrowLeft, CalendarClock, CircleDollarSign, FileText, History, ShieldCheck, UserRound, Wallet } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -64,11 +64,11 @@ export default function AgentDetailPage({ agentId }: { agentId: string }) {
       const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Request failed")
-      toast.success(success)
+      notify.success(success)
       await mutate()
       return true
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Request failed")
+      notify.error(error instanceof Error ? error.message : "Request failed")
       return false
     } finally {
       setSaving(false)
@@ -89,12 +89,12 @@ export default function AgentDetailPage({ agentId }: { agentId: string }) {
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not save account changes")
-      toast.success("Agent account updated")
+      notify.success("Agent account updated")
       setAccountStatus(null)
       setAdminNotes(null)
       await mutate()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save account changes")
+      notify.error(error instanceof Error ? error.message : "Could not save account changes")
     } finally {
       setSaving(false)
     }
@@ -185,7 +185,7 @@ export default function AgentDetailPage({ agentId }: { agentId: string }) {
           <CardContent>
             <form onSubmit={async (event) => {
               event.preventDefault()
-              if (!planCode) return toast.error("Choose a plan")
+              if (!planCode) return notify.error("Choose a plan")
               const success = await submit(`/api/admin/agents/${agentId}/subscription`, { action: "assign", plan_code: planCode, custom_quota: customQuota || undefined, expires_at: expiresAt || undefined, note }, "Plan assigned")
               if (success) { setPlanCode(""); setCustomQuota(""); setExpiresAt(""); setNote("") }
             }}>
@@ -282,7 +282,7 @@ export default function AgentDetailPage({ agentId }: { agentId: string }) {
               event.preventDefault()
               const form = event.currentTarget
               const expiry = String((new FormData(form)).get("new-expiry") || "")
-              if (!expiry) return toast.error("Choose a new expiry date")
+              if (!expiry) return notify.error("Choose a new expiry date")
               const result = await submit(`/api/admin/agents/${agentId}/subscription`, { action: "set_expiry", expires_at: expiry, note: "Admin adjusted subscription validity" }, "Subscription validity updated")
               if (result) form.reset()
             }}>

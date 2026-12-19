@@ -5,7 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import useSWR from "swr"
 import { Copy, Download, ExternalLink, PanelsTopLeft, QrCode, Sparkles } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
@@ -33,15 +33,15 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
       const response = await fetch("/api/associate/showcases", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ listingId }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not create showcase")
-      toast.success(result.existing ? "Showcase already exists" : "Showcase submitted for admin review")
+      notify.success(result.existing ? "Showcase already exists" : "Showcase submitted for admin review")
       await mutate()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create showcase") }
+    } catch (error) { notify.error(error instanceof Error ? error.message : "Could not create showcase") }
     finally { setCreating(null) }
   }
 
   const copyLink = async (slug: string) => {
-    try { await navigator.clipboard.writeText(`https://land2land.com/showcase/${slug}`); toast.success("Showcase link copied") }
-    catch { toast.error("Could not copy link") }
+    try { await navigator.clipboard.writeText(`https://land2land.com/showcase/${slug}`); notify.success("Showcase link copied") }
+    catch { notify.error("Could not copy link") }
   }
 
   const updatePresentation = async (showcase: Overview["showcases"][number], action: "save" | "submit") => {
@@ -51,9 +51,9 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
       const response = await fetch("/api/associate/showcases", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action === "save" ? { showcaseId: showcase.id, titleOverride: edits.title, descriptionOverride: edits.description } : { showcaseId: showcase.id, action: "submit" }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not update showcase")
-      toast.success(action === "save" ? "Presentation saved" : "Showcase resubmitted for review")
+      notify.success(action === "save" ? "Presentation saved" : "Showcase resubmitted for review")
       await mutate()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not update showcase") }
+    } catch (error) { notify.error(error instanceof Error ? error.message : "Could not update showcase") }
     finally { setSaving(null) }
   }
 

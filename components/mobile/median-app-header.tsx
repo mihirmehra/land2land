@@ -5,7 +5,6 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   Building2,
-  ChevronDown,
   LayoutDashboard,
   List,
   LogIn,
@@ -14,6 +13,7 @@ import {
   Users,
 } from "lucide-react"
 import MedianNotificationCenter from "@/components/mobile/median-notification-center"
+import { ProfileTrigger } from "@/components/ui/profile-trigger"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,9 +78,7 @@ function getProfileItems(user: AppUser | null) {
 export default function MedianAppHeader() {
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null)
   const [authResolved, setAuthResolved] = useState(false)
-  const [avatarFailed, setAvatarFailed] = useState(false)
   const displayName = currentUser?.display_name?.trim() || currentUser?.username?.trim() || currentUser?.email?.split("@")[0] || "Your account"
-  const initials = displayName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -102,7 +100,6 @@ export default function MedianAppHeader() {
             user_type: user.user_type,
             profile_picture: typeof user.profile_picture === "string" ? user.profile_picture : null,
           })
-          setAvatarFailed(false)
         }
       })
       .catch(() => undefined)
@@ -158,30 +155,11 @@ export default function MedianAppHeader() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
+                <ProfileTrigger
+                  name={currentUser ? displayName : null}
+                  src={currentUser?.profile_picture}
                   aria-label={authResolved ? `Profile menu for ${displayName}` : "Profile menu"}
-                  className="flex h-10 min-w-[66px] shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#e8eee8] bg-white px-1.5 text-foreground shadow-[0_3px_12px_rgba(20,40,25,0.07)] transition-colors hover:bg-[#f7faf6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[11px] font-bold text-primary">
-                    {currentUser?.profile_picture && !avatarFailed ? (
-                      <Image
-                        src={currentUser.profile_picture}
-                        alt=""
-                        width={28}
-                        height={28}
-                        unoptimized
-                        onError={() => setAvatarFailed(true)}
-                        className="size-full object-cover"
-                      />
-                    ) : currentUser ? (
-                      initials
-                    ) : (
-                      <UserRound className="size-4" aria-hidden="true" />
-                    )}
-                  </span>
-                  <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
+                />
               </DropdownMenuTrigger>
 
               <DropdownMenuContent align="end" sideOffset={8} className="w-64 max-w-[calc(100vw-1.5rem)] border-border bg-popover p-2 text-popover-foreground">

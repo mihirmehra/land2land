@@ -6,8 +6,6 @@ import DashboardHeader from "./dashboard-header"
 import UnifiedSidebar from "./unified-sidebar"
 import DashboardBottomNav from "./dashboard-bottom-nav"
 import PageTransition from "@/components/layout/page-transition"
-import { Toaster } from "@/components/ui/toaster"
-import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 
 type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
 
@@ -61,10 +59,6 @@ export default function DashboardLayoutWrapper({
 
       {/* Mobile bottom navigation — replaces inaccessible desktop sidebar on phones */}
       <DashboardBottomNav userRole={userRole} />
-
-      {/* Toast Notifications */}
-      <Toaster />
-      <SonnerToaster position="top-center" richColors closeButton />
     </div>
   )
 }

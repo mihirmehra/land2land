@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Send, Phone, User, Mail, MessageSquare, Loader2, CheckCircle, Sparkles, Shield, Clock, HeadphonesIcon, ArrowRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { PhoneVerification } from "@/components/property/phone-verification"
 
 interface EnquiryFormProps {
@@ -32,7 +32,7 @@ export function EnquiryForm({ propertyId, propertyName, propertySlug }: EnquiryF
 
     if (!verificationToken) {
       setError("Please verify your phone number before submitting.")
-      toast.error("Phone not verified", {
+      notify.error("Phone not verified", {
         description: "Enter the OTP sent to your mobile to continue.",
       })
       return
@@ -60,18 +60,18 @@ export function EnquiryForm({ propertyId, propertyName, propertySlug }: EnquiryF
         setSuccess(true)
         setFormData({ name: "", phone: "", email: "", message: "" })
         setVerificationToken("")
-        toast.success("Enquiry submitted successfully!", {
+        notify.success("Enquiry submitted successfully!", {
           description: "Our expert team will contact you within 2 hours.",
         })
       } else {
         setError(data.error || "Failed to submit enquiry")
-        toast.error("Failed to submit enquiry", {
+        notify.error("Failed to submit enquiry", {
           description: data.error || "Please try again or call us directly.",
         })
       }
     } catch (err) {
       setError("Network error. Please try again.")
-      toast.error("Network error", {
+      notify.error("Network error", {
         description: "Please check your connection and try again.",
       })
     } finally {

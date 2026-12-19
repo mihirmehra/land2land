@@ -12,7 +12,6 @@ import ConnectivityRecoveryController from "@/components/mobile/connectivity-rec
 import AndroidAppDownloadPrompt from "@/components/mobile/android-app-download-prompt"
 import PullToRefresh from "@/components/mobile/pull-to-refresh"
 import PageTransition from "./page-transition"
-import { Toaster } from "@/components/ui/sonner"
 
 // Lazy load non-critical below-fold components
 const Footer = lazy(() => import("./footer"))
@@ -66,7 +65,6 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
       <Suspense fallback={null}>
         <WhatsAppButton />
       </Suspense>
-      <Toaster position="top-center" richColors closeButton />
     </>
   )
 }

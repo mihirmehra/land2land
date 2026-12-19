@@ -8,7 +8,7 @@ import { Mail, User, Save, Loader2, CheckCircle, AlertCircle } from "lucide-reac
 import ProfileImageUpload from "@/components/account/profile-image-upload"
 import DeleteAccountSection from "@/components/account/delete-account-section"
 import { PhoneVerification } from "@/components/property/phone-verification"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { WelcomeBenefitDialog } from "@/components/associate/welcome-benefit-dialog"
 
 type FeedbackState = { type: "success" | "error"; message: string } | null
@@ -64,7 +64,7 @@ export default function AssociateProfilePage() {
       const data = await res.json()
       if (res.ok) {
         const credits = Array.isArray(data.newly_credited) ? data.newly_credited : []
-        credits.forEach((reward: { task_title?: string; points?: number }) => toast.success(`You earned ${reward.points} reward points`, { description: reward.task_title }))
+        credits.forEach((reward: { task_title?: string; points?: number }) => notify.success(`You earned ${reward.points} reward points`, { description: reward.task_title }))
         setFeedback({ type: "success", message: credits.length ? `Profile updated and ${credits.reduce((sum: number, reward: { points?: number }) => sum + Number(reward.points || 0), 0)} reward points credited.` : "Profile updated successfully." })
         setUser((prev: any) => ({
           ...prev,
@@ -75,7 +75,7 @@ export default function AssociateProfilePage() {
         if (data.welcome_credits_awarded) {
           const amount = Number(data.welcome_credit_amount) || 5
           setWelcomeAward({ open: true, amount })
-          toast.success(`${amount} free listing credits unlocked`)
+          notify.success(`${amount} free listing credits unlocked`)
         }
       } else {
         setFeedback({ type: "error", message: data.error || "Failed to update profile." })

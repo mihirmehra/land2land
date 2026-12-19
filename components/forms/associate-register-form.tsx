@@ -4,7 +4,7 @@ import type React from "react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { WelcomeBenefitDialog } from "@/components/associate/welcome-benefit-dialog"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
@@ -98,7 +98,7 @@ export default function AssociateRegisterForm() {
         throw new Error(data.error || "Registration failed")
       }
 
-      toast.success("Welcome to Land2Land!", {
+      notify.success("Welcome to Land2Land!", {
         description: "Your associate account has been created and your mobile number is verified.",
       })
       const destination = data.redirect || "/associate/dashboard"
@@ -112,7 +112,7 @@ export default function AssociateRegisterForm() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
-      toast.error("Registration failed", {
+      notify.error("Registration failed", {
         description: err instanceof Error ? err.message : "Please try again.",
       })
     } finally {

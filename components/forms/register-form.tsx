@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import GoogleSignInButton from "@/components/auth/google-sign-in-button"
 import AppleSignInButton from "@/components/auth/apple-sign-in-button"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import type { UserType } from "@/lib/agreement-links"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
@@ -108,13 +108,13 @@ export default function RegisterForm() {
         throw new Error(data.error || "Registration failed")
       }
 
-      toast.success("Welcome to Land2Land!", {
+      notify.success("Welcome to Land2Land!", {
         description: "Your account has been created and your mobile number is verified.",
       })
       window.location.href = data.redirect || "/"
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
-      toast.error("Registration failed", {
+      notify.error("Registration failed", {
         description: err instanceof Error ? err.message : "Please try again.",
       })
     } finally {

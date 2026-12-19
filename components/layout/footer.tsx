@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Phone, Mail, ChevronDown, Send, Instagram, Facebook, Youtube, X, ShieldCheck, MapPin, BadgeCheck } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { getCorrectHref } from "@/lib/link-validator"
 
 export default function Footer() {
@@ -60,7 +60,7 @@ export default function Footer() {
       }
 
       setFormSubmitted(true)
-      toast.success("Callback request submitted!", {
+      notify.success("Callback request submitted!", {
         description: "Our team will contact you within 30 minutes.",
       })
       setTimeout(() => {
@@ -72,7 +72,7 @@ export default function Footer() {
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Something went wrong. Please try again."
       setFormError(errorMessage)
-      toast.error("Failed to submit request", {
+      notify.error("Failed to submit request", {
         description: errorMessage,
       })
     } finally {
