@@ -130,13 +130,13 @@ export default function MedianAppHeader() {
     <>
       <header
         className="median-app-header fixed inset-x-0 top-0 z-50 border-b border-[#edf1ed] bg-white shadow-[0_3px_12px_rgba(20,40,25,0.05)] backdrop-blur-xl"
-        style={{ height: "calc(52px + env(safe-area-inset-top, 0px))" }}
+        style={{ height: "var(--app-header-height)", paddingTop: 0 }}
       >
         <nav
           aria-label="App navigation"
           className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-10"
           style={{
-            paddingTop: "env(safe-area-inset-top, 0px)",
+            paddingTop: "var(--app-safe-top)",
             paddingLeft: "max(12px, env(safe-area-inset-left, 0px))",
             paddingRight: "max(12px, env(safe-area-inset-right, 0px))",
           }}
@@ -214,7 +214,7 @@ export default function MedianAppHeader() {
 
       <div
         className="median-app-header-spacer w-full shrink-0"
-        style={{ height: "calc(52px + env(safe-area-inset-top, 0px))" }}
+        style={{ height: "var(--app-header-height)" }}
         aria-hidden="true"
       />
     </>

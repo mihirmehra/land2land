@@ -169,7 +169,7 @@ export function FloorPlanTabs({ floorPlans, configurations, units }: FloorPlanTa
       {/* Top Bar - Responsive, padded for status-bar / notch in app wrappers */}
       <div
         className="flex items-center justify-between px-3 py-2 md:px-5 md:py-3 bg-black/80 border-b border-white/10 shrink-0"
-        style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0.5rem))' }}
+        style={{ paddingTop: 'max(0.5rem, var(--app-safe-top))' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Left: Image info - Hidden on very small screens */}

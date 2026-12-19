@@ -100,11 +100,13 @@ export default function MedianBridge() {
 
     if (!isMedian) return
 
-    // App Studio renders the WebView underneath a translucent status bar
-    // (overlay). Android WebViews report no top safe-area inset in that mode,
-    // so the header slid behind the clock and battery icons. Force a solid,
-    // non-overlay status bar matching the white app header (black icons).
-    // With overlay off the inset is 0, so CSS safe-area padding never doubles.
+    // Ask the native shell for a solid, non-overlay status bar matching the
+    // white app header (black icons). Once it confirms, the WebView starts below
+    // the status bar and the native layer owns that space, so html[data-status-bar]
+    // becomes "native" and --app-safe-top stays 0 (see app/globals.css).
+    // If the native API never becomes available or throws, fall back to "web" so
+    // the CSS uses env(safe-area-inset-top) instead and the header cannot end up
+    // underneath the status bar icons.
     let statusAttempts = 0
     const statusTimer = window.setInterval(() => {
       statusAttempts += 1
@@ -112,11 +114,13 @@ export default function MedianBridge() {
       if (typeof setStatusBar === "function") {
         try {
           setStatusBar({ style: "light", color: "ffffff", overlay: false, blur: false })
+          root.setAttribute("data-status-bar", "native")
         } catch {
-          // Never surface bridge errors to the user.
+          root.setAttribute("data-status-bar", "web")
         }
         window.clearInterval(statusTimer)
       } else if (statusAttempts >= 20) {
+        root.setAttribute("data-status-bar", "web")
         window.clearInterval(statusTimer)
       }
     }, 250)

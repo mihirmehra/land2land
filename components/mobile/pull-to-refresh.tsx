@@ -153,7 +153,7 @@ export default function PullToRefresh() {
       aria-hidden={!visible}
       className="pointer-events-none fixed left-0 right-0 top-0 z-[60] flex justify-center md:hidden"
       style={{
-        paddingTop: "env(safe-area-inset-top, 0px)",
+        paddingTop: "var(--app-safe-top)",
         transform: `translateY(${visible ? pull : 0}px)`,
         opacity: visible ? 1 : 0,
         transition: tracking.current ? "none" : "transform 0.25s ease, opacity 0.25s ease",
