@@ -1,6 +1,6 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Geist, Geist_Mono, Manrope, Inter, Caveat } from "next/font/google"
 import Script from "next/script" // <-- Imported next/script
 import { headers } from "next/headers"
 import "./globals.css"
@@ -24,6 +24,23 @@ const geistMono = Geist_Mono({
   display: "swap",
   preload: true,
   adjustFontFallback: true,
+})
+
+const manrope = Manrope({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-manrope",
+})
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+})
+const caveat = Caveat({
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-caveat",
 })
 
 export const metadata: Metadata = {
@@ -119,13 +136,6 @@ export default async function RootLayout({
         />
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-M567H7WM" />
         <link rel="preconnect" href="https://hebbkx1anhila5yf.public.blob.vercel-storage.com" crossOrigin="anonymous" />
-        <link
-          rel="preload"
-          as="image"
-          href="https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Gemini_Generated_Image_rw1mgrrw1mgrrw1m.png-TArvyfomfQGZQ0NmpoSjfG5V1N3hYV.webp"
-          crossOrigin="anonymous"
-          fetchPriority="high"
-        />
         
         {/* DNS prefetch for external resources */}
         <link rel="dns-prefetch" href="//ik.imagekit.io" />
@@ -226,7 +236,10 @@ export default async function RootLayout({
         />
         <CustomHeadTags />
       </head>
-      <body className={`${geist.className} antialiased`} suppressHydrationWarning>
+      <body
+        className={`${geist.className} ${manrope.variable} ${inter.variable} ${caveat.variable} antialiased`}
+        suppressHydrationWarning
+      >
         
         {/* --- Google Analytics Scripts Added Here --- */}
         <Script

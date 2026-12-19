@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, startTransition, useCallback } from "react"
-import { Search, Building2, Home, MapPin, Sparkles, ArrowRight, Mic, MicOff, Loader2, X, Navigation, AlertCircle } from "lucide-react"
+import { Search, Building2, Home, MapPin, ArrowRight, Mic, MicOff, Loader2, X, Navigation, AlertCircle, ChevronDown, Sprout } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
@@ -121,6 +121,7 @@ export default function AdvancedSearch() {
   const [properties, setProperties] = useState<any[]>([])
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
   const [isTyping, setIsTyping] = useState(false)
+  const [selectedState, setSelectedState] = useState("")
   const [displayedPlaceholder, setDisplayedPlaceholder] = useState("Agricultural land in Punjab")
   const searchRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -336,11 +337,18 @@ export default function AdvancedSearch() {
     setSuggestions(filtered)
   }, [searchTerm, properties])
 
+  const buildSearchUrl = (term: string) => {
+    const params = new URLSearchParams()
+    if (term.trim()) params.set("search", term.trim())
+    if (selectedState) params.set("state", selectedState)
+    return `/properties?${params.toString()}`
+  }
+
   const handleSearch = () => {
-    if (searchTerm.trim()) {
+    if (searchTerm.trim() || selectedState) {
       setShowVoiceResults(false)
       setVoiceSearchResults(null)
-      router.push(`/properties?search=${encodeURIComponent(searchTerm)}`)
+      router.push(buildSearchUrl(searchTerm))
     }
   }
 
@@ -348,7 +356,7 @@ export default function AdvancedSearch() {
     setSearchTerm(suggestion)
     setShowSuggestions(false)
     setShowVoiceResults(false)
-    router.push(`/properties?search=${encodeURIComponent(suggestion)}`)
+    router.push(buildSearchUrl(suggestion))
   }
   
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -379,25 +387,35 @@ export default function AdvancedSearch() {
   }
 
   return (
-    <div className="relative -mt-10 z-10 max-w-8xl mx-auto px-4">
-      {/* Fixed min-height to prevent CLS */}
+    <div className="relative z-10 mx-auto -mt-24 w-full max-w-6xl px-4 sm:-mt-28 lg:-mt-32">
+      <h2 className="sr-only">Search verified land listings across India</h2>
+
+      {/* Mode tabs sit directly on top of the search panel */}
+      <nav aria-label="Buy or list land" className="flex items-end gap-1.5 pl-2 sm:pl-5">
+        <Link
+          href="/properties"
+          aria-current="page"
+          className="inline-flex items-center gap-2 rounded-t-2xl bg-forest px-5 py-3 text-sm font-bold text-white sm:px-7"
+        >
+          <Search className="h-4 w-4" aria-hidden="true" />
+          Buy Land
+        </Link>
+        <Link
+          href="/sell"
+          className="inline-flex items-center gap-2 rounded-t-2xl border border-b-0 border-line bg-white/90 px-5 py-3 text-sm font-bold text-forest backdrop-blur-sm transition-colors hover:bg-white sm:px-7"
+        >
+          <Sprout className="h-4 w-4 text-brand" aria-hidden="true" />
+          List Your Land
+        </Link>
+      </nav>
+
       <div
-        className="bg-white rounded-2xl shadow-2xl overflow-hidden min-h-[220px] md:min-h-[200px]"
+        className="overflow-visible rounded-2xl border border-line bg-white shadow-[0_24px_60px_-24px_rgba(23,74,44,0.35)]"
         ref={searchRef}
       >
         {/* Main Search Area */}
-        <div className="p-4 md:p-8">
-          <div className="home-search-intro flex items-center gap-2 mb-3 md:mb-4">
-            <div className="home-search-icon p-2 rounded-lg bg-primary/10">
-              <Sparkles className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h2 className="home-search-title text-base md:text-xl font-bold text-foreground">Buy, Sell & Invest in Verified Land Across India with Complete Title Clarity</h2>
-              <p className="home-search-description text-xs text-muted-foreground">Browse thousands of verified agricultural, residential, commercial and industrial properties across India. Compare prices, verify ownership records and connect directly with trusted buyers, sellers and real estate professionals.</p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
+        <div className="p-3 sm:p-4 md:p-5">
+          <div className="flex flex-col gap-3 md:flex-row">
             <div className="flex-1 relative group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
               <input
@@ -419,10 +437,10 @@ export default function AdvancedSearch() {
                 }}
                 className={cn(
                   "w-full h-14 pl-12 pr-12 text-base rounded-xl",
-                  "border-2 border-border bg-muted/30",
-                  "focus:outline-none focus:border-primary focus:bg-background",
-                  "transition-all duration-300",
-                  "placeholder:text-muted-foreground/60"
+                  "border border-line bg-white text-ink",
+                  "focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20",
+                  "transition-all duration-200",
+                  "placeholder:text-ink-soft/70"
                 )}
               />
 
@@ -717,24 +735,42 @@ export default function AdvancedSearch() {
               )}
             </div>
 
+            <div className="relative md:w-60 lg:w-64">
+              <MapPin className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-brand" aria-hidden="true" />
+              <select
+                aria-label="Select location"
+                value={selectedState}
+                onChange={(e) => setSelectedState(e.target.value)}
+                className="h-14 w-full cursor-pointer appearance-none rounded-xl border border-line bg-white pl-12 pr-10 text-base font-medium text-ink transition-all duration-200 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              >
+                <option value="">All India</option>
+                {locations.map((state) => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" aria-hidden="true" />
+            </div>
+
             <Button
               onClick={handleSearch}
               size="lg"
-              className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/30 transition-all duration-300"
+              className="h-14 rounded-xl bg-brand px-8 text-base font-bold text-white shadow-lg shadow-brand/25 transition-all duration-200 hover:bg-brand/90 hover:shadow-xl hover:shadow-brand/30 md:px-10"
             >
-              <Search className="h-5 w-5 mr-2" />
+              <Search className="h-5 w-5 mr-2" aria-hidden="true" />
               Search
             </Button>
           </div>
         </div>
 
         {/* Categories Section */}
-        <div className="border-t border-border bg-muted/20 px-6 md:px-8 py-4">
+        <div className="rounded-b-2xl border-t border-line bg-mint/60 px-4 py-4 sm:px-5">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Explore Properties by Category</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Explore Properties by Category</p>
             <Link
               href="/properties"
-              className="text-xs font-medium text-primary hover:text-primary/80 transition-colors flex items-center gap-1"
+              className="flex items-center gap-1 text-xs font-bold text-brand transition-colors hover:text-forest"
             >
               View All
               <ArrowRight className="h-3 w-3" />
@@ -747,16 +783,16 @@ export default function AdvancedSearch() {
                 href={category.href}
                 className={cn(
                   "flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap",
-                  "border border-border bg-background",
-                  "hover:border-primary/30 hover:shadow-sm",
+                  "border border-line bg-white",
+                  "hover:border-brand/40 hover:shadow-sm",
                   "transition-all duration-200",
                   "group"
                 )}
               >
-                <div className={cn("p-1 rounded-md", category.color)}>
+                <div className="rounded-md bg-sage p-1 text-forest">
                   <category.icon className="h-3.5 w-3.5" />
                 </div>
-                <span className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                <span className="text-sm font-semibold text-ink transition-colors group-hover:text-brand">
                   {category.name}
                 </span>
               </Link>

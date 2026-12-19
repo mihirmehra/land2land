@@ -3,6 +3,7 @@ import { headers } from "next/headers"
 import dynamic from "next/dynamic"
 import MedianHomePage from "@/components/mobile/median-home-page"
 import BannerImage from "@/components/sections/banner-image"
+import TrustHighlights from "@/components/sections/trust-highlights"
 import { isMedianUserAgent } from "@/lib/median-server"
 import { LAND_TYPES, type LandType } from "@/lib/models"
 
@@ -10,21 +11,15 @@ import { LAND_TYPES, type LandType } from "@/lib/models"
 const AdvancedSearch = dynamic(() => import("@/components/sections/advanced-search"), {
   ssr: true,
   loading: () => (
-    <div className="relative -mt-10 z-10 max-w-5xl mx-auto px-4">
-      <div className="bg-white rounded-2xl shadow-2xl overflow-hidden min-h-[220px] md:min-h-[200px] animate-pulse">
-        <div className="p-6 md:p-8">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-9 h-9 bg-gray-200 rounded-lg" />
-            <div>
-              <div className="h-5 w-48 bg-gray-200 rounded mb-1" />
-              <div className="h-3 w-36 bg-gray-100 rounded" />
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 h-14 bg-gray-100 rounded-xl" />
-            <div className="h-14 w-32 bg-primary/20 rounded-xl" />
-          </div>
+    <div className="relative z-10 mx-auto -mt-24 w-full max-w-6xl px-4 sm:-mt-28 lg:-mt-32">
+      <div className="h-[46px] w-52 rounded-t-2xl bg-forest/80 ml-2 sm:ml-5" />
+      <div className="animate-pulse overflow-hidden rounded-2xl border border-line bg-white shadow-xl">
+        <div className="flex flex-col gap-3 p-3 sm:p-4 md:flex-row md:p-5">
+          <div className="h-14 flex-1 rounded-xl bg-mint" />
+          <div className="h-14 rounded-xl bg-mint md:w-60" />
+          <div className="h-14 rounded-xl bg-brand/30 md:w-36" />
         </div>
+        <div className="h-[104px] border-t border-line bg-mint/60" />
       </div>
     </div>
   ),
@@ -114,10 +109,11 @@ const ListYourLandGuide = dynamic(() => import("@/components/sections/list-your-
 
 function WebsiteHome() {
   return (
-    <main>
+    <main className="l2l-home bg-background">
       {/* Critical above-the-fold content - loads immediately */}
       <BannerImage />
       <AdvancedSearch />
+      <TrustHighlights />
 
       {/* Fresh Land Listings — shown first, right after search */}
       <Suspense fallback={<div className="h-80 bg-[#f4f9ef] animate-pulse" />}>
