@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Upload, X } from "lucide-react"
 import PageHeader from "@/components/dashboard/page-header"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 
 export default function AdminAddDeveloperPage() {
   const router = useRouter()
@@ -50,14 +50,14 @@ export default function AdminAddDeveloperPage() {
         const data = await res.json()
         setFormData((prev) => ({ ...prev, logo_url: data.url }))
         setLogoPreview(data.url)
-        toast.success("Logo uploaded successfully")
+        notify.success("Logo uploaded successfully")
       } else {
-        toast.error("Failed to upload logo")
+        notify.error("Failed to upload logo")
         setLogoPreview("")
       }
     } catch (error) {
       console.error("[v0] Error uploading image:", error)
-      toast.error("Error uploading logo")
+      notify.error("Error uploading logo")
       setLogoPreview("")
     } finally {
       setUploading(false)
@@ -76,7 +76,7 @@ export default function AdminAddDeveloperPage() {
     e.preventDefault()
     
     if (!formData.name.trim()) {
-      toast.error("Developer name is required")
+      notify.error("Developer name is required")
       return
     }
     
@@ -92,15 +92,15 @@ export default function AdminAddDeveloperPage() {
         }),
       })
       if (res.ok) {
-        toast.success("Developer created successfully")
+        notify.success("Developer created successfully")
         router.push("/admin/developers")
       } else {
         const data = await res.json()
-        toast.error(data.error || "Failed to create developer")
+        notify.error(data.error || "Failed to create developer")
       }
     } catch (error) {
       console.error("[v0] Error creating developer:", error)
-      toast.error("Error creating developer")
+      notify.error("Error creating developer")
     } finally {
       setLoading(false)
     }

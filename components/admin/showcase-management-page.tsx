@@ -4,7 +4,7 @@ import useSWR from "swr"
 import { useEffect, useState } from "react"
 import Image from "next/image"
 import { ExternalLink, RefreshCw, ShieldCheck, Search, ChevronLeft, ChevronRight } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -40,16 +40,16 @@ export default function ShowcaseManagementPage() {
       const response = await fetch("/api/admin/showcases", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, reason }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not apply action")
-      toast.success("Showcase change saved and logged")
+      notify.success("Showcase change saved and logged")
       await mutate()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not apply action") }
+    } catch (error) { notify.error(error instanceof Error ? error.message : "Could not apply action") }
     finally { setBusy(false) }
   }
   const creditAction = (record: any, action: "grant" | "deduct") => {
     const raw = window.prompt(`Number of showcase credits to ${action}:`)
     if (raw === null) return
     const amount = Number(raw)
-    if (!Number.isSafeInteger(amount) || amount < 1) { toast.error("Enter a positive whole number of credits"); return }
+    if (!Number.isSafeInteger(amount) || amount < 1) { notify.error("Enter a positive whole number of credits"); return }
     void act({ action, associateId: record.agent_id, amount })
   }
   const perform = (record: ShowcaseRecord, action: string) => {

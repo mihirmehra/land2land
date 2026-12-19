@@ -8,6 +8,19 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { notify } from "@/lib/notify"
+
+const PAYMENT_START_FAILED = {
+  title: "Payment could not be started",
+  description:
+    "We couldn't process your payment request right now. Please try again in a few moments. If the problem continues, please contact support.",
+}
+
+class CheckoutFailure extends Error {
+  constructor(readonly title: string, description: string) {
+    super(description)
+  }
+}
 
 interface AgentSubscriptionData {
   agent: { username: string; account_status: string }
@@ -72,14 +85,12 @@ function loadRazorpayCheckout() {
 export default function AgentSubscriptionPage() {
   const checkoutLock = useRef(false)
   const [checkoutPlanCode, setCheckoutPlanCode] = useState<string | null>(null)
-  const [checkoutMessage, setCheckoutMessage] = useState<{ type: "error" | "success"; text: string } | null>(null)
   const { data, error, isLoading } = useSWR<AgentSubscriptionData>("/api/agent/subscription", fetcher)
 
   async function startCheckout(planCode: string) {
     if (checkoutLock.current) return
     checkoutLock.current = true
     setCheckoutPlanCode(planCode)
-    setCheckoutMessage(null)
     try {
       const orderResponse = await fetch("/api/agent/subscription/checkout", {
         method: "POST",
@@ -89,43 +100,29 @@ export default function AgentSubscriptionPage() {
       })
       const orderData = await orderResponse.json().catch(() => null) as {
         error?: unknown
+        code?: string
         requestId?: string
-        razorpay?: {
-          statusCode?: number | null
-          code?: string | null
-          description?: string | null
-          field?: string | null
-          keyMode?: string
-          networkError?: string | null
-        }
         keyId?: unknown
         order?: { id?: unknown; amount?: unknown; currency?: unknown }
         plan?: { name?: unknown }
         prefill?: Record<string, string>
       } | null
       if (!orderResponse.ok) {
-        const fallbackMessages: Record<number, string> = {
-          400: "The selected plan is invalid or unavailable for purchase.",
-          401: "Your session has expired. Sign in again before starting checkout.",
-          500: "Checkout could not be completed because of a server error. Please try again or contact support.",
-          502: "Razorpay could not create a payment order. Please try again later.",
-          503: "Online payments are not configured. Please contact support.",
+        console.error("[checkout] Could not start checkout", {
+          status: orderResponse.status,
+          code: orderData?.code ?? null,
+          requestId: orderData?.requestId ?? null,
+        })
+        if (orderResponse.status === 401) {
+          throw new CheckoutFailure("Session expired", "Please sign in again to continue with your purchase.")
         }
-        const baseMessage = typeof orderData?.error === "string" && orderData.error.trim()
-          ? orderData.error
-          : fallbackMessages[orderResponse.status] || "Could not start checkout. Please try again."
-        const razorpay = orderData?.razorpay
-        const reason = razorpay
-          ? [
-              razorpay.description,
-              razorpay.code && `code ${razorpay.code}`,
-              razorpay.statusCode != null && `HTTP ${razorpay.statusCode}`,
-              razorpay.networkError && `network: ${razorpay.networkError}`,
-              razorpay.keyMode && `${razorpay.keyMode} key`,
-            ].filter(Boolean).join(" · ")
-          : ""
-        if (razorpay) console.error("[checkout] Razorpay order error", { requestId: orderData?.requestId, ...razorpay })
-        throw new Error(reason ? `${baseMessage} (Razorpay: ${reason})` : baseMessage)
+        if (orderData?.code === "ALREADY_ON_PLAN" && typeof orderData.error === "string") {
+          throw new CheckoutFailure("You're already on this plan", orderData.error)
+        }
+        if (orderResponse.status === 400) {
+          throw new CheckoutFailure("Plan unavailable", "This plan can't be purchased online right now. Please choose another plan or contact support.")
+        }
+        throw new CheckoutFailure(PAYMENT_START_FAILED.title, PAYMENT_START_FAILED.description)
       }
       if (
         typeof orderData?.keyId !== "string" || !orderData.keyId
@@ -134,10 +131,11 @@ export default function AgentSubscriptionPage() {
         || orderData.order.currency !== "INR"
         || typeof orderData.plan?.name !== "string"
       ) {
-        throw new Error("The payment server returned an invalid order. Please contact support before retrying.")
+        console.error("[checkout] Invalid order payload", { requestId: orderData?.requestId ?? null })
+        throw new CheckoutFailure(PAYMENT_START_FAILED.title, PAYMENT_START_FAILED.description)
       }
       await loadRazorpayCheckout()
-      if (!window.Razorpay) throw new Error("Razorpay checkout is unavailable in this browser.")
+      if (!window.Razorpay) throw new Error("Checkout script unavailable")
 
       const checkout = new window.Razorpay({
         key: orderData.keyId,
@@ -157,31 +155,53 @@ export default function AgentSubscriptionPage() {
             })
             const verifyData = await verifyResponse.json().catch(() => null) as { error?: unknown } | null
             if (!verifyResponse.ok) {
-              throw new Error(typeof verifyData?.error === "string" ? verifyData.error : "Payment verification failed. Contact support before trying to pay again.")
+              console.error("[checkout] Payment verification failed", { status: verifyResponse.status })
+              throw new CheckoutFailure(
+                "Payment verification pending",
+                verifyResponse.status === 400 && typeof verifyData?.error === "string"
+                  ? verifyData.error
+                  : "We couldn't confirm your payment yet. If you were charged, please contact support before trying again.",
+              )
             }
-            setCheckoutMessage({ type: "success", text: "Payment verified and your subscription is active." })
+            notify.success("Plan activated", {
+              id: "subscription-checkout",
+              description: `Your payment was verified and the ${orderData.plan?.name as string} plan is now active.`,
+            })
             await mutate("/api/agent/subscription")
           } catch (verifyError) {
-            setCheckoutMessage({ type: "error", text: verifyError instanceof Error ? verifyError.message : "Payment verification failed." })
+            const failure = verifyError instanceof CheckoutFailure
+              ? verifyError
+              : new CheckoutFailure("Payment verification pending", "We couldn't confirm your payment yet. If you were charged, please contact support before trying again.")
+            notify.error(failure.title, { id: "subscription-checkout", description: failure.message })
           } finally {
             checkoutLock.current = false
             setCheckoutPlanCode(null)
           }
         },
         modal: { ondismiss: () => {
-          setCheckoutMessage({ type: "error", text: "Checkout was closed. No subscription was activated; you can safely try again." })
+          if (checkoutLock.current) {
+            notify.info("Checkout closed", {
+              id: "subscription-checkout",
+              description: "No payment was taken and your plan has not changed. You can try again any time.",
+            })
+          }
           checkoutLock.current = false
           setCheckoutPlanCode(null)
         } },
       })
-      checkout.on("payment.failed", (event) => {
-        setCheckoutMessage({ type: "error", text: event.error?.description || "Payment failed. You can try again." })
-        checkoutLock.current = false
-        setCheckoutPlanCode(null)
+      checkout.on("payment.failed", () => {
+        notify.error("Payment unsuccessful", {
+          id: "subscription-checkout",
+          description: "Your payment didn't go through and your plan has not changed. Please try again or use a different payment method.",
+        })
       })
       checkout.open()
     } catch (checkoutError) {
-      setCheckoutMessage({ type: "error", text: checkoutError instanceof Error ? checkoutError.message : "Could not start checkout." })
+      const failure = checkoutError instanceof CheckoutFailure
+        ? checkoutError
+        : new CheckoutFailure(PAYMENT_START_FAILED.title, PAYMENT_START_FAILED.description)
+      if (!(checkoutError instanceof CheckoutFailure)) console.error("[checkout] Unexpected checkout error", checkoutError instanceof Error ? checkoutError.name : "unknown")
+      notify.error(failure.title, { id: "subscription-checkout", description: failure.message })
       checkoutLock.current = false
       setCheckoutPlanCode(null)
     }
@@ -257,7 +277,6 @@ export default function AgentSubscriptionPage() {
           <h2 id="available-plans-heading" className="text-lg font-bold">Available plans</h2>
           <p className="mt-1 text-sm text-muted-foreground">Choose a plan to securely pay with Razorpay. Your subscription activates only after server-side payment verification.</p>
         </div>
-        {checkoutMessage && <p role={checkoutMessage.type === "error" ? "alert" : "status"} className={`rounded-xl border p-4 text-sm ${checkoutMessage.type === "error" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-primary/30 bg-primary/5 text-foreground"}`}>{checkoutMessage.text}</p>}
         {data.plans.length ? (
           <div className="grid gap-3 md:grid-cols-2">
             {data.plans.map((plan) => {
@@ -280,7 +299,15 @@ export default function AgentSubscriptionPage() {
                       onClick={() => void startCheckout(plan.plan_code)}
                       className="mt-1 w-full"
                     >
-                      {checkoutPlanCode === plan.plan_code ? "Opening secure checkout…" : isCurrent ? "Current plan" : plan.purchase_enabled ? "Continue with Razorpay" : "Online purchase unavailable"}
+                      {checkoutPlanCode === plan.plan_code
+                        ? "Opening secure checkout…"
+                        : isCurrent
+                          ? "Current plan"
+                          : !plan.purchase_enabled
+                            ? "Online purchase unavailable"
+                            : subscription?.status === "active" && subscription.plan_code !== "free"
+                              ? `Upgrade to ${plan.name}`
+                              : `Choose ${plan.name}`}
                     </Button>
                     {!isCurrent && <p className="text-center text-xs text-muted-foreground">{plan.purchase_enabled ? "Payment is verified by Land2Land before plan benefits are applied." : "Online checkout is disabled for this plan. Contact the administrator."}</p>}
                   </CardContent>

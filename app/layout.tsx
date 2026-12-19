@@ -5,6 +5,7 @@ import Script from "next/script" // <-- Imported next/script
 import { headers } from "next/headers"
 import "./globals.css"
 import FrontendLayout from "@/components/layout/frontend-layout"
+import { Toaster } from "@/components/ui/sonner"
 import CustomHeadTags from "@/components/layout/custom-head-tags"
 import HeadTagsInjector from "@/components/layout/head-tags-injector"
 import { isMedianUserAgent } from "@/lib/median-server"
@@ -268,6 +269,7 @@ export default async function RootLayout({
         <FrontendLayout isMedianApp={isMedianApp}>
           {children}
         </FrontendLayout>
+        <Toaster />
       </body>
     </html>
   )

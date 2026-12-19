@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { ProfileTrigger } from "@/components/ui/profile-trigger"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,29 +11,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ChevronDown, Home, LogOut, Settings, User } from "lucide-react"
+import { Home, LogOut, Settings, User } from "lucide-react"
 import MedianNotificationCenter from "@/components/mobile/median-notification-center"
 
 interface DashboardHeaderProps {
   userName?: string
+  profilePicture?: string | null
   userRole: "admin" | "associate" | "builder" | "buyer" | "customer"
 }
 
-export default function DashboardHeader({ userName, userRole }: DashboardHeaderProps) {
+export default function DashboardHeader({ userName, profilePicture, userRole }: DashboardHeaderProps) {
   const router = useRouter()
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" })
     router.push("/")
-  }
-
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
   }
 
   const getRoleBadgeColor = () => {
@@ -124,17 +116,11 @@ export default function DashboardHeader({ userName, userRole }: DashboardHeaderP
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex items-center gap-2 px-2">
-                <Avatar className="h-7 w-7">
-                  <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                    {userName ? getInitials(userName) : "U"}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="hidden md:inline-block text-sm font-medium max-w-[100px] truncate">
-                  {userName || "User"}
-                </span>
-                <ChevronDown className="h-3 w-3 text-muted-foreground" />
-              </Button>
+              <ProfileTrigger
+                name={userName || "User"}
+                src={profilePicture}
+                aria-label={`Profile menu for ${userName || "your account"}`}
+              />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <div className="px-2 py-1.5">

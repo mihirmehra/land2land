@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertTriangle } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -49,7 +49,7 @@ export default function DeleteAccountSection() {
         throw new Error(data.error || "Failed to delete account")
       }
 
-      toast.success("Account deleted", {
+      notify.success("Account deleted", {
         description: "Your account and associated data have been permanently removed.",
       })
 
@@ -60,7 +60,7 @@ export default function DeleteAccountSection() {
       }, 800)
     } catch (error) {
       const message = error instanceof Error ? error.message : "Something went wrong. Please try again."
-      toast.error("Could not delete account", { description: message })
+      notify.error("Could not delete account", { description: message })
       setDeleting(false)
     }
   }

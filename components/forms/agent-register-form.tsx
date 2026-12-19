@@ -5,7 +5,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import type { UserType } from "@/lib/agreement-links"
 
 export default function AssociateRegisterForm() {
@@ -72,13 +72,13 @@ export default function AssociateRegisterForm() {
         throw new Error(data.error || "Registration failed")
       }
 
-      toast.success("Welcome to Land2Land!", {
+      notify.success("Welcome to Land2Land!", {
         description: "Your associate account has been created successfully. Check your email for a welcome message.",
       })
       router.push("/associate/login?success=registered")
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred")
-      toast.error("Registration failed", {
+      notify.error("Registration failed", {
         description: err instanceof Error ? err.message : "Please try again.",
       })
     } finally {

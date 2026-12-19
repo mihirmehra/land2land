@@ -3,7 +3,7 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { BadgeCheck, CircleDollarSign, Pencil, Plus, RefreshCw, ShieldCheck } from "lucide-react"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -149,10 +149,10 @@ export default function SubscriptionPlanManagementPage() {
       const response = await fetch("/api/admin/subscription-plans/initialize", { method: "POST" })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not initialize plans")
-      toast.success("Default plan categories are ready")
+      notify.success("Default plan categories are ready")
       await mutate()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not initialize plans")
+      notify.error(error instanceof Error ? error.message : "Could not initialize plans")
     } finally {
       setInitializing(false)
     }
@@ -182,11 +182,11 @@ export default function SubscriptionPlanManagementPage() {
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not save plan")
-      toast.success(editingPlan ? "Plan updated" : "Plan created")
+      notify.success(editingPlan ? "Plan updated" : "Plan created")
       setDialogOpen(false)
       await mutate()
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save plan")
+      notify.error(error instanceof Error ? error.message : "Could not save plan")
     } finally {
       setSaving(false)
     }
@@ -200,10 +200,10 @@ export default function SubscriptionPlanManagementPage() {
     })
     const result = await response.json()
     if (!response.ok) {
-      toast.error(result.error || "Could not update plan status")
+      notify.error(result.error || "Could not update plan status")
       return
     }
-    toast.success(plan.status === "active" ? "Plan deactivated" : "Plan activated")
+    notify.success(plan.status === "active" ? "Plan deactivated" : "Plan activated")
     await mutate()
   }
 

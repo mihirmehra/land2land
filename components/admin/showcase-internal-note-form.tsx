@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -21,9 +21,9 @@ export default function ShowcaseInternalNoteForm({ showcaseId }: { showcaseId: s
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not save internal note")
       setNote("")
-      toast.success("Internal note saved")
+      notify.success("Internal note saved")
       router.refresh()
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not save internal note") }
+    } catch (error) { notify.error(error instanceof Error ? error.message : "Could not save internal note") }
     finally { setBusy(false) }
   }
   return <div className="mt-3 flex flex-col gap-2"><Textarea aria-label="Internal note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Visible only to administrators" /><Button className="self-start" disabled={busy || !note.trim()} onClick={() => void addNote()}>{busy ? "Saving…" : "Add internal note"}</Button></div>

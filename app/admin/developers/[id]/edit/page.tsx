@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Upload, X } from "lucide-react"
 import PageHeader from "@/components/dashboard/page-header"
 import { Skeleton } from "@/components/ui/skeleton"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 
 export default function EditDeveloperPage() {
   const router = useRouter()
@@ -47,7 +47,7 @@ export default function EditDeveloperPage() {
         }
       } catch (error) {
         console.error("[v0] Error loading developer:", error)
-        toast.error("Failed to load developer")
+        notify.error("Failed to load developer")
       } finally {
         setLoading(false)
       }
@@ -88,14 +88,14 @@ export default function EditDeveloperPage() {
       if (res.ok && data.url) {
         setFormData((prev) => ({ ...prev, logo_url: data.url }))
         setLogoPreview(data.url)
-        toast.success("Logo uploaded successfully")
+        notify.success("Logo uploaded successfully")
       } else {
-        toast.error(data.error || "Failed to upload logo")
+        notify.error(data.error || "Failed to upload logo")
         setLogoPreview(formData.logo_url)
       }
     } catch (error) {
       console.error("[v0] Error uploading image:", error)
-      toast.error("Error uploading logo")
+      notify.error("Error uploading logo")
       setLogoPreview(formData.logo_url)
     } finally {
       setUploading(false)
@@ -114,7 +114,7 @@ export default function EditDeveloperPage() {
     e.preventDefault()
     
     if (!formData.name.trim()) {
-      toast.error("Developer name is required")
+      notify.error("Developer name is required")
       return
     }
     
@@ -133,15 +133,15 @@ export default function EditDeveloperPage() {
       })
       
       if (res.ok) {
-        toast.success("Developer updated successfully")
+        notify.success("Developer updated successfully")
         router.push("/admin/developers")
       } else {
         const data = await res.json()
-        toast.error(data.error || "Failed to update developer")
+        notify.error(data.error || "Failed to update developer")
       }
     } catch (error) {
       console.error("[v0] Error updating developer:", error)
-      toast.error("Error updating developer")
+      notify.error("Error updating developer")
     } finally {
       setSaving(false)
     }

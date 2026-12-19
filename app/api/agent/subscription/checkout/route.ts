@@ -11,6 +11,9 @@ export const runtime = "nodejs"
 // Razorpay rejects some non-Indian server IPs with "Access Denied"; run this route from Mumbai.
 export const preferredRegion = "bom1"
 
+const CUSTOMER_PAYMENT_ERROR =
+  "We couldn't process your payment request right now. Please try again in a few moments. If the problem continues, please contact support."
+
 function safeErrorDetails(error: unknown, credentials: ReturnType<typeof getRazorpayCredentials>) {
   const providerError = error && typeof error === "object" ? error as {
     code?: unknown
@@ -90,7 +93,8 @@ export async function POST(request: Request) {
       keySecretPresent: Boolean(credentials?.keySecret),
     })
     if (!credentials) {
-      return NextResponse.json({ error: "Online payments are not configured yet. Contact support." }, { status: 503 })
+      console.error("[agent/subscription/checkout]", { event: "razorpay_credentials_missing", requestId })
+      return NextResponse.json({ code: "PAYMENT_UNAVAILABLE", error: CUSTOMER_PAYMENT_ERROR, requestId }, { status: 503 })
     }
 
     stage = "request_validation"
@@ -151,6 +155,22 @@ export async function POST(request: Request) {
     }
     logCheckout("plan_validated", { requestId, planCode, amountPaise, currency })
 
+    stage = "current_subscription_check"
+    const currentSubscription = await db.collection(SUBSCRIPTION_COLLECTIONS.subscriptions).findOne(
+      { agent_id: user._id, status: "active" },
+      { sort: { created_at: -1 } },
+    )
+    const currentExpiry = currentSubscription?.expires_at ? new Date(currentSubscription.expires_at).getTime() : null
+    const currentStillValid = currentSubscription && (currentExpiry === null || currentExpiry > Date.now())
+    if (currentStillValid && currentSubscription.plan_code === plan.plan_code) {
+      logCheckout("plan_validation_failed", { requestId, planCode, reason: "already_on_plan" })
+      return NextResponse.json({
+        code: "ALREADY_ON_PLAN",
+        error: `You are already on the ${plan.name} plan. Choose a different plan to upgrade.`,
+        requestId,
+      }, { status: 409 })
+    }
+
     stage = "legacy_order_cleanup"
     await db.collection(SUBSCRIPTION_COLLECTIONS.payments).updateMany(
       { provider_order_id: { $type: "null" } },
@@ -196,9 +216,14 @@ export async function POST(request: Request) {
       })
     } catch (orderError) {
       const orderErrorDetails = safeErrorDetails(orderError, credentials)
-      logCheckout("razorpay_order_creation_failed", {
+      const keyMode = credentials.keyId.startsWith("rzp_live_") ? "live" : credentials.keyId.startsWith("rzp_test_") ? "test" : "unknown"
+      console.error("[agent/subscription/checkout]", {
+        event: "razorpay_order_creation_failed",
         requestId,
+        stage,
         paymentRecordId: paymentId,
+        keyMode,
+        likelyCredentialProblem: orderErrorDetails.statusCode === 401,
         ...orderErrorDetails,
       })
       try {
@@ -216,16 +241,9 @@ export async function POST(request: Request) {
         logUnexpectedFailure("mark_payment_failed_after_order_error", requestId, paymentUpdateError, credentials)
       }
       return NextResponse.json({
-        error: "Razorpay could not create a payment order. Please try again later.",
+        code: "PAYMENT_START_FAILED",
+        error: CUSTOMER_PAYMENT_ERROR,
         requestId,
-        razorpay: {
-          statusCode: orderErrorDetails.statusCode,
-          code: orderErrorDetails.errorCode,
-          description: orderErrorDetails.providerDescription,
-          field: orderErrorDetails.providerField,
-          keyMode: credentials.keyId.startsWith("rzp_live_") ? "live" : credentials.keyId.startsWith("rzp_test_") ? "test" : "unknown",
-          networkError: orderErrorDetails.statusCode === null ? orderErrorDetails.errorName : null,
-        },
       }, { status: 502 })
     }
 
@@ -256,7 +274,7 @@ export async function POST(request: Request) {
       } catch (cleanupError) {
         logUnexpectedFailure("cleanup_after_order_persistence_failure", requestId, cleanupError, credentials)
       }
-      return NextResponse.json({ error: "The payment order was created but could not be saved. Please contact support before retrying." }, { status: 500 })
+      return NextResponse.json({ code: "PAYMENT_START_FAILED", error: CUSTOMER_PAYMENT_ERROR, requestId }, { status: 500 })
     }
 
     logCheckout("checkout_ready", { requestId, paymentRecordId: paymentId, razorpayOrderId: order.id })
@@ -268,6 +286,6 @@ export async function POST(request: Request) {
     })
   } catch (error) {
     logUnexpectedFailure(stage, requestId, error, credentials)
-    return NextResponse.json({ error: "Checkout could not be completed because of a server error. Please try again or contact support." }, { status: 500 })
+    return NextResponse.json({ code: "PAYMENT_START_FAILED", error: CUSTOMER_PAYMENT_ERROR, requestId }, { status: 500 })
   }
 }

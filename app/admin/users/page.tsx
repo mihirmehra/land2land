@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback } from "react"
 import { Trash2, RefreshCw, Phone, Mail, User, Calendar, Shield, Search, Filter, ChevronDown, UserPlus, X, Eye, EyeOff, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/ui/user-avatar"
-import { toast } from "sonner"
+import { notify } from "@/lib/notify"
 
 interface UserData {
   _id: string
@@ -46,11 +46,11 @@ export default function AdminUsersPage() {
     e.preventDefault()
 
     if (!form.username || !form.email || !form.phone_number || !form.password) {
-      toast.error("Please fill in all fields")
+      notify.error("Please fill in all fields")
       return
     }
     if (form.password.length < 8) {
-      toast.error("Password must be at least 8 characters")
+      notify.error("Password must be at least 8 characters")
       return
     }
 
@@ -65,15 +65,15 @@ export default function AdminUsersPage() {
 
       if (res.ok) {
         setUsers((prev) => [data.user, ...prev])
-        toast.success(`User "${form.username}" created successfully`)
+        notify.success(`User "${form.username}" created successfully`)
         setShowAddModal(false)
         resetForm()
       } else {
-        toast.error(data.error || "Failed to create user")
+        notify.error(data.error || "Failed to create user")
       }
     } catch (error) {
       console.error("[v0] Error creating user:", error)
-      toast.error("Failed to create user")
+      notify.error("Failed to create user")
     } finally {
       setSubmitting(false)
     }
@@ -92,7 +92,7 @@ export default function AdminUsersPage() {
       }
     } catch (error) {
       console.error("[v0] Error loading users:", error)
-      toast.error("Failed to load users")
+      notify.error("Failed to load users")
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -105,7 +105,7 @@ export default function AdminUsersPage() {
 
   const handleRefresh = () => {
     loadUsers(true)
-    toast.success("User list refreshed")
+    notify.success("User list refreshed")
   }
 
   const handleDelete = async (userId: string, username: string) => {
@@ -120,13 +120,13 @@ export default function AdminUsersPage() {
 
       if (res.ok) {
         setUsers(users.filter(u => u._id !== userId))
-        toast.success(`User "${username}" deleted successfully`)
+        notify.success(`User "${username}" deleted successfully`)
       } else {
-        toast.error("Failed to delete user")
+        notify.error("Failed to delete user")
       }
     } catch (error) {
       console.error("[v0] Error deleting user:", error)
-      toast.error("Failed to delete user")
+      notify.error("Failed to delete user")
     }
   }
 
