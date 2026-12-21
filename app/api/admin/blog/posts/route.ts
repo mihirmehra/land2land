@@ -1,5 +1,6 @@
 import { MongoClient } from "mongodb"
 import { requireAdmin } from "@/lib/auth"
+import { toEnglishSlug } from "@/lib/slug"
 import { fetchPropertyCandidates, injectPropertyLinks } from "@/lib/blog-auto-link"
 
 const mongoUrl = process.env.MONGODB_URI || ""
@@ -150,7 +151,7 @@ export async function POST(request: Request) {
       const collection = db.collection("blog_posts")
 
       // Use custom slug if provided, otherwise generate from title
-      const slug = customSlug ? customSlug.trim() : slugify(title)
+      const slug = await toEnglishSlug(typeof customSlug === "string" && customSlug.trim() ? customSlug : title)
 
       // Check for existing slug
       const existingPost = await collection.findOne({ slug })
