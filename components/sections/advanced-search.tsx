@@ -8,6 +8,7 @@ import Link from "next/link"
 import { cn, BUDGET_RANGES, formatPriceToIndian, getPropertyUrl } from "@/lib/utils"
 import { useVoiceSearch } from "@/hooks/use-voice-search"
 import { useGeolocation, type GeoLocation } from "@/hooks/use-geolocation"
+import { useLanguage } from "@/components/i18n/language-provider"
 
 const PLACEHOLDER_SUGGESTIONS = [
   "Agricultural land in Punjab",
@@ -22,6 +23,21 @@ const PLACEHOLDER_SUGGESTIONS = [
   "Corner land listings",
   "Land with water & electricity",
   "Freehold land for sale",
+]
+
+const PLACEHOLDER_SUGGESTIONS_HI = [
+  "पंजाब में खेती की ज़मीन",
+  "मेरे पास रहने की ज़मीन",
+  "हरियाणा में 1 एकड़ ज़मीन",
+  "मेन रोड पर कमर्शियल ज़मीन",
+  "गुजरात में इंडस्ट्रियल ज़मीन",
+  "राजस्थान में ज़मीन में निवेश",
+  "हाईवे के पास ज़मीन",
+  "सिंचाई वाली खेती की ज़मीन",
+  "30 लाख से कम की ज़मीन",
+  "कॉर्नर ज़मीन की लिस्टिंग",
+  "पानी और बिजली वाली ज़मीन",
+  "फ्रीहोल्ड ज़मीन बिक्री के लिए",
 ]
 
 // Budget categories for quick selection
@@ -104,6 +120,7 @@ interface VoiceSearchResult {
 }
 
 export default function AdvancedSearch() {
+  const { lang } = useLanguage()
   const [searchTerm, setSearchTerm] = useState("")
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
@@ -243,14 +260,15 @@ export default function AdvancedSearch() {
   useEffect(() => {
     if (searchTerm || !animationReady) return // Don't animate if user is typing or not ready
 
-    const currentSuggestion = PLACEHOLDER_SUGGESTIONS[placeholderIndex]
+    const phrases = lang === "hi" ? PLACEHOLDER_SUGGESTIONS_HI : PLACEHOLDER_SUGGESTIONS
+    const currentSuggestion = Array.from(phrases[placeholderIndex % phrases.length])
     let charIndex = 0
     let isDeleting = false
 
     const typeInterval = setInterval(() => {
       if (!isDeleting) {
         if (charIndex <= currentSuggestion.length) {
-          setDisplayedPlaceholder(currentSuggestion.slice(0, charIndex))
+          setDisplayedPlaceholder(currentSuggestion.slice(0, charIndex).join(""))
           charIndex++
         } else {
           setTimeout(() => {
@@ -260,16 +278,16 @@ export default function AdvancedSearch() {
       } else {
         if (charIndex > 0) {
           charIndex--
-          setDisplayedPlaceholder(currentSuggestion.slice(0, charIndex))
+          setDisplayedPlaceholder(currentSuggestion.slice(0, charIndex).join(""))
         } else {
           isDeleting = false
-          setPlaceholderIndex((prev) => (prev + 1) % PLACEHOLDER_SUGGESTIONS.length)
+          setPlaceholderIndex((prev) => (prev + 1) % phrases.length)
         }
       }
     }, isDeleting ? 50 : 100)
 
     return () => clearInterval(typeInterval)
-  }, [placeholderIndex, searchTerm, animationReady])
+  }, [placeholderIndex, searchTerm, animationReady, lang])
 
   // Defer property fetching to not block initial render - only fetch when user focuses on search
   useEffect(() => {
@@ -412,8 +430,9 @@ export default function AdvancedSearch() {
               <input
                 ref={inputRef}
                 type="text"
-                aria-label="Search land and properties"
-                placeholder={searchTerm ? "" : `Search "${displayedPlaceholder}|"`}
+                data-i18n-skip-attributes
+                aria-label={lang === "hi" ? "ज़मीन और प्रॉपर्टी खोजें" : "Search land and properties"}
+                placeholder={searchTerm ? "" : `${lang === "hi" ? "खोजें" : "Search"} "${displayedPlaceholder}|"`}
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value)
