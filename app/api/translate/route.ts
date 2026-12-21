@@ -19,7 +19,7 @@ type CachedTranslation = { _id: string; lang: string; source: string; text: stri
 const memoryCache = new Map<string, string>()
 const MEMORY_CACHE_LIMIT = 5000
 
-const RATE_LIMIT = 60
+const RATE_LIMIT = 600
 const RATE_WINDOW_MS = 60_000
 const hits = new Map<string, { count: number; resetAt: number }>()
 
@@ -74,6 +74,53 @@ async function translateWithModel(texts: string[]): Promise<Map<number, string>>
   return result
 }
 
+const FALLBACK_CONCURRENCY = 3
+const MODEL_RETRY_AFTER_MS = 5 * 60_000
+let modelDisabledUntil = 0
+
+async function translateOneWithPublicEndpoint(text: string): Promise<string | null> {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=hi&dt=t&q=${encodeURIComponent(text)}`
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) })
+  if (!response.ok) return null
+  const data = (await response.json()) as unknown
+  if (!Array.isArray(data) || !Array.isArray(data[0])) return null
+  const joined = (data[0] as unknown[])
+    .map((segment) => (Array.isArray(segment) && typeof segment[0] === "string" ? segment[0] : ""))
+    .join("")
+  return joined.trim() ? joined : null
+}
+
+async function translateWithPublicEndpoint(texts: string[]): Promise<Map<number, string>> {
+  const result = new Map<number, string>()
+  let next = 0
+  const workers = Array.from({ length: Math.min(FALLBACK_CONCURRENCY, texts.length) }, async () => {
+    while (next < texts.length) {
+      const index = next++
+      try {
+        const translated = await translateOneWithPublicEndpoint(texts[index])
+        if (translated) result.set(index, translated)
+      } catch (error) {
+        console.error("Public translation failed:", error)
+      }
+    }
+  })
+  await Promise.all(workers)
+  return result
+}
+
+async function translateTexts(texts: string[]): Promise<Map<number, string>> {
+  if (Date.now() >= modelDisabledUntil) {
+    try {
+      const generated = await translateWithModel(texts)
+      if (generated.size > 0) return generated
+    } catch (error) {
+      console.error("Translation model failed, using fallback:", error)
+      modelDisabledUntil = Date.now() + MODEL_RETRY_AFTER_MS
+    }
+  }
+  return translateWithPublicEndpoint(texts)
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown"
   if (isRateLimited(ip)) {
@@ -126,7 +173,7 @@ export async function POST(request: Request) {
 
   if (missing.length > 0) {
     try {
-      const generated = await translateWithModel(missing.map((index) => texts[index]))
+      const generated = await translateTexts(missing.map((index) => texts[index]))
       const fresh: CachedTranslation[] = []
       generated.forEach((translated, position) => {
         const index = missing[position]

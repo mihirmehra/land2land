@@ -269,11 +269,6 @@ export default function MegaMenuHeader() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-
-            <NavLink href="/investments" active={isActive("/investments")} className="hidden xl:flex">
-              <TrendingUp className={navIconClass} aria-hidden="true" />
-              Investments
-            </NavLink>
           </div>
 
           {/* Desktop Auth - Locked minimum width so it doesn't shift other elements when it loads */}
@@ -424,13 +419,6 @@ export default function MegaMenuHeader() {
                 {type.name}
               </Link>
             ))}
-
-            <Link
-              href="/investments"
-              className="px-3 py-2.5 text-sm font-semibold text-ink hover:text-forest hover:bg-mint rounded-lg transition-colors"
-            >
-              Investments
-            </Link>
 
             <div className="border-t border-line my-2" />
             {mounted && (
