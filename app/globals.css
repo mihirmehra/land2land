@@ -476,14 +476,14 @@ header.header-scroll-aware.header-scrolled {
   --border: var(--l2l-line);
   --ring: var(--l2l-brand);
   --radius: 0.875rem;
-  font-family: var(--font-inter), var(--font-geist-sans, system-ui), sans-serif;
+  font-family: var(--font-inter), var(--font-devanagari), var(--font-geist-sans, system-ui), sans-serif;
   color: var(--l2l-ink);
 }
 
 .l2l-home h1,
 .l2l-home h2,
 .l2l-home h3 {
-  font-family: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-manrope), var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
   letter-spacing: -0.015em;
 }
 
@@ -518,11 +518,11 @@ header.header-scroll-aware.header-scrolled {
 }
 
 @theme inline {
-  --font-sans: "Geist", "Geist Fallback";
-  --font-mono: "Geist Mono", "Geist Mono Fallback";
-  --font-heading: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
-  --font-body: var(--font-inter), system-ui, sans-serif;
-  --font-hand: var(--font-caveat), "Segoe Script", cursive;
+  --font-sans: "Geist", "Geist Fallback", var(--font-devanagari);
+  --font-mono: "Geist Mono", "Geist Mono Fallback", var(--font-devanagari);
+  --font-heading: var(--font-manrope), var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+  --font-body: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+  --font-hand: var(--font-caveat), var(--font-devanagari), "Segoe Script", cursive;
   --color-forest: var(--l2l-forest);
   --color-brand: var(--l2l-brand);
   --color-leaf: var(--l2l-leaf);
@@ -1697,7 +1697,7 @@ header.header-scroll-aware.header-scrolled {
   margin: 0;
   background: var(--land2land-page);
   color: var(--land2land-text);
-  font-family: "Geist", "Geist Fallback", Arial, sans-serif;
+  font-family: "Geist", "Geist Fallback", var(--font-devanagari), Arial, sans-serif;
   overflow-x: hidden;
 }
 
@@ -2135,6 +2135,35 @@ html.median-app[data-status-bar="web"] {
   padding-top: var(--app-safe-top);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+
+#google_translate_element,
+.skiptranslate iframe,
+iframe.skiptranslate,
+.goog-te-banner-frame,
+.goog-te-balloon-frame,
+.goog-te-spinner-pos,
+#goog-gt-tt,
+.goog-tooltip,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+.VIpgJd-yAWNEb-L7lbkb {
+  display: none !important;
+}
+
+body {
+  top: 0 !important;
+}
+
+.goog-text-highlight,
+.VIpgJd-yAWNEb-VIpgJd-fmcmS-sn54Q {
+  background: none !important;
+  box-shadow: none !important;
+}
+
+font[style] {
+  font-size: inherit;
+  line-height: inherit;
 }
 
 html[lang="hi"] body,

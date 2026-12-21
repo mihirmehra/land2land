@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import { createDomTranslator } from "@/lib/i18n/dom-translator"
+import { clearGoogleTranslation, hasGoogleTranslation, translatePageTo } from "@/lib/i18n/google-translate"
 import { LANGUAGE_COOKIE, type Language } from "@/lib/i18n/shared"
 
 type LanguageContextValue = {
@@ -15,29 +15,52 @@ const LanguageContext = createContext<LanguageContextValue | null>(null)
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365
 
+function storeLanguage(lang: Language) {
+  document.cookie = `${LANGUAGE_COOKIE}=${lang}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`
+}
+
 export function LanguageProvider({ initialLang, children }: { initialLang: Language; children: React.ReactNode }) {
   const [lang, setLangState] = useState<Language>(initialLang)
   const [isTranslating, setIsTranslating] = useState(false)
 
-  const setLang = useCallback((next: Language) => {
-    document.cookie = `${LANGUAGE_COOKIE}=${next}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`
-    setLangState(next)
-  }, [])
+  const setLang = useCallback(
+    (next: Language) => {
+      if (next === lang) return
+      storeLanguage(next)
+
+      if (next === "en") {
+        // Google's translation can only be fully undone by reloading the original page.
+        clearGoogleTranslation()
+        setIsTranslating(true)
+        window.location.reload()
+        return
+      }
+
+      setLangState(next)
+    },
+    [lang],
+  )
 
   const toggleLang = useCallback(() => setLang(lang === "hi" ? "en" : "hi"), [lang, setLang])
 
   useEffect(() => {
     document.documentElement.lang = lang
-    if (lang === "en") return
 
-    const translator = createDomTranslator(lang, setIsTranslating)
-    // Wait for hydration to settle so text edits never race React's first render.
-    const delay = document.readyState === "complete" ? 0 : 400
-    const timer = window.setTimeout(() => translator.start(), delay)
+    if (lang === "en") {
+      if (hasGoogleTranslation()) clearGoogleTranslation()
+      return
+    }
+
+    let cancelled = false
+    setIsTranslating(true)
+    translatePageTo(lang)
+      .catch((error) => console.error("Hindi translation failed:", error))
+      .finally(() => {
+        if (!cancelled) setIsTranslating(false)
+      })
 
     return () => {
-      window.clearTimeout(timer)
-      translator.stop()
+      cancelled = true
     }
   }, [lang])
 
