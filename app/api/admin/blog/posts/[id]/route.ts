@@ -1,5 +1,6 @@
 import { MongoClient, ObjectId } from "mongodb"
 import { requireAdmin } from "@/lib/auth"
+import { toEnglishSlug } from "@/lib/slug"
 import { fetchPropertyCandidates, injectPropertyLinks } from "@/lib/blog-auto-link"
 
 const mongoUrl = process.env.MONGODB_URI || ""
@@ -192,7 +193,7 @@ export async function PUT(
       let slug = existingPost.slug
       if (customSlug && customSlug.trim()) {
         // Use the custom slug provided by user
-        slug = customSlug.trim()
+        slug = await toEnglishSlug(customSlug)
         // Check for existing slug (excluding current post)
         const duplicateSlug = await collection.findOne({ 
           slug, 
@@ -203,7 +204,7 @@ export async function PUT(
         }
       } else if (title !== existingPost.title && !existingPost.slug) {
         // Only auto-generate slug if title changed AND there's no existing slug
-        slug = slugify(title)
+        slug = await toEnglishSlug(title)
         const duplicateSlug = await collection.findOne({ 
           slug, 
           _id: { $ne: existingPost._id } 

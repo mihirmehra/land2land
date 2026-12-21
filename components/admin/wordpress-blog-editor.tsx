@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { DEVANAGARI } from "@/lib/i18n/google-api"
+import { romanizeDevanagari, slugFromTextSync, toEnglishSlug } from "@/lib/slug"
 import { EditorCanvas } from "@/components/blog/block-editor"
 import type { Editor } from "@tiptap/core"
 import {
@@ -899,6 +901,9 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
   const [selectedBlockPos, setSelectedBlockPos] = useState<number | null>(null)
   const [editorInstance, setEditorInstance] = useState<any>(null)
   const autoSaveRef = useRef<NodeJS.Timeout | null>(null)
+  const slugAutoRef = useRef(!initialData?.slug)
+  const slugRequestRef = useRef(0)
+  const slugTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [lastSaved, setLastSaved] = useState<Date | null>(null)
   const [autoSaving, setAutoSaving] = useState(false)
   const [showSchemaPreview, setShowSchemaPreview] = useState(false)
@@ -952,12 +957,43 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
   const [availableKeywords, setAvailableKeywords] = useState<string[]>([])
 
   // Generate slug from title
-  const generateSlug = useCallback((title: string) => {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")
+  const generateSlug = useCallback((title: string) => slugFromTextSync(title), [])
+
+  // Shows an instant romanized slug, then swaps in the English translation for Hindi text.
+  const setEnglishSlug = useCallback((text: string, formatted: string) => {
+    const requestId = ++slugRequestRef.current
+    if (slugTimerRef.current) clearTimeout(slugTimerRef.current)
+    setFormData((prev) => ({ ...prev, slug: formatted }))
+    if (!DEVANAGARI.test(text)) return
+    slugTimerRef.current = setTimeout(async () => {
+      const slug = await toEnglishSlug(text)
+      if (requestId === slugRequestRef.current) setFormData((prev) => ({ ...prev, slug }))
+    }, 500)
   }, [])
+
+  useEffect(() => () => {
+    if (slugTimerRef.current) clearTimeout(slugTimerRef.current)
+  }, [])
+
+  const updateSlugManually = (raw: string) => {
+    if (!raw.trim()) {
+      slugAutoRef.current = true
+      slugRequestRef.current++
+      if (slugTimerRef.current) clearTimeout(slugTimerRef.current)
+      setFormData((prev) => ({ ...prev, slug: "" }))
+      return
+    }
+    slugAutoRef.current = false
+    const formatted = romanizeDevanagari(raw)
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/(^-|-$)/g, "")
+    setEnglishSlug(raw, formatted)
+  }
 
   // Calculate SEO score
   const calculateSEOScore = useCallback(() => {
@@ -1067,12 +1103,11 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target
+    if (name === "title" && slugAutoRef.current) {
+      setEnglishSlug(value, generateSlug(value))
+    }
     setFormData((prev) => {
       const newData = { ...prev, [name]: value }
-      // Auto-generate slug from title if not manually set
-      if (name === "title" && !prev.slug) {
-        newData.slug = generateSlug(value)
-      }
       // Auto-fill meta title if empty
       if (name === "title" && !prev.meta_title) {
         newData.meta_title = value
@@ -1220,11 +1255,17 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
       const method = isEditing ? "PUT" : "POST"
 
       // Generate schema markup for the blog post
+      slugRequestRef.current++
+      if (slugTimerRef.current) clearTimeout(slugTimerRef.current)
+      const needsTranslatedSlug = !formData.slug || (slugAutoRef.current && DEVANAGARI.test(formData.title))
+      const resolvedSlug = needsTranslatedSlug ? await toEnglishSlug(formData.title) : formData.slug
+      setFormData((prev) => ({ ...prev, slug: resolvedSlug }))
+
       const schemaMarkup = generateBlogSchema({
         title: formData.title,
         content: formData.content,
         author: formData.author,
-        slug: formData.slug || generateSlug(formData.title),
+        slug: resolvedSlug,
         cover_image: formData.cover_image,
         categories: formData.categories,
         tags: formData.tags as string[],
@@ -1233,7 +1274,7 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
 
       const payload = {
         ...formData,
-        slug: formData.slug || "", // Explicitly include slug (empty string means auto-generate)
+        slug: resolvedSlug,
         category: formData.categories,
         tags: formData.tags as string[],
         meta_keywords: (formData.keywords as string[]).join(", "),
@@ -1450,7 +1491,10 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
                 className="w-full text-4xl font-bold bg-transparent border-none outline-none placeholder:text-muted-foreground/50 focus:ring-0"
               />
               <p className="text-sm text-muted-foreground">
-                Permalink: /blogs/{formData.slug || generateSlug(formData.title) || "post-url"}
+                Permalink:{" "}
+                <span className="notranslate" translate="no">
+                  /blogs/{formData.slug || generateSlug(formData.title) || "post-url"}
+                </span>
               </p>
             </div>
 
@@ -1846,16 +1890,14 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
                     <Input
                       name="slug"
                       value={formData.slug}
-                      onChange={(e) => {
-                        // Auto-convert typed text to slug format
-                        const value = e.target.value
-                          .toLowerCase()
-                          .replace(/[^a-z0-9\s-]/g, "")
-                          .replace(/\s+/g, "-")
-                          .replace(/-+/g, "-")
-                          .replace(/(^-|-$)/g, "")
-                        setFormData(prev => ({ ...prev, slug: value }))
-                      }}
+                      translate="no"
+                      data-no-transliterate=""
+                      lang="en"
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      onChange={(e) => updateSlugManually(e.target.value)}
                       onKeyDown={(e) => {
                         // Convert spacebar to hyphen
                         if (e.key === " " || e.code === "Space") {
@@ -1877,17 +1919,10 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
                       }}
                       onPaste={(e) => {
                         e.preventDefault()
-                        const pastedText = e.clipboardData.getData("text")
-                        const slug = pastedText
-                          .toLowerCase()
-                          .replace(/[^a-z0-9\s-]/g, "")
-                          .replace(/\s+/g, "-")
-                          .replace(/-+/g, "-")
-                          .replace(/(^-|-$)/g, "")
-                        setFormData(prev => ({ ...prev, slug }))
+                        updateSlugManually(e.clipboardData.getData("text"))
                       }}
                       placeholder="post-url-slug"
-                      className="h-8 text-sm pr-20"
+                      className="notranslate h-8 text-sm pr-20"
                     />
                     <Button
                       type="button"
@@ -1895,15 +1930,15 @@ export default function WordPressBlogEditor({ initialData }: WordPressBlogEditor
                       size="sm"
                       className="absolute right-1 top-1/2 -translate-y-1/2 h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
                       onClick={() => {
-                        const slug = generateSlug(formData.title)
-                        setFormData(prev => ({ ...prev, slug }))
+                        slugAutoRef.current = true
+                        setEnglishSlug(formData.title, generateSlug(formData.title))
                       }}
                     >
                       Generate
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Paste a title or type to auto-format as URL slug. Leave empty to auto-generate from title.
+                    Always English. Hindi titles are translated automatically. Leave empty to auto-generate from the title.
                   </p>
                 </div>
               </CollapsiblePanel>
