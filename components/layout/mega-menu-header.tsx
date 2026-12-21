@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import { LanguageToggle } from "@/components/i18n/language-toggle"
 
 import { LAND_TYPE_LIST } from "@/lib/land-types-content"
 
@@ -277,6 +278,7 @@ export default function MegaMenuHeader() {
 
           {/* Desktop Auth - Locked minimum width so it doesn't shift other elements when it loads */}
           <div className="hidden shrink-0 items-center justify-end gap-2 lg:flex">
+            <LanguageToggle />
             {mounted ? (
               currentUser ? (
                 <DropdownMenu>

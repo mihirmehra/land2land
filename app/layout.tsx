@@ -1,8 +1,10 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
-import { Geist, Geist_Mono, Manrope, Inter, Caveat } from "next/font/google"
+import { Geist, Geist_Mono, Manrope, Inter, Caveat, Noto_Sans_Devanagari } from "next/font/google"
 import Script from "next/script" // <-- Imported next/script
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
+import { LanguageProvider } from "@/components/i18n/language-provider"
+import { LANGUAGE_COOKIE, isLanguage } from "@/lib/i18n/shared"
 import "./globals.css"
 import FrontendLayout from "@/components/layout/frontend-layout"
 import { Toaster } from "@/components/ui/sonner"
@@ -35,6 +37,12 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
+})
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari", "latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-devanagari",
 })
 const caveat = Caveat({
   subsets: ["latin"],
@@ -124,9 +132,11 @@ export default async function RootLayout({
 }>) {
   const userAgent = (await headers()).get("user-agent")
   const isMedianApp = isMedianUserAgent(userAgent)
+  const storedLang = (await cookies()).get(LANGUAGE_COOKIE)?.value
+  const lang = isLanguage(storedLang) ? storedLang : "en"
 
   return (
-    <html lang="en" className={isMedianApp ? "bg-white median-app" : "bg-white"} suppressHydrationWarning>
+    <html lang={lang} className={isMedianApp ? "bg-white median-app" : "bg-white"} suppressHydrationWarning>
       <head>
         <script
           suppressHydrationWarning
@@ -237,7 +247,7 @@ export default async function RootLayout({
         <CustomHeadTags />
       </head>
       <body
-        className={`${geist.className} ${manrope.variable} ${inter.variable} ${caveat.variable} antialiased`}
+        className={`${geist.className} ${manrope.variable} ${inter.variable} ${devanagari.variable} ${caveat.variable} antialiased`}
         suppressHydrationWarning
       >
         
@@ -279,10 +289,12 @@ export default async function RootLayout({
           }}
         />
         <HeadTagsInjector />
-        <FrontendLayout isMedianApp={isMedianApp}>
-          {children}
-        </FrontendLayout>
-        <Toaster />
+        <LanguageProvider initialLang={lang}>
+          <FrontendLayout isMedianApp={isMedianApp}>
+            {children}
+          </FrontendLayout>
+          <Toaster />
+        </LanguageProvider>
       </body>
     </html>
   )

@@ -50,7 +50,7 @@ export default function WhyChooseUs() {
             WHY LAND2LAND
 
           </span>
-          <h2 className="text-white mb-4 text-3xl md:text-4xl font-bold text-balance">
+          <h2 className="!text-white mb-4 text-3xl md:text-4xl font-bold text-balance">
             Built to Eliminate Risk in Land Buying &amp; Selling
           </h2>
           <p className="text-white/65 text-base max-w-2xl mx-auto leading-relaxed">

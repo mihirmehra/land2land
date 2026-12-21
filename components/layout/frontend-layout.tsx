@@ -12,6 +12,7 @@ import ConnectivityRecoveryController from "@/components/mobile/connectivity-rec
 import AndroidAppDownloadPrompt from "@/components/mobile/android-app-download-prompt"
 import PullToRefresh from "@/components/mobile/pull-to-refresh"
 import PageTransition from "./page-transition"
+import { LanguageFloatingButton } from "@/components/i18n/language-toggle"
 
 // Lazy load non-critical below-fold components
 const Footer = lazy(() => import("./footer"))
@@ -38,6 +39,7 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
         {pathname !== "/offline" && <ConnectivityRecoveryController />}
         <PullToRefresh />
         {children}
+        <LanguageFloatingButton className="bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] lg:bottom-5 lg:left-auto lg:right-5" />
       </>
     )
   }
@@ -59,6 +61,7 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
           <Footer />
         </Suspense>
       )}
+      <LanguageFloatingButton className="bottom-[calc(env(safe-area-inset-bottom,0px)+96px)] lg:hidden" />
       <Suspense fallback={null}>
         <BottomNav />
       </Suspense>
