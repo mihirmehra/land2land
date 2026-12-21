@@ -21,23 +21,17 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const loadStats = async () => {
       try {
-        const [propsRes, usersRes, leadsRes] = await Promise.all([
-          fetch("/api/properties?limit=1"), 
-          fetch("/api/admin/users"),
-          fetch("/api/admin/leads?limit=1"),
-        ])
-
-        const propsData = await propsRes.json()
-        const usersData = await usersRes.json()
-        const leadsData = await leadsRes.json()
+        const res = await fetch("/api/admin/dashboard-stats", { cache: "no-store", credentials: "include" })
+        if (!res.ok) throw new Error(`Dashboard stats failed with ${res.status}`)
+        const data = await res.json()
 
         setStats({
-          properties: propsData.pagination?.total || 0,
-          users: Array.isArray(usersData) ? usersData.length : 0,
+          properties: data.properties || 0,
+          users: data.users || 0,
           reviews: 0,
           tickets: 0,
-          leads: leadsData.stats?.total || 0,
-          newLeads: leadsData.stats?.new || 0,
+          leads: data.leads || 0,
+          newLeads: data.newLeads || 0,
         })
       } catch (error) {
         console.error("[v0] Error loading stats:", error)

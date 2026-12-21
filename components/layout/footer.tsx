@@ -272,7 +272,7 @@ export default function Footer() {
                 <div className="mb-5 flex items-start justify-between gap-4">
                   <div>
                     <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-green-200">Land2Land advisory</p>
-                    <h2 className="text-xl font-bold text-white">Get Instant Callback</h2>
+                    <h2 className="text-xl font-bold !text-white">Get Instant Callback</h2>
                     <p className="mt-1 text-sm leading-relaxed text-green-100">Talk with a land expert. We&apos;ll call within 30 minutes.</p>
                   </div>
                   <button type="button" aria-label="Close callback form" onClick={() => { setCallbackOpen(false); window.sessionStorage.setItem("land2land-callback-popup-dismissed", "1") }} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><X size={18} /></button>

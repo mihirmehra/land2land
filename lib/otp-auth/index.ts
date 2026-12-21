@@ -20,7 +20,7 @@ export { OtpError, otpErrorResponse, OtpProviderError }
 export { newCorrelationId }
 export type { OtpDeliveryState }
 
-export type OtpPurpose = "login" | "register"
+export type OtpPurpose = "login" | "register" | "profile"
 
 export const OTP_TTL_MS = 5 * 60 * 1000
 export const RESEND_COOLDOWN_MS = 45 * 1000

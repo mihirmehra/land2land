@@ -7,6 +7,8 @@ import { useState, useEffect } from "react"
 import { Mail, Phone, Save } from "lucide-react"
 import ProfileImageUpload from "@/components/account/profile-image-upload"
 import DeleteAccountSection from "@/components/account/delete-account-section"
+import { ProfilePhoneField } from "@/components/account/profile-phone-field"
+
 
 export default function AssociateProfilePage() {
   const [user, setUser] = useState<any>(null)
@@ -47,10 +49,7 @@ export default function AssociateProfilePage() {
       const res = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          phone_number: formData.phone_number,
-          profile_picture: profilePicture,
-        }),
+        body: JSON.stringify({ profile_picture: profilePicture }),
       })
       if (res.ok) {
         alert("Profile updated successfully")
@@ -120,11 +119,13 @@ export default function AssociateProfilePage() {
               <Phone className="h-4 w-4 text-muted-foreground" />
               Phone Number
             </label>
-            <Input
-              type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
-              placeholder="+91 98765 43210"
-              value={formData.phone_number}
-              onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+            <ProfilePhoneField
+              currentPhone={formData.phone_number}
+              verified={Boolean(user?.phone_verified)}
+              onChanged={(phone) => {
+                setFormData((prev) => ({ ...prev, phone_number: phone }))
+                setUser((prev: any) => ({ ...prev, phone_number: phone, phone_verified: true }))
+              }}
             />
           </div>
 

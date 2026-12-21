@@ -7,7 +7,7 @@ import { useState, useEffect } from "react"
 import { Mail, User, Save, Loader2, CheckCircle, AlertCircle } from "lucide-react"
 import ProfileImageUpload from "@/components/account/profile-image-upload"
 import DeleteAccountSection from "@/components/account/delete-account-section"
-import { PhoneVerification } from "@/components/property/phone-verification"
+import { ProfilePhoneField } from "@/components/account/profile-phone-field"
 import { notify } from "@/lib/notify"
 import { WelcomeBenefitDialog } from "@/components/associate/welcome-benefit-dialog"
 
@@ -23,7 +23,6 @@ export default function AssociateProfilePage() {
   const [displayName, setDisplayName] = useState("")
   const [phoneNumber, setPhoneNumber] = useState("")
   const [profilePicture, setProfilePicture] = useState<string | null>(null)
-  const [verificationToken, setVerificationToken] = useState("")
 
   useEffect(() => {
     const loadUser = async () => {
@@ -56,9 +55,7 @@ export default function AssociateProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           display_name: displayName,
-          phone_number: phoneNumber,
           profile_picture: profilePicture,
-          verification_token: verificationToken || undefined,
         }),
       })
       const data = await res.json()
@@ -69,7 +66,6 @@ export default function AssociateProfilePage() {
         setUser((prev: any) => ({
           ...prev,
           display_name: displayName,
-          phone_number: phoneNumber,
           profile_picture: profilePicture,
         }))
         if (data.welcome_credits_awarded) {
@@ -161,12 +157,14 @@ export default function AssociateProfilePage() {
 
           {/* Phone Number */}
           <div className="space-y-1.5">
-            <PhoneVerification
-              phone={phoneNumber}
-              onPhoneChange={(value) => { setPhoneNumber(value); setVerificationToken("") }}
-              onVerified={setVerificationToken}
-              onUnverified={() => setVerificationToken("")}
-              required={false}
+            <label className="text-sm font-medium text-foreground">Phone Number</label>
+            <ProfilePhoneField
+              currentPhone={phoneNumber}
+              verified={Boolean(user?.phone_verified)}
+              onChanged={(phone) => {
+                setPhoneNumber(phone)
+                setUser((prev: any) => ({ ...prev, phone_number: phone, phone_verified: true }))
+              }}
             />
             <p className="text-xs text-muted-foreground">Buyers may use this to contact you directly.</p>
           </div>

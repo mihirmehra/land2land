@@ -23,33 +23,11 @@ export default function AssociateDashboardPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [userRes, propsRes, leadsRes, rewardsRes, reviewsRes] = await Promise.all([
-          fetch("/api/auth/me", { cache: "no-store", credentials: "include" }),
-          fetch("/api/associate/properties"),
-          fetch("/api/associate/leads?limit=1"),
-          fetch("/api/associate/rewards", { cache: "no-store" }),
-          fetch("/api/associate/reviews", { cache: "no-store" }),
-        ])
-        
-        const userData = await userRes.json()
-        setUser(userData)
-
-        const [propsData, leadsData, rewardsData, reviewsData] = await Promise.all([propsRes.json(), leadsRes.json(), rewardsRes.json(), reviewsRes.json()])
-        const reviews = Array.isArray(reviewsData) ? reviewsData : []
-        const averageRating = reviews.length ? reviews.reduce((sum: number, review: any) => sum + Number(review.overall_rating || review.rating || 0), 0) / reviews.length : 0
-
-        setStats({
-          active: Array.isArray(propsData) ? propsData.filter((p: any) => p.status === "active").length : 0,
-          sold: Array.isArray(propsData) ? propsData.filter((p: any) => p.status === "sold").length : 0,
-          reviews: reviews.length,
-          rating: Number(averageRating.toFixed(1)),
-          totalLeads: leadsData.stats?.total || 0,
-          newLeads: leadsData.stats?.new || 0,
-          points: Number(rewardsData.account?.available_points || 0),
-          pointsThisMonth: Number(rewardsData.points_earned_this_month || 0),
-          pendingTasks: Array.isArray(rewardsData.submissions) ? rewardsData.submissions.filter((submission: any) => submission.status === "pending").length : 0,
-          availableTasks: Array.isArray(rewardsData.tasks) ? rewardsData.tasks.length : 0,
-        })
+        const res = await fetch("/api/associate/dashboard-stats", { cache: "no-store", credentials: "include" })
+        if (!res.ok) throw new Error(`Dashboard stats failed with ${res.status}`)
+        const { username, ...nextStats } = await res.json()
+        setUser({ username })
+        setStats(nextStats)
       } catch (error) {
         console.error("Error loading associate data:", error)
       } finally {

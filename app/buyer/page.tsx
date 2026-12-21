@@ -1,33 +1,14 @@
-"use client"
-
-import { useEffect, useState } from "react"
 import { Heart, FileText, MessageSquare, Calendar } from "lucide-react"
+import { getCurrentUser } from "@/lib/auth"
 
-export default function BuyerDashboard() {
-  const [user, setUser] = useState<any>(null)
-  const [stats, setStats] = useState({
+export default async function BuyerDashboard() {
+  const user = await getCurrentUser()
+  const stats = {
     savedProperties: 0,
     activeInquiries: 0,
     messages: 0,
     scheduledTours: 0,
-  })
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const res = await fetch("/api/auth/me", { cache: "no-store", credentials: "include" })
-        const userData = await res.json()
-        setUser(userData.user)
-      } catch (error) {
-        console.error("Error loading user:", error)
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadData()
-  }, [])
+  }
 
   const StatCard = ({ icon: Icon, label, value }: any) => (
     <div className="p-4 border border-border rounded-lg bg-card hover:shadow-md transition-shadow">

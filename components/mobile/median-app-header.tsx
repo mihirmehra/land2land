@@ -12,6 +12,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react"
+import { LanguageIconButton, LanguageToggle } from "@/components/i18n/language-toggle"
 import MedianNotificationCenter from "@/components/mobile/median-notification-center"
 import { ProfileTrigger } from "@/components/ui/profile-trigger"
 import {
@@ -151,6 +152,8 @@ export default function MedianAppHeader() {
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <LanguageIconButton className="sm:hidden" />
+            <LanguageToggle className="hidden sm:inline-flex" />
             <MedianNotificationCenter />
 
             <DropdownMenu>

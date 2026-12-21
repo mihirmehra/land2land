@@ -28,7 +28,7 @@ export default function CTA() {
           <div className="h-px w-12 bg-[var(--land-ochre)]/60" />
         </div>
 
-        <h2 className="text-white text-balance text-3xl md:text-4xl font-bold">
+        <h2 className="!text-white text-balance text-3xl md:text-4xl font-bold">
           Discover India's Best Land Investment Opportunities
         </h2>
         <p className="text-white/80 text-lg md:text-xl leading-relaxed max-w-2xl mx-auto">

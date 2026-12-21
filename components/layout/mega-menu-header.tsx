@@ -28,6 +28,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
+import { LanguageToggle } from "@/components/i18n/language-toggle"
 
 import { LAND_TYPE_LIST } from "@/lib/land-types-content"
 
@@ -268,15 +269,11 @@ export default function MegaMenuHeader() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-
-            <NavLink href="/investments" active={isActive("/investments")} className="hidden xl:flex">
-              <TrendingUp className={navIconClass} aria-hidden="true" />
-              Investments
-            </NavLink>
           </div>
 
           {/* Desktop Auth - Locked minimum width so it doesn't shift other elements when it loads */}
           <div className="hidden shrink-0 items-center justify-end gap-2 lg:flex">
+            <LanguageToggle />
             {mounted ? (
               currentUser ? (
                 <DropdownMenu>
@@ -422,13 +419,6 @@ export default function MegaMenuHeader() {
                 {type.name}
               </Link>
             ))}
-
-            <Link
-              href="/investments"
-              className="px-3 py-2.5 text-sm font-semibold text-ink hover:text-forest hover:bg-mint rounded-lg transition-colors"
-            >
-              Investments
-            </Link>
 
             <div className="border-t border-line my-2" />
             {mounted && (

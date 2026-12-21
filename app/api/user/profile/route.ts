@@ -1,7 +1,6 @@
 import { getDatabase } from "@/lib/mongodb"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
-import { verifyVerificationToken } from "@/lib/otp"
 import { creditAutomaticRewardsForEvent, seedAutomaticRewardTasks } from "@/lib/automatic-rewards"
 import { grantAssociateWelcomeBenefit } from "@/lib/agent-subscriptions"
 import { type NextRequest, NextResponse } from "next/server"
@@ -29,21 +28,12 @@ export async function PUT(req: NextRequest) {
       updates.display_name = trimmed
     }
 
+    // A phone number can only be changed through /api/user/phone, which requires an OTP.
     if (typeof body.phone_number === "string") {
       const cleaned = body.phone_number.replace(/\D/g, "")
-      if (cleaned.length > 0 && !/^[6-9]\d{9}$/.test(cleaned)) {
-        return NextResponse.json({ error: "Invalid phone number. Must be a 10-digit Indian mobile number." }, { status: 400 })
-      }
-      const normalizedPhone = cleaned || body.phone_number.trim()
-      updates.phone_number = normalizedPhone
-      if (typeof body.verification_token === "string" && verifyVerificationToken(body.verification_token, normalizedPhone)) {
-        updates.phone_verified = true
-        updates.verified_phone = normalizedPhone
-        updates.phone_verified_at = new Date()
-      } else if (normalizedPhone !== user.phone_number) {
-        updates.phone_verified = false
-        updates.verified_phone = null
-        updates.phone_verified_at = null
+      const currentPhone = String(user.phone_number || "").replace(/\D/g, "").slice(-10)
+      if (cleaned && cleaned.slice(-10) !== currentPhone) {
+        return NextResponse.json({ error: "Verify the new phone number with an OTP before saving it." }, { status: 400 })
       }
     }
 
