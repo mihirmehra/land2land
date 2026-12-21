@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Save, User, Phone, CheckCircle, AlertCircle, Loader2 } from "lucide-react"
 import ProfileImageUpload from "@/components/account/profile-image-upload"
 import DeleteAccountSection from "@/components/account/delete-account-section"
+import { ProfilePhoneField } from "@/components/account/profile-phone-field"
 
 type FeedbackState = { type: "success" | "error"; message: string } | null
 
@@ -51,14 +52,13 @@ export default function BuyerProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           display_name: displayName,
-          phone_number: phoneNumber,
           profile_picture: profilePicture,
         }),
       })
       const data = await res.json()
       if (res.ok) {
         setFeedback({ type: "success", message: "Profile updated successfully." })
-        setUser((prev: any) => ({ ...prev, display_name: displayName, phone_number: phoneNumber, profile_picture: profilePicture }))
+        setUser((prev: any) => ({ ...prev, display_name: displayName, profile_picture: profilePicture }))
       } else {
         setFeedback({ type: "error", message: data.error || "Failed to update profile." })
       }
@@ -135,15 +135,15 @@ export default function BuyerProfilePage() {
               <Phone className="h-4 w-4 text-muted-foreground" />
               Phone Number
             </label>
-            <Input
-              type="tel"
-              placeholder="10-digit mobile number"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              pattern="[6-9][0-9]{9}"
-              title="Please enter a valid 10-digit Indian mobile number"
+            <ProfilePhoneField
+              currentPhone={phoneNumber}
+              verified={Boolean(user?.phone_verified)}
+              onChanged={(phone) => {
+                setPhoneNumber(phone)
+                setUser((prev: any) => ({ ...prev, phone_number: phone, phone_verified: true }))
+              }}
             />
-            <p className="text-xs text-muted-foreground">Used for enquiry callbacks and account verification.</p>
+            <p className="text-xs text-muted-foreground">Changing your number requires an OTP sent to the new number.</p>
           </div>
 
           {/* Read-only fields */}

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Save } from "lucide-react"
 import ProfileImageUpload from "@/components/account/profile-image-upload"
 import DeleteAccountSection from "@/components/account/delete-account-section"
+import { ProfilePhoneField } from "@/components/account/profile-phone-field"
 
 export default function BuilderProfilePage() {
   const [user, setUser] = useState<any>(null)
@@ -43,7 +44,7 @@ export default function BuilderProfilePage() {
       const res = await fetch("/api/user/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone_number: phoneNumber, profile_picture: profilePicture }),
+        body: JSON.stringify({ profile_picture: profilePicture }),
       })
       alert(res.ok ? "Profile updated successfully" : "Failed to update profile")
     } catch (error) {
@@ -79,12 +80,13 @@ export default function BuilderProfilePage() {
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">Phone Number</label>
-          <Input
-            type="tel" inputMode="tel" pattern="(\+?91[ -]?|0)?[6-9][0-9]{4}[ -]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number"
-            placeholder="+91 98765 43210"
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-            className="text-xs"
+          <ProfilePhoneField
+            currentPhone={phoneNumber}
+            verified={Boolean(user?.phone_verified)}
+            onChanged={(phone) => {
+              setPhoneNumber(phone)
+              setUser((prev: any) => ({ ...prev, phone_number: phone, phone_verified: true }))
+            }}
           />
         </div>
 

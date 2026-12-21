@@ -1,9 +1,9 @@
+import { cache } from "react"
 import { cookies } from "next/headers"
-import { MongoClient, ObjectId } from "mongodb"
+import { ObjectId } from "mongodb"
 import bcrypt from "bcryptjs"
+import { getDatabase } from "@/lib/mongodb"
 import { verifySessionToken } from "@/lib/session-token"
-
-const mongoUrl = process.env.MONGODB_URI || ""
 
 export interface User {
   _id: ObjectId
@@ -17,7 +17,7 @@ export interface User {
   last_login?: Date
 }
 
-export async function getCurrentUser(): Promise<User | null> {
+async function loadCurrentUser(): Promise<User | null> {
   try {
     const cookieStore = await cookies()
     const token = cookieStore.get("auth_token")?.value
@@ -27,24 +27,16 @@ export async function getCurrentUser(): Promise<User | null> {
     const decoded = verifySessionToken(token)
     if (!decoded || !ObjectId.isValid(decoded.userId)) return null
 
-    const client = new MongoClient(mongoUrl)
-    try {
-      await client.connect()
-      const db = client.db("land2land")
-      const collection = db.collection("users")
-
-      const user = await collection.findOne({
-        _id: new ObjectId(decoded.userId),
-      })
-
-      return user as User | null
-    } finally {
-      await client.close()
-    }
+    const db = await getDatabase()
+    const user = await db.collection("users").findOne({ _id: new ObjectId(decoded.userId) })
+    return user as User | null
   } catch {
     return null
   }
 }
+
+// Deduplicates the lookup when a layout and its page both ask for the user in one render.
+export const getCurrentUser = cache(loadCurrentUser)
 
 export async function requireAuth() {
   const user = await getCurrentUser()

@@ -6,6 +6,7 @@ export type OtpErrorCode =
   | "OTP_INVALID_PHONE"
   | "OTP_UNSUPPORTED_COUNTRY"
   | "OTP_ALREADY_REGISTERED"
+  | "OTP_PHONE_IN_USE"
   | "OTP_COOLDOWN"
   | "OTP_RATE_LIMITED"
   | "OTP_INVALID_FORMAT"
@@ -29,6 +30,7 @@ export const OTP_MESSAGES: Record<OtpErrorCode, string> = {
   OTP_INVALID_PHONE: "Enter a valid mobile number.",
   OTP_UNSUPPORTED_COUNTRY: "OTP is currently available for Indian (+91) mobile numbers only.",
   OTP_ALREADY_REGISTERED: "This mobile number is already registered. Please log in instead.",
+  OTP_PHONE_IN_USE: "This mobile number is already linked to another account.",
   OTP_COOLDOWN: "Please wait before requesting another code.",
   OTP_RATE_LIMITED: "Too many requests. Please try again later.",
   OTP_INVALID_FORMAT: "Enter the 6-digit OTP.",

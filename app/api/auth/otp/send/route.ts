@@ -1,3 +1,4 @@
+import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { normalizePhoneE164 } from "@/lib/phone"
 import {
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw otpError("OTP_INVALID_REQUEST", 400)
 
     const purpose = body.purpose as OtpPurpose
-    if (purpose !== "login" && purpose !== "register") throw otpError("OTP_INVALID_REQUEST", 400)
+    if (purpose !== "login" && purpose !== "register" && purpose !== "profile") throw otpError("OTP_INVALID_REQUEST", 400)
 
     const phoneE164 = normalizePhoneE164(body.phone)
     if (!phoneE164) throw otpError("OTP_INVALID_PHONE", 400)
@@ -30,10 +31,18 @@ export async function POST(request: Request) {
 
     if (purpose === "register" && matches.length > 0) throw otpError("OTP_ALREADY_REGISTERED", 409)
 
+    if (purpose === "profile") {
+      const currentUser = await getCurrentUser()
+      if (!currentUser) throw otpError("OTP_INVALID_REQUEST", 401)
+      if (matches.some((match) => String(match._id) !== String(currentUser._id))) {
+        throw otpError("OTP_PHONE_IN_USE", 409)
+      }
+    }
+
     // Login always answers the same way. Unknown, ambiguous and ineligible (admin)
     // numbers get an undeliverable challenge, so the response never reveals
     // whether an account exists or what kind it is.
-    const deliver = purpose === "register" || (matches.length === 1 && isOtpLoginEligible(matches[0]))
+    const deliver = purpose !== "login" || (matches.length === 1 && isOtpLoginEligible(matches[0]))
     const resendChallengeId = typeof body.resend_challenge_id === "string" ? body.resend_challenge_id : null
     const result = resendChallengeId
       ? await resendClientDrivenChallenge({
