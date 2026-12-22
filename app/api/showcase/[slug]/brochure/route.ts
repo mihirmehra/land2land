@@ -54,7 +54,7 @@ async function fetchSafeImage(value: unknown): Promise<Buffer | null> {
 const humanize = (value: unknown) => String(value ?? "").replaceAll("_", " ")
 const rupees = (value: unknown) => `₹${Number(value).toLocaleString("en-IN")}`
 
-export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const db = await getDatabase()
   const data = await getPublicShowcase(db, slug)
@@ -233,7 +233,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 
   const pdf = await completed
   const filename = String(listing.property_name || "land2land-showcase").replace(/[^a-z0-9-]/gi, "-").slice(0, 80)
+  const disposition = new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment"
   return new NextResponse(new Uint8Array(pdf), {
-    headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}.pdf"`, "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/pdf", "Content-Disposition": `${disposition}; filename="${filename}.pdf"`, "Cache-Control": "no-store" },
   })
 }

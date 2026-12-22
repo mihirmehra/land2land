@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     const recordsPipeline = [...pipeline, { $sort: { created_at: sort, _id: sort } }, { $skip: (page - 1) * limit }, { $limit: limit }, { $project: {
       slug: 1, status: 1, created_at: 1, updated_at: 1, submitted_at: 1, reviewed_at: 1, published_at: 1, suspended_at: 1, archived_at: 1,
       agent_id: 1, listing_id: 1, subscription_id: 1, associate_feedback: 1, review_history: 1, admin_notes: 1, credit_reserved: 1,
-      title_override: 1, description_override: 1, "owner.username": 1, "owner.display_name": 1, "owner.name": 1, "owner.email": 1, "owner.phone_number": 1,
+      title_override: 1, description_override: 1, enquiry_count: 1, last_enquiry_at: 1, "owner.username": 1, "owner.display_name": 1, "owner.name": 1, "owner.email": 1, "owner.phone_number": 1,
       "listing.property_name": 1, "listing.main_thumbnail": 1, "listing.review_status": 1, "listing.status": 1, "listing.is_published": 1, "listing.published": 1,
       "subscription.plan_name": 1, "subscription.plan_code": 1, "subscription.showcase_credits_granted": 1, "subscription.showcase_credits_used": 1, "subscription.showcase_credits_reserved": 1,
     } }]
@@ -67,7 +67,28 @@ export async function GET(request: Request) {
         { $project: { agent_id: "$_id", subscription_id: "$subscription._id", plan_name: "$subscription.plan_name", granted: "$subscription.showcase_credits_granted", used: "$subscription.showcase_credits_used", reserved: "$subscription.showcase_credits_reserved", owner_name: { $ifNull: ["$owner.display_name", "$owner.username"] }, email: "$owner.email" } },
       ]).toArray(),
     ])
+    const pageIds = showcases.map((row: any) => row._id as ObjectId)
+    const [sourceRows, creditRows] = pageIds.length ? await Promise.all([
+      db.collection("enquiries").aggregate([
+        { $match: { showcase_id: { $in: pageIds.map(String) } } },
+        { $group: { _id: { showcase: "$showcase_id", source: "$enquiry_source" }, count: { $sum: 1 } } },
+      ]).toArray(),
+      db.collection("showcase_credit_transactions").find({ showcase_id: { $in: pageIds }, source: { $in: ["showcase_creation", "showcase_approval", "showcase_rejection"] } }).sort({ created_at: 1 }).toArray(),
+    ]) : [[], []]
+    const sourcesByShowcase = new Map<string, Record<string, number>>()
+    for (const row of sourceRows as any[]) {
+      const key = String(row._id.showcase)
+      sourcesByShowcase.set(key, { ...(sourcesByShowcase.get(key) || {}), [String(row._id.source || "unknown")]: Number(row.count) })
+    }
+    const creditsByShowcase = new Map<string, Array<{ id: string; type: string; source: string; amount: number; at: string }>>()
+    for (const row of creditRows as any[]) {
+      const key = String(row.showcase_id)
+      creditsByShowcase.set(key, [...(creditsByShowcase.get(key) || []), { id: String(row.idempotency_key || row._id), type: String(row.type), source: String(row.source), amount: transactionCredits(row), at: row.created_at ? new Date(row.created_at).toISOString() : "" }])
+    }
     const normalize = (row: any) => ({ ...row, _id: String(row._id), agent_id: String(row.agent_id || ""), listing_id: String(row.listing_id || ""), subscription_id: String(row.subscription_id || ""),
+      enquiry_count: Number(row.enquiry_count || 0),
+      enquiry_sources: sourcesByShowcase.get(String(row._id)) || {},
+      credit_refs: creditsByShowcase.get(String(row._id)) || [],
       owner: row.owner ? { ...row.owner, phone_number: row.owner.phone_number || "" } : null,
       listing: row.listing ? { ...row.listing } : null,
       plan_name: row.subscription?.plan_name || row.subscription?.plan_code || "Unknown",
