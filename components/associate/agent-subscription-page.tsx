@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress"
 import AgentInvoiceList from "@/components/associate/agent-invoice-list"
 import { notify } from "@/lib/notify"
+import { formatListingAllowance, formatPlanValidity, formatShowcaseAllowance, planShowcaseCredits } from "@/lib/subscription-plan-catalog"
 import HelpLink from "@/components/help/help-link"
 
 const PAYMENT_START_FAILED = {
@@ -27,9 +28,9 @@ class CheckoutFailure extends Error {
 interface AgentSubscriptionData {
   agent: { username: string; account_status: string }
   stats: { total_submissions: number; published: number; pending: number; rejected: number; sold: number }
-  subscription: { plan_code: string; plan_name: string; status: string; starts_at: string; expires_at?: string | null; plan_quota: number; plan_used: number; showcase_credits_granted?: number; showcase_credits_used?: number; showcase_enabled?: boolean } | null
+  subscription: { plan_code: string; plan_name: string; status: string; starts_at: string; expires_at?: string | null; plan_quota: number; plan_used: number; showcase_credits_granted?: number; showcase_credits_used?: number; showcase_unlimited?: boolean; showcase_enabled?: boolean } | null
   quota: { plan_quota: number; plan_used: number; plan_remaining: number; special_credits_granted: number; special_credits_remaining: number; special_credits_expired: number; special_credits_used: number; total_allowance: number; total_used: number; total_remaining: number }
-  plans: Array<{ _id: string; plan_code: string; name: string; description: string; billing_cycle: string | null; price_amount: number | null; currency: string; duration_days: number | null; publishing_limit: number | null; showcase_credits?: number; showcase_enabled?: boolean; benefits: string[]; featured: boolean; purchase_enabled: boolean }>
+  plans: Array<{ _id: string; plan_code: string; name: string; description: string; billing_cycle: string | null; price_amount: number | null; currency: string; duration_days: number | null; publishing_limit: number | null; unlimited_listings?: boolean; showcase_credits?: number; showcase_credit_unit?: string; showcase_unlimited?: boolean; showcase_enabled?: boolean; benefits: string[]; featured: boolean; purchase_enabled: boolean }>
   subscription_history: Array<Record<string, any>>
   quota_history: Array<Record<string, any>>
   payment_history: Array<Record<string, any>>
@@ -52,7 +53,8 @@ function formatPrice(amount: number | null, currency = "INR", cycle?: string | n
   if (cycle === "free") return "Free"
   if (amount == null) return "Price set by admin"
   const price = new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount)
-  return cycle === "monthly" || cycle === "yearly" ? `${price} / ${cycle === "monthly" ? "month" : "year"}` : price
+  const suffix: Record<string, string> = { monthly: "month", quarterly: "3 months", half_yearly: "6 months", yearly: "year" }
+  return cycle && suffix[cycle] ? `${price} / ${suffix[cycle]}` : price
 }
 
 type RazorpayCheckoutResponse = {
@@ -259,7 +261,7 @@ export default function AgentSubscriptionPage() {
             <Metric icon={<FileText className="size-4" aria-hidden="true" />} label="Plan allowance" value={data.quota.plan_quota} detail={`${data.quota.plan_used} used · ${data.quota.plan_remaining} left`} />
             <Metric icon={<Wallet className="size-4" aria-hidden="true" />} label="Special credits" value={data.quota.special_credits_remaining} detail={`${data.quota.special_credits_granted} granted · ${data.quota.special_credits_expired} expired`} />
             <Metric icon={<CircleDollarSign className="size-4" aria-hidden="true" />} label="Total available" value={data.quota.total_remaining} detail={`${data.quota.total_used} used of ${data.quota.total_allowance}`} />
-            <Metric icon={<Wallet className="size-4" aria-hidden="true" />} label="Showcase credits" value={Math.max(0, Number(subscription?.showcase_credits_granted || 0) - Number(subscription?.showcase_credits_used || 0))} detail={`${Number(subscription?.showcase_credits_used || 0)} used · ${subscription?.showcase_enabled ? "enabled" : "not enabled"}`} />
+            <Metric icon={<Wallet className="size-4" aria-hidden="true" />} label="Showcase credits" value={subscription?.showcase_unlimited ? "Unlimited" : Math.max(0, Number(subscription?.showcase_credits_granted || 0) - Number(subscription?.showcase_credits_used || 0))} detail={`${Number(subscription?.showcase_credits_used || 0)} used · ${subscription?.showcase_enabled ? "enabled" : "not enabled"}`} />
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground"><span>Publishing quota used</span><span>{usedPercent}%</span></div>
@@ -294,8 +296,9 @@ export default function AgentSubscriptionPage() {
                   </CardHeader>
                   <CardContent className="flex flex-col gap-3">
                     <p className="text-xl font-bold">{formatPrice(plan.price_amount, plan.currency, plan.billing_cycle)}</p>
-                    <p className="text-sm text-muted-foreground">Publishing allowance: {plan.publishing_limit ?? (plan.plan_code === "free" ? "Set per agent" : "Not configured")}</p>
-                    <p className="text-sm text-muted-foreground">Digital Property Showcases: {plan.showcase_enabled ? Number(plan.showcase_credits || 0) : 0} credits</p>
+                    <p className="text-sm text-muted-foreground">Validity: {formatPlanValidity(plan)}</p>
+                    <p className="text-sm text-muted-foreground">Property listings: {formatListingAllowance(plan)}</p>
+                    <p className="text-sm text-muted-foreground">Digital Property Showcases: {formatShowcaseAllowance(plan)}</p>
                     <ul className="flex flex-col gap-1 text-sm text-muted-foreground">{plan.benefits?.length ? plan.benefits.map((benefit) => <li key={benefit}>• {benefit}</li>) : <li>Plan details available from the administrator.</li>}</ul>
                     <Button
                       type="button"
@@ -339,7 +342,7 @@ export default function AgentSubscriptionPage() {
   )
 }
 
-function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: number; detail: string }) {
+function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: number | string; detail: string }) {
   return <div className="rounded-xl border border-border bg-background p-4"><div className="flex items-center gap-2 text-xs text-muted-foreground">{icon}{label}</div><p className="mt-2 text-2xl font-bold">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p></div>
 }
 

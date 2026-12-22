@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic"
 export const revalidate = 0
 
 const statuses = new Set(["pending", "paid", "failed", "refunded"])
-const planCodes = new Set(["starter", "growth", "pro", "business", "premium", "enterprise"])
+const planCodes = new Set(["basic", "standard", "professional", "business", "premium", "enterprise", "starter", "growth", "pro"])
 
 export async function GET(request: NextRequest) {
   const admin = await getCurrentUser()

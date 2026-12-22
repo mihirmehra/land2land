@@ -42,11 +42,11 @@ export async function GET() {
       db.collection<any>("digital_showcases").find({ agent_id: agentId }).sort({ created_at: -1 }).limit(100).toArray(),
       getShowcaseSettings(db),
     ])
-    const { granted, used, reserved, available } = showcaseBalance(subscription)
+    const { granted, used, reserved, available, unlimited } = showcaseBalance(subscription)
     const now = Date.now()
     const validSubscription = subscription?.status === "active" && (!subscription.starts_at || new Date(subscription.starts_at).getTime() <= now) && (!subscription.expires_at || new Date(subscription.expires_at).getTime() > now)
     return NextResponse.json({
-      credits: { granted, used, reserved, available: validSubscription ? available : 0, enabled: validSubscription && subscription?.showcase_enabled === true && settings.enabled },
+      credits: { granted, used, reserved, unlimited: validSubscription && unlimited, available: validSubscription ? available : 0, enabled: validSubscription && subscription?.showcase_enabled === true && settings.enabled },
       settings: { creditCost: settings.creditCost, enabled: settings.enabled, requireApproval: settings.requireApproval, allowEditPublished: settings.allowEditPublished, eligibleStatuses: settings.eligibleStatuses },
       showcases: records.map(serialize),
     })
@@ -104,8 +104,8 @@ export async function POST(request: Request) {
         if (!subscription) throw new Error("SHOWCASE_ENTITLEMENT_REQUIRED")
         if (!settings.enabled) throw new Error("SHOWCASE_DISABLED")
         const cost = settings.creditCost
-        const { granted, used, reserved, available } = showcaseBalance(subscription)
-        if (available < cost) throw new Error("NO_SHOWCASE_CREDITS")
+        const { granted, used, reserved, available, unlimited } = showcaseBalance(subscription)
+        if (!unlimited && available < cost) throw new Error("NO_SHOWCASE_CREDITS")
         if (!settings.permittedTemplates.includes("premium")) throw new Error("SHOWCASE_TEMPLATE_UNAVAILABLE")
 
         const immediate = !settings.requireApproval
@@ -118,16 +118,16 @@ export async function POST(request: Request) {
           created_at: now, updated_at: now, submitted_at: now,
         }, { session })
         const reserve = await db.collection(SUBSCRIPTION_COLLECTIONS.subscriptions).updateOne({
-          _id: subscription._id, showcase_enabled: true, showcase_credits_granted: { $gte: used + reserved + cost },
+          _id: subscription._id, showcase_enabled: true, ...(unlimited ? {} : { showcase_credits_granted: { $gte: used + reserved + cost } }),
         }, { $inc: immediate ? { showcase_credits_used: cost } : { showcase_credits_reserved: cost }, $set: { updated_at: now } }, { session })
         if (!reserve.modifiedCount) throw new Error("NO_SHOWCASE_CREDITS")
         await db.collection("showcase_credit_transactions").insertOne({
           agent_id: agentId, subscription_id: subscription._id, showcase_id: inserted.insertedId, listing_id: listingId,
           source: "showcase_creation", type: immediate ? "consume" : "reserve", amount: cost, credit_scale: 1,
-          balance_after: Math.max(0, granted - used - reserved - cost),
+          balance_after: unlimited ? null : Math.max(0, granted - used - reserved - cost), unlimited,
           idempotency_key: `showcase-create:${listingId.toHexString()}`, created_at: now,
         }, { session })
-        return { slug, id: inserted.insertedId, cost, balance: Math.max(0, granted - used - reserved - cost), published: immediate }
+        return { slug, id: inserted.insertedId, cost, balance: unlimited ? undefined : Math.max(0, granted - used - reserved - cost), published: immediate }
       })
     } finally { await session.endSession() }
 

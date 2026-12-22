@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Checkout request must contain valid JSON." }, { status: 400 })
     }
     planCode = typeof body.planCode === "string" ? body.planCode.trim() : ""
-    if (!/^(starter|growth|pro|business|premium|enterprise|basic|standard)$/.test(planCode)) {
+    if (!/^(starter|growth|pro|business|premium|enterprise|basic|standard|professional)$/.test(planCode)) {
       logCheckout("request_validation_failed", { requestId, planCode: planCode || null, reason: "unsupported_plan_code" })
       return NextResponse.json({ error: "Choose a valid paid plan." }, { status: 400 })
     }

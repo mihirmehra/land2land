@@ -48,7 +48,8 @@ export function showcaseBalance(subscription: Record<string, any> | null | undef
   const granted = Number(subscription?.showcase_credits_granted || 0)
   const used = Number(subscription?.showcase_credits_used || 0)
   const reserved = Number(subscription?.showcase_credits_reserved || 0)
-  return { granted, used, reserved, available: Math.max(0, granted - used - reserved) }
+  const unlimited = subscription?.showcase_enabled === true && subscription?.showcase_unlimited === true
+  return { granted, used, reserved, unlimited, available: unlimited ? 0 : Math.max(0, granted - used - reserved) }
 }
 
 /** Transactions written before the credit scale existed were recorded in pages. */

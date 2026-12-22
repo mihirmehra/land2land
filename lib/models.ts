@@ -48,7 +48,7 @@ export interface User {
 }
 
 export type AgentAccountStatus = "active" | "inactive" | "suspended"
-export type SubscriptionPlanCode = "free" | "starter" | "growth" | "pro" | "business" | "premium" | "enterprise" | "basic" | "standard"
+export type SubscriptionPlanCode = "free" | "starter" | "growth" | "pro" | "business" | "premium" | "enterprise" | "basic" | "standard" | "professional"
 export type SubscriptionPlanStatus = "active" | "inactive"
 export type SubscriptionBillingCycle = "free" | "monthly" | "quarterly" | "half_yearly" | "yearly" | "custom"
 export type AgentSubscriptionStatus = "active" | "expired" | "superseded" | "cancelled"
@@ -68,7 +68,10 @@ export interface SubscriptionPlan {
   promotion_boost_count?: number
   promotion_duration_days?: number
   showcase_credits?: number
+  showcase_credit_unit?: "credits"
+  showcase_unlimited?: boolean
   showcase_enabled?: boolean
+  legacy?: boolean
   max_concurrent_promotions?: number | null
   terms?: string
   benefits: string[]
@@ -97,6 +100,7 @@ export interface AgentSubscription {
   showcase_credits_granted?: number
   showcase_credits_used?: number
   showcase_credits_reserved?: number
+  showcase_unlimited?: boolean
   showcase_enabled?: boolean
   refund_on_unpublish: boolean
   starts_at: Date | string

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { CATALOG_PLAN_CODES, SHOWCASE_COST_CREDITS, formatPlanValidity, planShowcaseCredits, planShowcasePages } from "@/lib/subscription-plan-catalog"
 
 interface Plan {
   _id: string
@@ -28,7 +29,10 @@ interface Plan {
   promotion_boost_count?: number
   promotion_duration_days?: number
   showcase_credits?: number
+  showcase_credit_unit?: string
+  showcase_unlimited?: boolean
   showcase_enabled?: boolean
+  legacy?: boolean
   max_concurrent_promotions?: number | null
   terms?: string
   benefits: string[]
@@ -41,7 +45,9 @@ interface Plan {
 
 interface PlanResponse { plans: Plan[] }
 
-const PLAN_CODES = ["free", "starter", "growth", "pro", "business", "premium", "enterprise"] as const
+const PLAN_CODES = CATALOG_PLAN_CODES
+
+const planLabel = (code: string) => code[0].toUpperCase() + code.slice(1)
 
 const fetcher = async (url: string) => {
   const response = await fetch(url, { cache: "no-store" })
@@ -51,8 +57,8 @@ const fetcher = async (url: string) => {
 }
 
 const blankForm = () => ({
-  plan_code: "starter",
-  name: "Starter",
+  plan_code: "basic",
+  name: "Basic",
   description: "",
   billing_cycle: "monthly",
   price_amount: "",
@@ -62,6 +68,7 @@ const blankForm = () => ({
   promotion_boost_count: "0",
   promotion_duration_days: "0",
   showcase_credits: "0",
+  showcase_unlimited: false,
   showcase_enabled: false,
   max_concurrent_promotions: "",
   terms: "",
@@ -81,13 +88,11 @@ function formatPrice(plan: Plan) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: plan.currency || "INR", maximumFractionDigits: 0 }).format(plan.price_amount)
 }
 
-function formatBillingCycle(cycle: Plan["billing_cycle"]) {
-  if (cycle === "monthly") return "1 month"
-  if (cycle === "quarterly") return "3 months"
-  if (cycle === "half_yearly") return "6 months"
-  if (cycle === "yearly") return "12 months"
-  if (cycle === "free") return "No expiry"
-  return "Custom duration"
+function formatShowcaseAllowance(plan: Plan) {
+  if (!plan.showcase_enabled) return "Disabled"
+  const pages = planShowcasePages(plan)
+  if (pages === "unlimited") return "Unlimited"
+  return `${planShowcaseCredits(plan)} credits (${pages})`
 }
 
 export default function SubscriptionPlanManagementPage() {
@@ -106,8 +111,8 @@ export default function SubscriptionPlanManagementPage() {
     setForm({
       ...blankForm(),
       plan_code: nextCode,
-      name: nextCode[0].toUpperCase() + nextCode.slice(1),
-      ...(nextCode === "free" ? { billing_cycle: "free", status: "active" } : {}),
+      name: planLabel(nextCode),
+      ...(nextCode === "free" ? { billing_cycle: "free", status: "active", publishing_limit: "5" } : {}),
     })
     setDialogOpen(true)
   }
@@ -125,7 +130,8 @@ export default function SubscriptionPlanManagementPage() {
       unlimited_listings: plan.unlimited_listings === true,
       promotion_boost_count: String(plan.promotion_boost_count ?? 0),
       promotion_duration_days: String(plan.promotion_duration_days ?? 0),
-      showcase_credits: String(plan.showcase_credits ?? 0),
+      showcase_credits: String(plan.showcase_unlimited === true ? 0 : planShowcaseCredits(plan)),
+      showcase_unlimited: plan.showcase_unlimited === true,
       showcase_enabled: plan.showcase_enabled === true,
       max_concurrent_promotions: plan.max_concurrent_promotions == null ? "" : String(plan.max_concurrent_promotions),
       terms: plan.terms || "",
@@ -166,10 +172,12 @@ export default function SubscriptionPlanManagementPage() {
         ...form,
         price_amount: form.plan_code === "free" ? 0 : form.price_amount === "" ? null : Number(form.price_amount),
         duration_days: form.duration_days === "" ? null : Number(form.duration_days),
-        publishing_limit: form.plan_code === "free" || form.unlimited_listings || form.publishing_limit === "" ? null : Number(form.publishing_limit),
+        publishing_limit: form.unlimited_listings || form.publishing_limit === "" ? null : Number(form.publishing_limit),
         promotion_boost_count: Number(form.promotion_boost_count),
         promotion_duration_days: Number(form.promotion_duration_days),
-        showcase_credits: Number(form.showcase_credits),
+        showcase_credits: form.showcase_unlimited ? 0 : Number(form.showcase_credits),
+        showcase_credit_unit: "credits",
+        showcase_unlimited: form.showcase_unlimited,
         showcase_enabled: form.showcase_enabled,
         max_concurrent_promotions: form.max_concurrent_promotions === "" ? null : Number(form.max_concurrent_promotions),
         display_order: Number(form.display_order),
@@ -233,7 +241,10 @@ export default function SubscriptionPlanManagementPage() {
                     <CardTitle className="text-lg">{plan.name}</CardTitle>
                     {plan.featured && <BadgeCheck className="size-4 text-primary" aria-label="Recommended" />}
                   </div>
-                  <Badge variant={plan.status === "active" ? "default" : "secondary"}>{plan.status}</Badge>
+                  <div className="flex items-center gap-1.5">
+                    {plan.legacy && <Badge variant="outline">Legacy</Badge>}
+                    <Badge variant={plan.status === "active" ? "default" : "secondary"}>{plan.status}</Badge>
+                  </div>
                 </div>
                 <CardDescription>{plan.description || "No description added."}</CardDescription>
               </CardHeader>
@@ -244,9 +255,9 @@ export default function SubscriptionPlanManagementPage() {
                   {plan.billing_cycle && !["free", "custom"].includes(plan.billing_cycle) && <span className="text-sm font-normal text-muted-foreground">/ {plan.billing_cycle}</span>}
                 </div>
                 <div className="grid grid-cols-3 gap-3 rounded-xl bg-muted/40 p-3 text-sm">
-                  <div><p className="text-xs text-muted-foreground">Publish limit</p><p className="mt-1 font-semibold">{plan.unlimited_listings ? "Unlimited" : plan.publishing_limit ?? (plan.plan_code === "free" ? "Per-agent" : "Not set")}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Validity</p><p className="mt-1 font-semibold">{plan.billing_cycle === "custom" ? `${plan.duration_days ?? "Not set"} days` : formatBillingCycle(plan.billing_cycle)}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Showcases</p><p className="mt-1 font-semibold">{plan.showcase_enabled ? plan.showcase_credits ?? 0 : "Disabled"}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Publish limit</p><p className="mt-1 font-semibold">{plan.unlimited_listings ? "Unlimited" : plan.publishing_limit ?? "Not set"}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Validity</p><p className="mt-1 font-semibold">{formatPlanValidity(plan)}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Showcases</p><p className="mt-1 font-semibold">{formatShowcaseAllowance(plan)}</p></div>
                 </div>
                 <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
                   {(plan.benefits || []).slice(0, 3).map((benefit) => <li key={benefit}>• {benefit}</li>)}
@@ -288,13 +299,13 @@ export default function SubscriptionPlanManagementPage() {
                     plan_code: value,
                     billing_cycle: value === "free" ? "free" : current.billing_cycle === "free" ? "monthly" : current.billing_cycle,
                     price_amount: value === "free" ? "0" : current.plan_code === "free" ? "" : current.price_amount,
-                    publishing_limit: value === "free" ? "" : current.publishing_limit,
+                    publishing_limit: value === "free" ? "5" : current.plan_code === "free" ? "" : current.publishing_limit,
                     status: value === "free" ? "active" : current.plan_code === "free" ? "inactive" : current.status,
                     purchase_enabled: value === "free" ? false : current.purchase_enabled,
                   }))} disabled={Boolean(editingPlan)}>
                     <SelectTrigger id="plan-code"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectGroup>
-                      {(editingPlan ? [editingPlan.plan_code] : missingPlanCodes).map((code) => <SelectItem key={code} value={code}>{code[0].toUpperCase() + code.slice(1)}</SelectItem>)}
+                      {(editingPlan ? [editingPlan.plan_code] : missingPlanCodes).map((code) => <SelectItem key={code} value={code}>{planLabel(code)}</SelectItem>)}
                     </SelectGroup></SelectContent>
                   </Select>
                 </Field>
@@ -327,7 +338,7 @@ export default function SubscriptionPlanManagementPage() {
                 </Field>}
                 <Field className="gap-1.5">
                   <FieldLabel htmlFor="plan-limit">Properties allowed</FieldLabel>
-                  <Input id="plan-limit" type="number" min="0" step="1" value={form.plan_code === "free" || form.unlimited_listings ? "" : form.publishing_limit} onChange={(event) => updateField("publishing_limit", event.target.value)} disabled={form.plan_code === "free" || form.unlimited_listings} placeholder={form.unlimited_listings ? "Unlimited" : form.plan_code === "free" ? "Set per agent" : "Configure limit"} />
+                  <Input id="plan-limit" type="number" min="0" step="1" value={form.unlimited_listings ? "" : form.publishing_limit} onChange={(event) => updateField("publishing_limit", event.target.value)} disabled={form.unlimited_listings} required={!form.unlimited_listings && form.plan_code === "free"} placeholder={form.unlimited_listings ? "Unlimited" : "Configure limit"} />
                 </Field>
               </FieldGroup>
               <FieldSet className="grid gap-3 sm:grid-cols-2">
@@ -346,7 +357,14 @@ export default function SubscriptionPlanManagementPage() {
                 </Field>
                 <Field className="gap-1.5">
                   <FieldLabel htmlFor="plan-showcase-credits">Digital Property Showcase credits</FieldLabel>
-                  <Input id="plan-showcase-credits" type="number" min="0" step="1" value={form.showcase_credits} onChange={(event) => updateField("showcase_credits", event.target.value)} />
+                  <Input id="plan-showcase-credits" type="number" min="0" step={SHOWCASE_COST_CREDITS} value={form.showcase_unlimited ? "" : form.showcase_credits} onChange={(event) => updateField("showcase_credits", event.target.value)} disabled={form.showcase_unlimited} placeholder={form.showcase_unlimited ? "Unlimited" : "0"} aria-describedby="plan-showcase-credits-hint" />
+                  <p id="plan-showcase-credits-hint" className="text-xs text-muted-foreground">
+                    {form.showcase_unlimited ? "No credit limit applies." : `${SHOWCASE_COST_CREDITS} credits = 1 showcase${Number(form.showcase_credits) > 0 ? ` · ${Math.floor(Number(form.showcase_credits) / SHOWCASE_COST_CREDITS)} showcase(s)` : ""}`}
+                  </p>
+                </Field>
+                <Field orientation="horizontal" className="min-h-11 items-center gap-2 rounded-lg border border-border px-3">
+                  <Checkbox id="plan-showcase-unlimited" checked={form.showcase_unlimited} onCheckedChange={(checked) => setForm((current) => ({ ...current, showcase_unlimited: checked === true, showcase_enabled: checked === true ? true : current.showcase_enabled }))} />
+                  <FieldLabel htmlFor="plan-showcase-unlimited">Unlimited showcases</FieldLabel>
                 </Field>
                 <Field orientation="horizontal" className="min-h-11 items-center gap-2 rounded-lg border border-border px-3">
                   <Checkbox id="plan-showcase-enabled" checked={form.showcase_enabled} onCheckedChange={(checked) => updateField("showcase_enabled", checked === true)} />
