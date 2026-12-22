@@ -74,14 +74,14 @@ export default function DocumentUploadField({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-background p-4">
+    <div className="w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-border bg-background p-3 sm:p-4">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-foreground">{label}</span>
-            {value && <CheckCircle2 className="h-4 w-4 text-green-600" aria-label="Uploaded" />}
+            <span className="min-w-0 break-words text-sm font-semibold text-foreground">{label}</span>
+            {value && <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-green-600" aria-label="Uploaded" />}
           </div>
-          <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>
+          <p className="mt-0.5 break-words text-xs text-muted-foreground">{hint}</p>
         </div>
       </div>
 
@@ -115,20 +115,22 @@ export default function DocumentUploadField({
           )}
         </button>
       ) : (
-        <div className="mt-3 flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-background">
-            {isImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={value.url || "/placeholder.svg"} alt={`${label} preview`} className="h-full w-full object-cover" />
-            ) : isPdf ? (
-              <FileText className="h-7 w-7 text-primary" />
-            ) : (
-              <ImageIcon className="h-7 w-7 text-muted-foreground" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">{value.name}</p>
-            <p className="text-xs text-muted-foreground">{isPdf ? "PDF document" : "Image"} uploaded</p>
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/40 p-3">
+          <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-background">
+              {isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={value.url || "/placeholder.svg"} alt={`${label} preview`} className="h-full w-full object-cover" />
+              ) : isPdf ? (
+                <FileText className="h-7 w-7 text-primary" />
+              ) : (
+                <ImageIcon className="h-7 w-7 text-muted-foreground" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-foreground" title={value.name}>{value.name}</p>
+              <p className="text-xs text-muted-foreground">{isPdf ? "PDF document" : "Image"} uploaded</p>
+            </div>
           </div>
           <div className="flex flex-shrink-0 items-center gap-1">
             <Button
