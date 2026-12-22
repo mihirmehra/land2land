@@ -14,7 +14,7 @@ export const INDIAN_STATES = [
   { name: "Gujarat", slug: "gujarat", image: "/images/state-guides/gujarat.png" },
   { name: "Tamil Nadu", slug: "tamil-nadu", image: "/images/state-guides/tamil-nadu.png" },
   { name: "Haryana", slug: "haryana", image: "/images/state-guides/haryana.png" },
-  { name: "Bihar", slug: "bihar", image: "/images/state-guides/bihar.png" },
+  { name: "Bihar", slug: "bihar", image: "/images/state-guides/bihar-mahabodhi.png" },
   { name: "Punjab", slug: "punjab", image: "/images/state-guides/punjab.png" },
 
   { name: "Uttar Pradesh", slug: "uttar-pradesh", image: "/images/state-guides/uttar-pradesh.png" },
