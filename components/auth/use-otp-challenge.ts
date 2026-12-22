@@ -35,15 +35,18 @@ const DELIVERY_NOTICES = {
   unknown: "Your OTP is being processed. Please wait a moment before requesting another.",
 } as const
 
-const WIDGET_SEND_ERROR =
-  "We could not send the OTP. Tick the \"I am human\" box above the button, then tap Send OTP again."
+const WIDGET_SEND_ERROR = "We could not send the OTP. Please try again in a moment."
+const WIDGET_CAPTCHA_ERROR = "Tick the \"I am human\" box above the button, then tap Send OTP again."
 const WIDGET_VERIFY_ERROR = "That code is incorrect or has expired. Check it or request a new OTP."
 const WIDGET_UNAVAILABLE_ERROR = "The verification service is unavailable right now. Please try again shortly."
 
 function widgetFailureMessage(error: unknown, fallback: string): string {
-  if (error instanceof WidgetError && (error.code === "load_failed" || error.code === "not_configured" || error.code === "timeout")) {
+  if (!(error instanceof WidgetError)) return fallback
+  if (error.code === "load_failed" || error.code === "not_configured" || error.code === "timeout") {
     return WIDGET_UNAVAILABLE_ERROR
   }
+  if (error.detail && /captcha|human|robot/i.test(error.detail)) return WIDGET_CAPTCHA_ERROR
+  if (error.detail && fallback === WIDGET_SEND_ERROR) return `${WIDGET_SEND_ERROR} (${error.detail.replace(/\.$/, "")})`
   return fallback
 }
 
@@ -103,7 +106,14 @@ export function useOtpChallenge(purpose: OtpPurpose) {
             if (widget.send) {
               try {
                 if (widget.retry && widgetRequestId.current) {
-                  await retryWidgetOtp(widgetRequestId.current)
+                  try {
+                    await retryWidgetOtp(widgetRequestId.current)
+                  } catch (retryError) {
+                    // MSG91 can refuse a retry (for example when the original request has lapsed);
+                    // a fresh request for the same number still lands on this challenge.
+                    if (!(retryError instanceof WidgetError) || retryError.code !== "rejected") throw retryError
+                    widgetRequestId.current = await sendWidgetOtp(widget.identifier)
+                  }
                 } else {
                   widgetRequestId.current = await sendWidgetOtp(widget.identifier)
                 }

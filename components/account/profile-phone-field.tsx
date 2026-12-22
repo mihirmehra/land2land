@@ -74,10 +74,17 @@ export function ProfilePhoneField({ currentPhone, verified = false, onChanged }:
     }
   }
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
+  const submit = () => {
     if (otp.challengeId) void verify()
-    else void sendCode()
+    else if (isValidIndianMobileInput(phone) && !otp.sending && otp.resendInSeconds <= 0) void sendCode()
+  }
+
+  // This field lives inside each profile page's own <form>, so it must not render a nested form.
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    if (!(event.target instanceof HTMLInputElement)) return
+    event.preventDefault()
+    submit()
   }
 
   if (!editing) {
@@ -108,7 +115,7 @@ export function ProfilePhoneField({ currentPhone, verified = false, onChanged }:
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-md border border-input p-3" noValidate>
+    <div onKeyDown={handleKeyDown} className="flex flex-col gap-3 rounded-md border border-input p-3">
       {otp.challengeId ? (
         <OtpCodeField
           value={code}
@@ -153,11 +160,15 @@ export function ProfilePhoneField({ currentPhone, verified = false, onChanged }:
 
       <div className="flex items-center gap-2">
         {otp.challengeId ? (
-          <Button type="submit" disabled={verifying || code.length !== otp.codeLength}>
+          <Button type="button" onClick={() => void verify()} disabled={verifying || code.length !== otp.codeLength}>
             {verifying ? "Verifying..." : "Verify and save"}
           </Button>
         ) : (
-          <Button type="submit" disabled={otp.sending || !isValidIndianMobileInput(phone) || otp.resendInSeconds > 0}>
+          <Button
+            type="button"
+            onClick={submit}
+            disabled={otp.sending || !isValidIndianMobileInput(phone) || otp.resendInSeconds > 0}
+          >
             {otp.sending ? "Sending..." : "Send OTP"}
           </Button>
         )}
@@ -165,6 +176,6 @@ export function ProfilePhoneField({ currentPhone, verified = false, onChanged }:
           Cancel
         </Button>
       </div>
-    </form>
+    </div>
   )
 }
