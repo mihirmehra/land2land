@@ -80,6 +80,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/agents", label: "Agent Management", icon: Users },
             { href: "/admin/subscription-plans", label: "Plan Management", icon: Wallet },
             { href: "/admin/payments", label: "Payment Management", icon: CircleDollarSign },
+            { href: "/admin/invoice-settings", label: "Invoices", icon: FileText },
             { href: "/admin/showcases", label: "Showcase Management", icon: PanelsTopLeft },
             { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquare },
             { href: "/admin/messages", label: "Buyer Messages", icon: MessageCircle },

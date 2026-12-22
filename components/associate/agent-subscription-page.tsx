@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import AgentInvoiceList from "@/components/associate/agent-invoice-list"
 import { notify } from "@/lib/notify"
 
 const PAYMENT_START_FAILED = {
@@ -324,6 +325,7 @@ export default function AgentSubscriptionPage() {
         <HistoryList title="Subscription history" rows={data.subscription_history} empty="No subscription history yet." />
         <HistoryList title="Payment history" rows={data.payment_history} empty="No payment records are available." />
       </div>
+      <AgentInvoiceList />
       <Card>
         <CardHeader><CardTitle className="text-base">Publishing credit history</CardTitle></CardHeader>
         <CardContent><HistoryList title="" rows={data.quota_history} empty="No quota changes or publishing activity yet." /></CardContent>
