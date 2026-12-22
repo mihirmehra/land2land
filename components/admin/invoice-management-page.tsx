@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { notify } from "@/lib/notify"
+import HelpLink from "@/components/help/help-link"
 
 interface CompanyProfile {
   legal_name: string
@@ -94,9 +95,12 @@ export default function InvoiceManagementPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-sm text-muted-foreground">Billing documents for plan payments</p>
-        <h1 className="mt-1 text-2xl font-bold text-foreground">Invoice Settings</h1>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Billing documents for plan payments</p>
+          <h1 className="mt-1 text-2xl font-bold text-foreground">Invoice Settings</h1>
+        </div>
+        <HelpLink slug="admin-invoice-settings" />
       </div>
 
       <Card>

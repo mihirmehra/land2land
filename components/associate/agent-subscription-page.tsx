@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress"
 import AgentInvoiceList from "@/components/associate/agent-invoice-list"
 import { notify } from "@/lib/notify"
+import HelpLink from "@/components/help/help-link"
 
 const PAYMENT_START_FAILED = {
   title: "Payment could not be started",
@@ -221,9 +222,12 @@ export default function AgentSubscriptionPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <p className="text-sm text-muted-foreground">Publishing access and account history</p>
-        <h1 className="mt-1 text-2xl font-bold text-foreground">My Plan</h1>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Publishing access and account history</p>
+          <h1 className="mt-1 text-2xl font-bold text-foreground">My Plan</h1>
+        </div>
+        <HelpLink slug="associate-subscription-plans" />
       </div>
 
       {data.agent.account_status !== "active" && (

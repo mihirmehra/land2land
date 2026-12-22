@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from "react"
 import { DigitalShowcasesPanel } from "@/components/associate/digital-showcases-panel"
 import { formatPriceToIndian, getPropertyUrl } from "@/lib/utils"
+import HelpLink from "@/components/help/help-link"
 
 // Resolve a listing's moderation state (legacy listings have no review_status → treat as approved).
 function getReviewStatus(p: any): "pending" | "approved" | "rejected" {
@@ -110,12 +111,15 @@ export default function AssociatePropertiesPage() {
           <h1 className="text-2xl font-bold text-foreground">My Properties</h1>
           <p className="text-sm text-muted-foreground mt-1">Manage your listed properties</p>
         </div>
-        <Button asChild>
-          <Link href="/associate/properties/new">
-            <Plus className="h-4 w-4 mr-2" />
-            Add Property
-          </Link>
-        </Button>
+        <div className="flex items-center gap-1">
+          <HelpLink slug="associate-digital-showcase" />
+          <Button asChild>
+            <Link href="/associate/properties/new">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Property
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
