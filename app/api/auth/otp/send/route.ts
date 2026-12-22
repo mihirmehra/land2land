@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw otpError("OTP_INVALID_REQUEST", 400)
 
     const purpose = body.purpose as OtpPurpose
-    if (purpose !== "login" && purpose !== "register" && purpose !== "profile") throw otpError("OTP_INVALID_REQUEST", 400)
+    if (purpose !== "login" && purpose !== "register" && purpose !== "profile" && purpose !== "enquiry") throw otpError("OTP_INVALID_REQUEST", 400)
 
     const phoneE164 = normalizePhoneE164(body.phone)
     if (!phoneE164) throw otpError("OTP_INVALID_PHONE", 400)

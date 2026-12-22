@@ -5,7 +5,7 @@ import { MSG91_OTP_LENGTH, retryWidgetOtp, sendWidgetOtp, verifyWidgetOtp, Widge
 
 const DEFAULT_OTP_LENGTH = 6
 
-export type OtpPurpose = "login" | "register" | "profile"
+export type OtpPurpose = "login" | "register" | "profile" | "enquiry"
 
 export class OtpRequestError extends Error {
   constructor(

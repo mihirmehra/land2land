@@ -104,7 +104,8 @@ export async function getPublicShowcase(db: Db, slug: string) {
     : { _id: ownerId }) : null
   const [associate, settings] = await Promise.all([
     ownerQuery ? db.collection("users").findOne({ ...ownerQuery, user_type: "associate", account_status: { $in: ["active", null] } }, {
-      projection: { username: 1, display_name: 1, name: 1, phone_number: 1, profile_picture: 1, is_verified: 1 },
+      // The agent's phone number is deliberately not loaded: showcases never expose direct contact details.
+      projection: { username: 1, display_name: 1, name: 1, profile_picture: 1, is_verified: 1 },
     }) : null,
     db.collection("showcase_site_settings").findOne({ key: "digital-showcase" }),
   ])
