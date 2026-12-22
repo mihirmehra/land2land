@@ -81,6 +81,7 @@
     "graphql": "latest",
     "graphql-tag": "2.12.6",
     "graphql-ws": "latest",
+    "gsap": "^3.15.1",
     "imagekit": "6.0.0",
     "input-otp": "1.4.1",
     "kerberos": "latest",

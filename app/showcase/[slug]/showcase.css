@@ -1,0 +1,31 @@
+.showcase-root {
+  font-family: var(--font-showcase-body), system-ui, sans-serif;
+  color-scheme: light;
+}
+
+.showcase-root .showcase-heading {
+  font-family: var(--font-showcase-heading), Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+.showcase-root .showcase-brass {
+  color: var(--showcase-brass);
+}
+
+.showcase-root .showcase-thumbs {
+  scrollbar-width: none;
+}
+
+.showcase-root .showcase-thumbs::-webkit-scrollbar {
+  display: none;
+}
+
+html:has(.showcase-root) {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.showcase-root) {
+    scroll-behavior: auto;
+  }
+}

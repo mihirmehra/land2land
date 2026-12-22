@@ -6,6 +6,10 @@ const nextConfig = {
   },
   // Enable gzip/brotli compression for all responses (fixes Lighthouse "text compression" audit)
   compress: true,
+  // The brochure route reads these font files at runtime; make sure they are bundled.
+  outputFileTracingIncludes: {
+    "/api/showcase/[slug]/brochure": ["./assets/fonts/**/*"],
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
