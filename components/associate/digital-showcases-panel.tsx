@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 
 type Listing = { _id: string; property_name: string; review_status?: string; status?: string; availability_status?: string; is_published?: boolean; published?: boolean; is_active?: boolean; main_thumbnail?: string; address?: string }
-type Overview = { credits: { granted: number; used: number; reserved: number; available: number; enabled: boolean }; showcases: Array<{ id: string; listingId: string; slug: string; status: string; createdAt: string; titleOverride?: string; descriptionOverride?: string; feedback?: string }> }
+type Overview = { credits: { granted: number; used: number; reserved: number; available: number; enabled: boolean }; settings?: { creditCost: number; enabled: boolean; requireApproval: boolean; allowEditPublished: boolean; eligibleStatuses: string[] }; showcases: Array<{ id: string; listingId: string; slug: string; status: string; createdAt: string; titleOverride?: string; descriptionOverride?: string; feedback?: string }> }
 const fetcher = async (url: string) => { const response = await fetch(url, { credentials: "include", cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Could not load showcases"); return data as Overview }
 
 export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
@@ -23,7 +23,7 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
   const existingListingIds = new Set(data?.showcases.map((record) => record.listingId) || [])
   const eligible = listings.filter((listing) =>
     ["approved", undefined, null].includes(listing.review_status) &&
-    ["available", "active", undefined].includes(listing.status) &&
+    (listing.status === undefined || (data?.settings?.eligibleStatuses ?? ["available", "active"]).includes(listing.status)) &&
     ["available", undefined, null].includes(listing.availability_status) && listing.is_published !== false && listing.published !== false && listing.is_active !== false,
   )
 
@@ -33,7 +33,7 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
       const response = await fetch("/api/associate/showcases", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ listingId }) })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || "Could not create showcase")
-      notify.success(result.existing ? "Showcase already exists" : "Showcase submitted for admin review")
+      notify.success(result.existing ? "Showcase already exists" : result.published ? `Showcase published. ${result.creditsCharged} credits used.` : `Showcase submitted for admin review. ${result.creditsCharged} credits held until approval.`)
       await mutate()
     } catch (error) { notify.error(error instanceof Error ? error.message : "Could not create showcase") }
     finally { setCreating(null) }
@@ -63,7 +63,7 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
         <div className="max-w-xl">
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary"><Sparkles className="size-4" />Property presentation</p>
           <h2 id="digital-showcase-heading" className="mt-2 font-sans text-2xl font-semibold text-foreground">Your Digital Property Showcases</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Submit a dedicated property page for review. One subscription credit is held until approval; public links, QR codes, and brochures unlock after publishing.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{data?.settings?.requireApproval === false ? "Publish a dedicated property page instantly." : "Submit a dedicated property page for review."} Each showcase costs {data?.settings?.creditCost ?? 100} credits{data?.settings?.requireApproval === false ? "" : ", held until approval"}; public links, QR codes, and brochures unlock once published.</p>
         </div>
         <div className="grid min-w-64 grid-cols-4 divide-x divide-border rounded-xl border border-border bg-background p-3 text-center">
           <div><p className="text-xs text-muted-foreground">Granted</p><p className="mt-1 text-lg font-semibold">{isLoading ? "—" : data?.credits.granted ?? 0}</p></div>
@@ -87,7 +87,7 @@ export function DigitalShowcasesPanel({ listings }: { listings: Listing[] }) {
           )
         })}
       </div>
-      {eligible.length > 0 && <div className="mt-7 border-t border-border pt-5"><h3 className="text-sm font-semibold">Create a showcase from an eligible listing</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Only approved, available listings owned by your account can be showcased. Existing showcases do not use another credit.</p><div className="mt-3 flex flex-col gap-2">{eligible.map((listing) => <div key={listing._id} className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-medium">{listing.property_name}</p><p className="truncate text-xs text-muted-foreground">{listing.address || "Land2Land listing"}</p></div>{existingListingIds.has(listing._id) ? <Button asChild size="sm" variant="outline"><Link href={`/showcase/${data?.showcases.find((item) => item.listingId === listing._id)?.slug}`} target="_blank">Open existing showcase</Link></Button> : <Button size="sm" onClick={() => create(listing._id)} disabled={creating !== null || !data?.credits.enabled || !data.credits.available}>{creating === listing._id ? "Creating…" : "Create Digital Showcase"}</Button>}</div>)}</div></div>}
+      {eligible.length > 0 && <div className="mt-7 border-t border-border pt-5"><h3 className="text-sm font-semibold">Create a showcase from an eligible listing</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Only approved, available listings owned by your account can be showcased. Existing showcases do not use another credit.</p><div className="mt-3 flex flex-col gap-2">{eligible.map((listing) => <div key={listing._id} className="flex flex-col gap-3 rounded-lg bg-muted/40 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-medium">{listing.property_name}</p><p className="truncate text-xs text-muted-foreground">{listing.address || "Land2Land listing"}</p></div>{existingListingIds.has(listing._id) ? <Button asChild size="sm" variant="outline"><Link href={`/showcase/${data?.showcases.find((item) => item.listingId === listing._id)?.slug}`} target="_blank">Open existing showcase</Link></Button> : <Button size="sm" onClick={() => create(listing._id)} disabled={creating !== null || !data?.credits.enabled || data.credits.available < (data.settings?.creditCost ?? 100)}>{creating === listing._id ? "Creating…" : `Create Digital Showcase (${data?.settings?.creditCost ?? 100} credits)`}</Button>}</div>)}</div></div>}
       {eligible.length === 0 && (data?.showcases.length || 0) === 0 && <p className="mt-6 rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">When a listing is approved and available, you can turn it into a shareable digital showcase here.</p>}
     </section>
   )

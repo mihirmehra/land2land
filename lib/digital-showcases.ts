@@ -1,4 +1,87 @@
-import { ObjectId, type Db } from "mongodb"
+import { ObjectId, type ClientSession, type Db } from "mongodb"
+
+/** Plan allowances are stored in pages; one page is worth this many credits. */
+export const SHOWCASE_CREDITS_PER_PAGE = 100
+export const SHOWCASE_LISTING_STATUSES = ["available", "active"] as const
+
+export type ShowcaseSettings = {
+  brandName: string
+  permittedTemplates: string[]
+  creditCost: number
+  enabled: boolean
+  eligibleStatuses: string[]
+  allowEditPublished: boolean
+  requireApproval: boolean
+}
+
+export const DEFAULT_SHOWCASE_SETTINGS: ShowcaseSettings = {
+  brandName: "Land2Land",
+  permittedTemplates: ["premium"],
+  creditCost: SHOWCASE_CREDITS_PER_PAGE,
+  enabled: true,
+  eligibleStatuses: [...SHOWCASE_LISTING_STATUSES],
+  allowEditPublished: false,
+  requireApproval: true,
+}
+
+export function resolveShowcaseSettings(doc: Record<string, any> | null | undefined): ShowcaseSettings {
+  const cost = Number(doc?.credit_cost)
+  const statuses = Array.isArray(doc?.eligible_statuses)
+    ? doc.eligible_statuses.filter((item: unknown) => (SHOWCASE_LISTING_STATUSES as readonly unknown[]).includes(item))
+    : DEFAULT_SHOWCASE_SETTINGS.eligibleStatuses
+  return {
+    brandName: typeof doc?.brand_name === "string" && doc.brand_name ? doc.brand_name : DEFAULT_SHOWCASE_SETTINGS.brandName,
+    permittedTemplates: Array.isArray(doc?.permitted_templates) ? doc.permitted_templates : DEFAULT_SHOWCASE_SETTINGS.permittedTemplates,
+    creditCost: Number.isSafeInteger(cost) && cost >= 1 && cost <= 100000 ? cost : DEFAULT_SHOWCASE_SETTINGS.creditCost,
+    enabled: doc?.enabled !== false,
+    eligibleStatuses: statuses,
+    allowEditPublished: doc?.allow_edit_published === true,
+    requireApproval: doc?.require_approval !== false,
+  }
+}
+
+export async function getShowcaseSettings(db: Db, session?: ClientSession) {
+  return resolveShowcaseSettings(await db.collection("showcase_site_settings").findOne({ key: "digital-showcase" }, { session }))
+}
+
+export function showcaseBalance(subscription: Record<string, any> | null | undefined) {
+  const granted = Number(subscription?.showcase_credits_granted || 0)
+  const used = Number(subscription?.showcase_credits_used || 0)
+  const reserved = Number(subscription?.showcase_credits_reserved || 0)
+  return { granted, used, reserved, available: Math.max(0, granted - used - reserved) }
+}
+
+/** Transactions written before the credit scale existed were recorded in pages. */
+export function transactionCredits(transaction: Record<string, any>) {
+  return Number(transaction.amount || 0) * Number(transaction.credit_scale ?? SHOWCASE_CREDITS_PER_PAGE)
+}
+
+let creditScaleMigration: Promise<void> | null = null
+
+/** Converts legacy page-based balances to credits exactly once per subscription. */
+export function migrateShowcaseCreditScale(db: Db) {
+  if (!creditScaleMigration) {
+    const factor = SHOWCASE_CREDITS_PER_PAGE
+    creditScaleMigration = (async () => {
+      const result = await db.collection("agent_subscriptions").updateMany(
+        { showcase_credit_scale: { $exists: false } },
+        [{ $set: {
+          showcase_credits_granted: { $multiply: [{ $ifNull: ["$showcase_credits_granted", 0] }, factor] },
+          showcase_credits_used: { $multiply: [{ $ifNull: ["$showcase_credits_used", 0] }, factor] },
+          showcase_credits_reserved: { $multiply: [{ $ifNull: ["$showcase_credits_reserved", 0] }, factor] },
+          showcase_credit_scale: factor,
+        } }],
+      )
+      if (result.modifiedCount > 0) {
+        await db.collection("admin_activity_logs").insertOne({
+          entity_type: "showcase", entity_id: "credit-scale", action: "showcase_credit_scale_migrated",
+          note: `Converted ${result.modifiedCount} subscription balances from pages to credits (x${factor}).`, created_at: new Date(),
+        })
+      }
+    })().catch((error) => { creditScaleMigration = null; throw error })
+  }
+  return creditScaleMigration
+}
 
 export function listingIsPublic(listing: Record<string, any> | null | undefined): listing is Record<string, any> {
   if (!listing) return false

@@ -2,6 +2,7 @@ import { ObjectId, type ClientSession, type Db } from "mongodb"
 import { connectToDatabase } from "@/lib/mongodb"
 import type { SubscriptionBillingCycle, SubscriptionPlanCode } from "@/lib/models"
 import { createUserNotification, ensureNotificationIndexes } from "@/lib/notifications"
+import { migrateShowcaseCreditScale, SHOWCASE_CREDITS_PER_PAGE } from "@/lib/digital-showcases"
 
 export const SUBSCRIPTION_COLLECTIONS = {
   plans: "subscription_plans",
@@ -114,6 +115,7 @@ export async function ensureAgentSubscriptionIndexes(db: Db) {
     })
   }
   await indexesPromise
+  await migrateShowcaseCreditScale(db)
 }
 
 export async function runAgentTransaction<T>(work: (db: Db, session: ClientSession) => Promise<T>): Promise<T> {
@@ -580,8 +582,10 @@ export async function assignAgentPlan(input: {
       promotion_boost_count: Math.max(0, Number(plan.promotion_boost_count || 0)),
       promotion_boosts_remaining: Math.max(0, Number(plan.promotion_boost_count || 0)),
       promotion_duration_days: Math.min(7, Math.max(0, Number(plan.promotion_duration_days || 0))),
-      showcase_credits_granted: plan.showcase_enabled === true ? Math.max(0, Number(plan.showcase_credits || 0)) : 0,
+      showcase_credits_granted: plan.showcase_enabled === true ? Math.max(0, Number(plan.showcase_credits || 0)) * SHOWCASE_CREDITS_PER_PAGE : 0,
       showcase_credits_used: 0,
+      showcase_credits_reserved: 0,
+      showcase_credit_scale: SHOWCASE_CREDITS_PER_PAGE,
       showcase_enabled: plan.showcase_enabled === true,
       refund_on_unpublish: plan.refund_on_unpublish === true,
       status: "active",
@@ -603,6 +607,8 @@ export async function assignAgentPlan(input: {
         source: paymentId ? "subscription_payment" : "admin_assignment",
         type: "grant",
         amount: showcaseGrant,
+        credit_scale: 1,
+        balance_after: showcaseGrant,
         idempotency_key: `showcase-grant:${subscriptionId.toHexString()}`,
         created_at: now,
       }, { session })
