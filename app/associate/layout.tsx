@@ -29,7 +29,7 @@ export default async function AssociateLayout({ children }: { children: React.Re
   }
 
   return (
-    <DashboardLayoutWrapper userRole="associate" userName={user.username}>
+    <DashboardLayoutWrapper userRole="associate" userName={user.username} profilePicture={user.profile_picture}>
       {children}
     </DashboardLayoutWrapper>
   )

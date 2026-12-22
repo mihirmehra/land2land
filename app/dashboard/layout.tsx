@@ -31,7 +31,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // For customers, show the buyer dashboard
   return (
-    <DashboardLayoutWrapper userRole="customer" userName={user.username}>
+    <DashboardLayoutWrapper userRole="customer" userName={user.username} profilePicture={user.profile_picture}>
       {children}
     </DashboardLayoutWrapper>
   )

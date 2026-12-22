@@ -25,7 +25,7 @@ export default async function BuyerLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <DashboardLayoutWrapper userRole="buyer" userName={user.username}>
+    <DashboardLayoutWrapper userRole="buyer" userName={user.username} profilePicture={user.profile_picture}>
       {children}
     </DashboardLayoutWrapper>
   )
