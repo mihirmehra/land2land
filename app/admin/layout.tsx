@@ -29,7 +29,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <DashboardLayoutWrapper userRole="admin" userName={user.username}>
+    <DashboardLayoutWrapper userRole="admin" userName={user.username} profilePicture={user.profile_picture}>
       {children}
     </DashboardLayoutWrapper>
   )

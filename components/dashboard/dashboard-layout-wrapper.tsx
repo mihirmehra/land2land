@@ -13,12 +13,14 @@ interface DashboardLayoutWrapperProps {
   children: React.ReactNode
   userRole: UserRole
   userName?: string
+  profilePicture?: string | null
 }
 
 export default function DashboardLayoutWrapper({
   children,
   userRole,
   userName,
+  profilePicture,
 }: DashboardLayoutWrapperProps) {
   const [sidebarMinimized, setSidebarMinimized] = useState(false)
 
@@ -45,7 +47,7 @@ export default function DashboardLayoutWrapper({
   return (
     <div className="min-h-screen bg-muted/30">
       {/* Dashboard Header - Fixed at top */}
-      <DashboardHeader userName={userName} userRole={userRole} />
+      <DashboardHeader userName={userName} profilePicture={profilePicture} userRole={userRole} />
 
       {/* Sidebar - Fixed on left */}
       <UnifiedSidebar userRole={userRole} />

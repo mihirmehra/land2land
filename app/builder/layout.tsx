@@ -25,7 +25,7 @@ export default async function BuilderLayout({ children }: { children: React.Reac
   }
 
   return (
-    <DashboardLayoutWrapper userRole="builder" userName={user.username}>
+    <DashboardLayoutWrapper userRole="builder" userName={user.username} profilePicture={user.profile_picture}>
       {children}
     </DashboardLayoutWrapper>
   )
