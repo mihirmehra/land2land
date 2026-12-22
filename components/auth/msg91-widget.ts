@@ -27,9 +27,31 @@ export class WidgetError extends Error {
   constructor(
     message: string,
     readonly code: "load_failed" | "not_configured" | "rejected" | "timeout",
+    /** The reason MSG91 gave for rejecting the call, when it gave one. */
+    readonly detail?: string,
   ) {
     super(message)
   }
+}
+
+/** MSG91 reports failures as a string, an array of strings, or { message }. */
+function failureDetail(data: unknown): string | undefined {
+  if (typeof data === "string") return data.trim() || undefined
+  if (Array.isArray(data)) {
+    const parts = data.map(failureDetail).filter((part): part is string => Boolean(part))
+    return parts.length ? parts.join(" ") : undefined
+  }
+  if (data && typeof data === "object") {
+    const record = data as { message?: unknown; error?: unknown }
+    return failureDetail(record.message) ?? failureDetail(record.error)
+  }
+  return undefined
+}
+
+function rejection(operation: string, data: unknown): WidgetError {
+  const detail = failureDetail(data)
+  console.warn(`[msg91] ${operation} rejected${detail ? `: ${detail}` : ""}`)
+  return new WidgetError(detail ?? "rejected", "rejected", detail)
 }
 
 const CAPTCHA_CONTAINER_ID = "msg91-captcha-container"
@@ -175,7 +197,10 @@ function isSuccess(data: unknown): boolean {
   return !!data && typeof data === "object" && (data as { type?: unknown }).type === "success"
 }
 
-function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure) => void): Promise<unknown> {
+function callWidget(
+  operation: string,
+  invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure) => void,
+): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let settled = false
     const timer = window.setTimeout(() => {
@@ -193,9 +218,8 @@ function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure)
 
     try {
       invoke(
-        (data) =>
-          finish(() => (isSuccess(data) || data === undefined ? resolve(data) : reject(new WidgetError("rejected", "rejected")))),
-        () => finish(() => reject(new WidgetError("rejected", "rejected"))),
+        (data) => finish(() => (isSuccess(data) || data === undefined ? resolve(data) : reject(rejection(operation, data)))),
+        (data) => finish(() => reject(rejection(operation, data))),
       )
     } catch {
       finish(() => reject(new WidgetError("The verification service failed.", "load_failed")))
@@ -206,7 +230,7 @@ function callWidget(invoke: (onSuccess: WidgetSuccess, onFailure: WidgetFailure)
 /** Sends an OTP. `identifier` is the number with country code and no "+". Returns MSG91's request id. */
 export async function sendWidgetOtp(identifier: string): Promise<string> {
   await ensureWidgetReady()
-  const data = await callWidget((ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
+  const data = await callWidget("sendOtp", (ok, fail) => widgetWindow().sendOtp?.(identifier, ok, fail))
   const reqId = messageOf(data)
   if (!reqId) throw new WidgetError("The verification service returned no request id.", "rejected")
   return reqId
@@ -215,13 +239,13 @@ export async function sendWidgetOtp(identifier: string): Promise<string> {
 /** Re-sends the OTP for an earlier request. A null channel uses the widget's default channel. */
 export async function retryWidgetOtp(reqId: string): Promise<void> {
   await ensureWidgetReady()
-  await callWidget((ok, fail) => widgetWindow().retryOtp?.(null, ok, fail, reqId))
+  await callWidget("retryOtp", (ok, fail) => widgetWindow().retryOtp?.(null, ok, fail, reqId))
 }
 
 /** Verifies the OTP and returns the MSG91 access token (JWT) for server-side validation. */
 export async function verifyWidgetOtp(otp: string, reqId: string): Promise<string> {
   await ensureWidgetReady()
-  const data = await callWidget((ok, fail) => widgetWindow().verifyOtp?.(otp, ok, fail, reqId))
+  const data = await callWidget("verifyOtp", (ok, fail) => widgetWindow().verifyOtp?.(otp, ok, fail, reqId))
   const token = messageOf(data)
   if (!token) throw new WidgetError("The verification service returned no access token.", "rejected")
   return token
