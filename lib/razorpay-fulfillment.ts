@@ -1,5 +1,6 @@
 import { ObjectId, type Db } from "mongodb"
 import { assignAgentPlan, SUBSCRIPTION_COLLECTIONS } from "@/lib/agent-subscriptions"
+import { issueInvoiceForPayment } from "@/lib/invoices"
 import { getRazorpayPayment } from "@/lib/razorpay"
 
 export async function fulfillRazorpaySubscriptionPayment(input: {
@@ -45,6 +46,14 @@ export async function fulfillRazorpaySubscriptionPayment(input: {
       },
     },
   )
+
+  // Payment and plan activation are already committed; an invoice problem must not undo them.
+  // Missing invoices are issued on demand the next time the associate opens billing history.
+  try {
+    await issueInvoiceForPayment(db, new ObjectId(paymentRecord._id))
+  } catch (error) {
+    console.error("[razorpay-fulfillment] Invoice issuance deferred:", error instanceof Error ? error.message : "unknown")
+  }
 
   return { payment: gatewayPayment }
 }

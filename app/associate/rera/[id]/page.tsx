@@ -195,9 +195,9 @@ export default function AssociateReraDetailPage({ params }: { params: Promise<{ 
               The admin has asked for the documents below. Upload each one and submit.
             </p>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {requestedDocs.map((d) => (
-              <div key={d.key}>
+              <div key={d.key} className="min-w-0">
                 <DocumentUploadField
                   label={`${d.label}${d.required ? " *" : ""}`}
                   hint={d.note || "Upload a clear photo or PDF"}

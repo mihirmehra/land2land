@@ -14,6 +14,7 @@ export type NotificationType =
   | "reward_credited"
   | "welcome_credits_unlocked"
   | "showcase_submitted"
+  | "showcase_published"
   | "showcase_approved"
   | "showcase_changes_requested"
   | "showcase_rejected"

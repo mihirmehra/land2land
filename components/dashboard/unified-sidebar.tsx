@@ -39,6 +39,7 @@ import {
   Wallet,
   PanelsTopLeft,
   House,
+  CircleHelp,
 } from "lucide-react"
 
 type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
@@ -68,6 +69,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
           items: [
             { href: "/", label: "Home", icon: House },
             { href: "/admin/dashboard", label: "Dashboard", icon: Home },
+            { href: "/help", label: "Help Centre", icon: CircleHelp },
           ],
         },
         {
@@ -80,6 +82,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/agents", label: "Agent Management", icon: Users },
             { href: "/admin/subscription-plans", label: "Plan Management", icon: Wallet },
             { href: "/admin/payments", label: "Payment Management", icon: CircleDollarSign },
+            { href: "/admin/invoice-settings", label: "Invoices", icon: FileText },
             { href: "/admin/showcases", label: "Showcase Management", icon: PanelsTopLeft },
             { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquare },
             { href: "/admin/messages", label: "Buyer Messages", icon: MessageCircle },
@@ -114,6 +117,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/blog", label: "Blog", icon: BookOpen },
             { href: "/admin/seo", label: "SEO", icon: Search },
             { href: "/admin/head-tags", label: "Head Tags", icon: Code2 },
+            { href: "/admin/help-articles", label: "Help Articles", icon: CircleHelp },
           ],
         },
       ]
@@ -131,6 +135,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/associate/subscription", label: "My Plan", icon: Wallet },
             { href: "/associate/tickets", label: "Support Tickets", icon: MessageSquare },
             { href: "/associate/profile", label: "Profile", icon: User },
+            { href: "/help", label: "Help Centre", icon: CircleHelp },
           ],
         },
       ]
@@ -151,6 +156,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
           items: [
             { href: "/builder/profile", label: "Profile", icon: User },
             { href: "/builder/settings", label: "Settings", icon: Settings },
+            { href: "/help", label: "Help Centre", icon: CircleHelp },
           ],
         },
       ]
@@ -172,6 +178,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
           items: [
             { href: "/buyer/profile", label: "Profile", icon: User },
             { href: "/buyer/settings", label: "Settings", icon: Settings },
+            { href: "/help", label: "Help Centre", icon: CircleHelp },
           ],
         },
       ]

@@ -2,6 +2,8 @@ import { ObjectId, type ClientSession, type Db } from "mongodb"
 import { connectToDatabase } from "@/lib/mongodb"
 import type { SubscriptionBillingCycle, SubscriptionPlanCode } from "@/lib/models"
 import { createUserNotification, ensureNotificationIndexes } from "@/lib/notifications"
+import { migrateShowcaseCreditScale, SHOWCASE_CREDITS_PER_PAGE } from "@/lib/digital-showcases"
+import { LEGACY_PLAN_CODES, PLAN_CATALOG, PLAN_CATALOG_VERSION, planShowcaseCredits, SHOWCASE_COST_CREDITS } from "@/lib/subscription-plan-catalog"
 
 export const SUBSCRIPTION_COLLECTIONS = {
   plans: "subscription_plans",
@@ -13,14 +15,43 @@ export const SUBSCRIPTION_COLLECTIONS = {
 } as const
 
 export const DEFAULT_PLAN_CATEGORIES = [
-  { plan_code: "free", name: "Free", description: "No-cost plan with a publishing limit assigned individually by an administrator.", billing_cycle: "free", price_amount: 0, currency: "INR", duration_days: null, publishing_limit: null, unlimited_listings: false, promotion_boost_count: 0, promotion_duration_days: 0, showcase_credits: 0, showcase_enabled: false, benefits: [], status: "active", display_order: 0, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "starter", name: "Starter", description: "Start your land business.", billing_cycle: "monthly", price_amount: 999, currency: "INR", duration_days: null, publishing_limit: 3, unlimited_listings: false, promotion_boost_count: 1, promotion_duration_days: 1, showcase_credits: 1, showcase_enabled: true, benefits: ["3 listing entitlements", "1-month validity", "1 homepage promotion boost", "1-day promotion duration", "1 Digital Property Showcase", "Standard associate listing management"], status: "active", display_order: 1, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "growth", name: "Growth", description: "Build your listing portfolio.", billing_cycle: "quarterly", price_amount: 2999, currency: "INR", duration_days: null, publishing_limit: 10, unlimited_listings: false, promotion_boost_count: 1, promotion_duration_days: 2, showcase_credits: 3, showcase_enabled: true, benefits: ["10 listing entitlements", "3-month validity", "1 homepage promotion boost", "2-day promotion duration", "3 Digital Property Showcases", "Associate dashboard access"], status: "active", display_order: 2, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "pro", name: "Pro", description: "Grow your property reach.", billing_cycle: "quarterly", price_amount: 5499, currency: "INR", duration_days: null, publishing_limit: 20, unlimited_listings: false, promotion_boost_count: 2, promotion_duration_days: 3, showcase_credits: 5, showcase_enabled: true, benefits: ["20 listing entitlements", "3-month validity", "2 homepage promotion boosts", "3 days per promotion", "5 Digital Property Showcases", "Priority plan badge where appropriate"], status: "active", display_order: 3, featured: true, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "business", name: "Business", description: "Scale your land business.", billing_cycle: "half_yearly", price_amount: 12499, currency: "INR", duration_days: null, publishing_limit: 50, unlimited_listings: false, promotion_boost_count: 3, promotion_duration_days: 5, showcase_credits: 15, showcase_enabled: true, benefits: ["50 listing entitlements", "6-month validity", "3 homepage promotion boosts", "5 days per promotion", "15 Digital Property Showcases"], status: "active", display_order: 4, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "premium", name: "Premium", description: "Expand your market reach.", billing_cycle: "yearly", price_amount: 22499, currency: "INR", duration_days: null, publishing_limit: 100, unlimited_listings: false, promotion_boost_count: 5, promotion_duration_days: 7, showcase_credits: 30, showcase_enabled: true, benefits: ["100 listing entitlements", "12-month validity", "5 homepage promotion boosts", "7 days per promotion", "30 Digital Property Showcases"], status: "active", display_order: 5, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  { plan_code: "enterprise", name: "Enterprise", description: "For high-volume associates.", billing_cycle: "yearly", price_amount: 49999, currency: "INR", duration_days: null, publishing_limit: null, unlimited_listings: true, promotion_boost_count: 10, promotion_duration_days: 7, showcase_credits: 100, showcase_enabled: true, benefits: ["Unlimited listing entitlements during the plan term", "12-month validity", "10 homepage promotion boosts", "7 days per promotion", "100 Digital Property Showcases"], status: "active", display_order: 6, featured: false, purchase_enabled: false, refund_on_unpublish: false },
-  ...(["basic", "standard"] as const).map((plan_code, index) => ({ plan_code, name: plan_code[0].toUpperCase() + plan_code.slice(1), description: "Legacy plan category retained for existing subscriptions.", billing_cycle: null, price_amount: null, currency: "INR", duration_days: null, publishing_limit: null, unlimited_listings: false, promotion_boost_count: 0, promotion_duration_days: 0, showcase_credits: 0, showcase_enabled: false, benefits: [] as string[], status: "inactive", display_order: index + 7, featured: false, purchase_enabled: false, refund_on_unpublish: false })),
+  ...PLAN_CATALOG.map((plan) => ({
+    ...plan,
+    currency: "INR",
+    duration_days: null,
+    promotion_boost_count: 0,
+    promotion_duration_days: 0,
+    showcase_credit_unit: "credits",
+    status: "active",
+    refund_on_unpublish: false,
+    legacy: false,
+    catalog_version: PLAN_CATALOG_VERSION,
+  })),
+  ...LEGACY_PLAN_CODES.map((plan_code, index) => ({
+    plan_code,
+    name: plan_code[0].toUpperCase() + plan_code.slice(1),
+    description: "Legacy plan retained for existing subscriptions. It cannot be purchased or assigned.",
+    billing_cycle: null,
+    price_amount: null,
+    currency: "INR",
+    duration_days: null,
+    publishing_limit: null,
+    unlimited_listings: false,
+    promotion_boost_count: 0,
+    promotion_duration_days: 0,
+    showcase_credits: 0,
+    showcase_credit_unit: "credits",
+    showcase_unlimited: false,
+    showcase_enabled: false,
+    benefits: [] as string[],
+    status: "inactive",
+    display_order: 100 + index,
+    featured: false,
+    purchase_enabled: false,
+    refund_on_unpublish: false,
+    legacy: true,
+    catalog_version: PLAN_CATALOG_VERSION,
+  })),
 ]
 
 export class AgentSubscriptionError extends Error {
@@ -114,6 +145,81 @@ export async function ensureAgentSubscriptionIndexes(db: Db) {
     })
   }
   await indexesPromise
+  await migrateShowcaseCreditScale(db)
+  await ensurePlanCatalog(db)
+}
+
+let catalogPromise: Promise<void> | null = null
+
+async function ensurePlanCatalog(db: Db) {
+  if (!catalogPromise) {
+    catalogPromise = syncPlanCatalog(db).then(() => undefined).catch((error) => {
+      catalogPromise = null
+      throw error
+    })
+  }
+  await catalogPromise
+}
+
+/**
+ * Idempotently applies the seven-plan catalog to subscription_plans, keyed by the unique plan_code.
+ * A plan already at the current catalog version is skipped, so later admin edits are preserved.
+ * Existing subscriptions, payments and promotion settings are never touched; only plan records change.
+ */
+export async function syncPlanCatalog(db: Db, actorId?: ObjectId) {
+  const collection = db.collection(SUBSCRIPTION_COLLECTIONS.plans)
+  const now = new Date()
+  const applied: string[] = []
+  for (const plan of PLAN_CATALOG) {
+    const existing = await collection.findOne({ plan_code: plan.plan_code }, { projection: { catalog_version: 1 } })
+    if (existing && Number(existing.catalog_version || 0) >= PLAN_CATALOG_VERSION) continue
+    try {
+      await collection.updateOne(
+        { plan_code: plan.plan_code },
+        {
+          $set: {
+            name: plan.name,
+            description: plan.description,
+            billing_cycle: plan.billing_cycle,
+            price_amount: plan.price_amount,
+            currency: "INR",
+            duration_days: null,
+            publishing_limit: plan.publishing_limit,
+            unlimited_listings: plan.unlimited_listings,
+            showcase_credits: plan.showcase_credits,
+            showcase_credit_unit: "credits",
+            showcase_unlimited: plan.showcase_unlimited,
+            showcase_enabled: plan.showcase_enabled,
+            benefits: plan.benefits,
+            status: "active",
+            display_order: plan.display_order,
+            featured: plan.featured,
+            purchase_enabled: plan.purchase_enabled,
+            legacy: false,
+            catalog_version: PLAN_CATALOG_VERSION,
+            updated_at: now,
+          },
+          $setOnInsert: {
+            plan_code: plan.plan_code,
+            promotion_boost_count: 0,
+            promotion_duration_days: 0,
+            refund_on_unpublish: false,
+            created_by: actorId ?? null,
+            created_at: now,
+          },
+        },
+        { upsert: true },
+      )
+      applied.push(plan.plan_code)
+    } catch (error: any) {
+      if (error?.code !== 11000) throw error
+    }
+  }
+  await collection.updateMany(
+    { plan_code: { $in: [...LEGACY_PLAN_CODES] }, legacy: { $ne: true } },
+    { $set: { legacy: true, status: "inactive", purchase_enabled: false, featured: false, display_order: 100, updated_at: now } },
+  )
+  return applied
 }
 
 export async function runAgentTransaction<T>(work: (db: Db, session: ClientSession) => Promise<T>): Promise<T> {
@@ -131,33 +237,19 @@ export async function runAgentTransaction<T>(work: (db: Db, session: ClientSessi
 
 export async function initializeDefaultPlanCategories(db: Db, actorId: ObjectId) {
   await ensureAgentSubscriptionIndexes(db)
-  const now = new Date()
-  for (const plan of DEFAULT_PLAN_CATEGORIES) {
-    const collection = db.collection(SUBSCRIPTION_COLLECTIONS.plans)
-    await collection.updateOne(
-      { plan_code: plan.plan_code },
-      { $setOnInsert: { ...plan, created_by: actorId, created_at: now, updated_at: now } },
-      { upsert: true },
-    )
-    const existing = await collection.findOne({ plan_code: plan.plan_code })
-    if (!existing) continue
-    const migration: Record<string, unknown> = {}
-    if (existing.showcase_credits === undefined) migration.showcase_credits = plan.showcase_credits
-    if (existing.showcase_enabled === undefined) migration.showcase_enabled = plan.showcase_enabled
-    if (Array.isArray(existing.benefits) && existing.benefits.some((item: unknown) => typeof item === "string" && /social[- ]media|facebook|instagram|social posts?|social stories?/i.test(item))) {
-      const retained = existing.benefits.filter((item: unknown) => typeof item === "string" && !/social[- ]media|facebook|instagram|social posts?|social stories?/i.test(item))
-      const showcaseCount = existing.showcase_enabled === false ? 0 : Number(existing.showcase_credits ?? plan.showcase_credits ?? 0)
-      if (showcaseCount > 0) retained.push(`${showcaseCount} Digital Property Showcase${showcaseCount === 1 ? "" : "s"}`)
-      migration.benefits = retained
-    }
-    if (Object.keys(migration).length) await collection.updateOne({ _id: existing._id }, { $set: { ...migration, updated_at: now } })
-  }
+  await syncPlanCatalog(db, actorId)
   return db.collection(SUBSCRIPTION_COLLECTIONS.plans).find({}).sort({ display_order: 1 }).toArray()
 }
 
 export function validatePlanConfiguration(input: Record<string, any>) {
-  const codes = ["free", "starter", "growth", "pro", "business", "premium", "enterprise", "basic", "standard"]
+  const codes = ["free", "basic", "standard", "professional", "premium", "business", "enterprise", ...LEGACY_PLAN_CODES]
   if (!codes.includes(input.plan_code)) throw new AgentSubscriptionError("Choose a supported plan category.")
+  // Records saved before the catalog stored showcase pages; convert once so the unit is always credits.
+  if (input.showcase_credit_unit !== "credits") {
+    input.showcase_credits = Math.max(0, Number(input.showcase_credits || 0)) * SHOWCASE_COST_CREDITS
+  }
+  input.showcase_credit_unit = "credits"
+  input.showcase_unlimited = input.showcase_unlimited === true
   if (!input.status) input.status = input.plan_code === "free" ? "active" : "inactive"
   input.price_amount ??= null
   input.publishing_limit ??= null
@@ -188,9 +280,9 @@ export function validatePlanConfiguration(input: Record<string, any>) {
     input.billing_cycle = "free"
     input.price_amount = 0
     input.duration_days = null
-    input.publishing_limit = null
     input.unlimited_listings = false
     input.purchase_enabled = false
+    if (input.publishing_limit === null) throw new AgentSubscriptionError("Set the Free plan's listing allowance (for example 5).")
   } else if (input.status === "active") {
     if (input.price_amount == null || (!input.unlimited_listings && input.publishing_limit == null) || !input.billing_cycle || input.billing_cycle === "free") {
       throw new AgentSubscriptionError("Configure price, listing quota (or unlimited access), and duration before activating a paid plan.")
@@ -198,6 +290,11 @@ export function validatePlanConfiguration(input: Record<string, any>) {
     if (input.billing_cycle === "custom" && input.duration_days == null) throw new AgentSubscriptionError("Custom billing cycles require a duration in days.")
   }
   if (input.unlimited_listings) input.publishing_limit = null
+  if (input.showcase_unlimited) input.showcase_credits = 0
+  if (input.showcase_unlimited && !input.showcase_enabled) throw new AgentSubscriptionError("Enable showcases to give this plan an unlimited showcase allowance.")
+  if (input.showcase_enabled && !input.showcase_unlimited && input.status === "active" && Number(input.showcase_credits) > 0 && Number(input.showcase_credits) % SHOWCASE_COST_CREDITS !== 0) {
+    throw new AgentSubscriptionError(`Showcase credits must be a multiple of ${SHOWCASE_COST_CREDITS}, the cost of one showcase.`)
+  }
   input.name = input.name.trim()
   input.description = typeof input.description === "string" ? input.description.trim() : ""
   input.currency = "INR"
@@ -289,8 +386,8 @@ export async function getAgentSubscriptionOverview(db: Db, agentIdValue: unknown
   const quotaHistory = includeInternal ? quotaTransactions : quotaTransactions.map(({ note, actor_id, ...item }) => item)
   const paymentHistory = payments.map(({ provider_reference, ...item }) => item)
   const plans = includeHistory ? await db.collection(SUBSCRIPTION_COLLECTIONS.plans)
-    .find({ status: "active" })
-    .project({ plan_code: 1, name: 1, description: 1, billing_cycle: 1, price_amount: 1, currency: 1, duration_days: 1, publishing_limit: 1, unlimited_listings: 1, promotion_boost_count: 1, promotion_duration_days: 1, showcase_credits: 1, showcase_enabled: 1, max_concurrent_promotions: 1, benefits: 1, status: 1, display_order: 1, featured: 1, purchase_enabled: 1, terms: 1 })
+    .find({ status: "active", legacy: { $ne: true } })
+    .project({ plan_code: 1, name: 1, description: 1, billing_cycle: 1, price_amount: 1, currency: 1, duration_days: 1, publishing_limit: 1, unlimited_listings: 1, promotion_boost_count: 1, promotion_duration_days: 1, showcase_credits: 1, showcase_credit_unit: 1, showcase_unlimited: 1, showcase_enabled: 1, max_concurrent_promotions: 1, benefits: 1, status: 1, display_order: 1, featured: 1, purchase_enabled: 1, terms: 1 })
     .sort({ display_order: 1 })
     .toArray() : []
 
@@ -531,24 +628,23 @@ export async function assignAgentPlan(input: {
         throw new AgentSubscriptionError("The plan price changed after this payment order was created. Start checkout again.", 409, "PLAN_PRICE_CHANGED")
       }
     }
+    if (plan.legacy === true) throw new AgentSubscriptionError("This legacy plan can no longer be assigned.")
     const planUnlimited = input.customQuota === undefined && plan.unlimited_listings === true
-    if (plan.plan_code !== "free" && !planUnlimited && plan.publishing_limit == null) {
-      throw new AgentSubscriptionError("Configure this plan's publishing limit before assignment.")
-    }
     const planQuota: number | null = input.customQuota !== undefined
       ? input.customQuota
       : planUnlimited
         ? null
-        : plan.plan_code === "free"
-          ? null
-          : Number(plan.publishing_limit)
+        : plan.publishing_limit == null ? null : Number(plan.publishing_limit)
     if ((!planUnlimited && (planQuota === null || !Number.isInteger(Number(planQuota)) || Number(planQuota) < 0))) {
-      throw new AgentSubscriptionError(plan.plan_code === "free"
-        ? "Set a custom publishing limit for this agent before assigning the Free plan."
-        : "Configure this plan's publishing limit before assignment.")
+      throw new AgentSubscriptionError("Configure this plan's publishing limit before assignment.")
     }
-    if (plan.plan_code !== "free" && plan.status !== "active") {
+    if (plan.status !== "active") {
       throw new AgentSubscriptionError("Inactive plans cannot be assigned.")
+    }
+    if (plan.plan_code === "free" && input.customQuota === undefined) {
+      // The Free allowance is a one-time grant: re-assigning it would reset the quota counter for free.
+      const priorFree = await db.collection(SUBSCRIPTION_COLLECTIONS.subscriptions).findOne({ agent_id: agentId, plan_code: "free" }, { session, projection: { _id: 1 } })
+      if (priorFree) throw new AgentSubscriptionError("This agent has already used the Free plan allowance. An administrator can set a custom listing limit instead.", 409, "FREE_PLAN_ALREADY_USED")
     }
     const start = input.startsAt ? new Date(input.startsAt) : new Date()
     if (Number.isNaN(start.getTime())) throw new AgentSubscriptionError("Subscription start date is invalid.")
@@ -565,6 +661,7 @@ export async function assignAgentPlan(input: {
     }
     const baseline = await countPublishedListings(db, agentId, session)
     const now = new Date()
+    const showcaseUnlimited = plan.showcase_enabled === true && plan.showcase_unlimited === true
     const subscriptionDoc = {
       agent_id: agentId,
       plan_id: plan._id,
@@ -580,8 +677,11 @@ export async function assignAgentPlan(input: {
       promotion_boost_count: Math.max(0, Number(plan.promotion_boost_count || 0)),
       promotion_boosts_remaining: Math.max(0, Number(plan.promotion_boost_count || 0)),
       promotion_duration_days: Math.min(7, Math.max(0, Number(plan.promotion_duration_days || 0))),
-      showcase_credits_granted: plan.showcase_enabled === true ? Math.max(0, Number(plan.showcase_credits || 0)) : 0,
+      showcase_credits_granted: showcaseUnlimited ? 0 : planShowcaseCredits(plan),
+      showcase_unlimited: showcaseUnlimited,
       showcase_credits_used: 0,
+      showcase_credits_reserved: 0,
+      showcase_credit_scale: SHOWCASE_CREDITS_PER_PAGE,
       showcase_enabled: plan.showcase_enabled === true,
       refund_on_unpublish: plan.refund_on_unpublish === true,
       status: "active",
@@ -595,7 +695,7 @@ export async function assignAgentPlan(input: {
     const inserted = await db.collection(SUBSCRIPTION_COLLECTIONS.subscriptions).insertOne(subscriptionDoc, { session })
     const subscriptionId = inserted.insertedId
     const showcaseGrant = Math.max(0, Number(subscriptionDoc.showcase_credits_granted || 0))
-    if (showcaseGrant > 0) {
+    if (showcaseGrant > 0 || showcaseUnlimited) {
       await db.collection("showcase_credit_transactions").insertOne({
         agent_id: agentId,
         subscription_id: subscriptionId,
@@ -603,6 +703,9 @@ export async function assignAgentPlan(input: {
         source: paymentId ? "subscription_payment" : "admin_assignment",
         type: "grant",
         amount: showcaseGrant,
+        unlimited: showcaseUnlimited,
+        credit_scale: 1,
+        balance_after: showcaseGrant,
         idempotency_key: `showcase-grant:${subscriptionId.toHexString()}`,
         created_at: now,
       }, { session })

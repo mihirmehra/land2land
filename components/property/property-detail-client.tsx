@@ -18,7 +18,7 @@ import Link from "next/link"
 import { cn, formatPriceToIndian } from "@/lib/utils"
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { PropertyWhatsAppMobileBar } from "@/components/ui/whatsapp-button"
-import { PhoneVerification } from "@/components/property/phone-verification"
+import { VerifiedEnquiryForm } from "@/components/enquiry/verified-enquiry-form"
 
 // Import modular components
 import { HeroBanner } from "@/components/property/hero-banner"
@@ -822,167 +822,23 @@ function PropertyDocuments({ onUnlock }: { onUnlock: () => void }) {
 function CompactEnquiryForm({
   propertyId,
   propertyName,
-  propertySlug,
 }: {
   propertyId?: string
   propertyName?: string
   propertySlug?: string
 }) {
-  const [name, setName] = useState("")
-  const [phone, setPhone] = useState("")
-  const [verificationToken, setVerificationToken] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
-  const [error, setError] = useState("")
-  const [buyer, setBuyer] = useState<{
-    username: string
-    user_type: string
-    isNew: boolean
-  } | null>(null)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError("")
-    if (!verificationToken) {
-      setError("Please verify your phone number with the OTP before submitting.")
-      return
-    }
-    setLoading(true)
-    try {
-      const res = await fetch("/api/property-enquiry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          phone,
-          verification_token: verificationToken,
-          property_id: propertyId,
-          property_name: propertyName,
-          property_slug: propertySlug,
-        }),
-      })
-      const data = await res.json()
-      if (res.ok) {
-        setSuccess(true)
-        setBuyer(data.buyer || null)
-        setName("")
-        setPhone("")
-        setVerificationToken("")
-      } else {
-        setError(data.error || "Failed to submit enquiry")
-      }
-    } catch {
-      setError("Network error. Please try again.")
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (success) {
-    return (
-      <div className="bg-card border border-border rounded-2xl p-6 text-center space-y-4">
-        {/* Success icon */}
-        <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center mx-auto">
-          <Check className="h-6 w-6 text-emerald-600" />
-        </div>
-
-        <div>
-          <h3 className="font-bold text-foreground mb-1">
-            {buyer?.isNew ? "Welcome to Land2Land!" : "Enquiry Submitted!"}
-          </h3>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            Our team will call you shortly.
-          </p>
-        </div>
-
-        {/* Buyer account notice */}
-        {buyer && (
-          <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 text-left space-y-2">
-            <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
-              <User className="h-3.5 w-3.5" />
-              {buyer.isNew ? "Account Created Automatically" : "Logged In as Buyer"}
-            </p>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {buyer.isNew
-                ? "A buyer account has been created for you. Visit your dashboard to track enquiries and saved properties."
-                : "You are now logged in. Visit your dashboard to manage your enquiries."}
-            </p>
-            <Link
-              href="/buyer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-            >
-              Go to Buyer Dashboard
-              <ChevronRightIcon className="h-3 w-3" />
-            </Link>
-          </div>
-        )}
-
-        <Button variant="outline" size="sm" className="w-full" onClick={() => { setSuccess(false); setBuyer(null) }}>
-          Submit Another Enquiry
-        </Button>
-      </div>
-    )
-  }
-
+  if (!propertyId) return null
   return (
-    <form onSubmit={handleSubmit} className="bg-card border border-border rounded-2xl p-5 space-y-3 shadow-sm">
-      <h4 className="font-semibold text-foreground text-sm">Quick Enquiry</h4>
-      <p className="text-[11px] text-muted-foreground leading-relaxed">
-        Submit your details and get automatically registered as a buyer.
+    <div className="bg-card border border-border rounded-2xl p-5 shadow-sm">
+      <h4 className="font-semibold text-foreground text-sm mb-1">Quick Enquiry</h4>
+      <p className="text-[11px] text-muted-foreground leading-relaxed mb-4">
+        Verify your mobile number and the property team will call you back.
       </p>
-
-      {error && (
-        <div className="p-2.5 bg-destructive/10 border border-destructive/20 rounded-lg text-xs text-destructive">
-          {error}
-        </div>
-      )}
-
-      <div>
-        <label className="text-xs font-medium text-foreground block mb-1.5">
-          Your Name <span className="text-destructive">*</span>
-        </label>
-        <div className="relative">
-          <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Your name"
-            required
-            className="w-full pl-9 pr-3 py-2.5 border border-border rounded-lg bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-          />
-        </div>
-      </div>
-
-      <PhoneVerification
-        phone={phone}
-        onPhoneChange={setPhone}
-        onVerified={(token) => setVerificationToken(token)}
-        onUnverified={() => setVerificationToken("")}
+      <VerifiedEnquiryForm
+        target={{ source: "property_detail", propertyId }}
+        propertyName={propertyName}
+        idPrefix="property-enquiry"
       />
-
-      <Button
-        type="submit"
-        className="w-full py-5 text-sm font-semibold rounded-xl"
-        disabled={loading || !verificationToken}
-      >
-        {loading ? (
-          <>
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            Submitting...
-          </>
-        ) : (
-          "Get Callback & Register"
-        )}
-      </Button>
-
-      <p className="text-[10px] text-center text-muted-foreground">
-        By submitting, you agree to our{" "}
-        <Link href="/privacy-policy" className="text-primary hover:underline">
-          Privacy Policy
-        </Link>
-        . A buyer account will be created using your details.
-      </p>
-    </form>
+    </div>
   )
 }
