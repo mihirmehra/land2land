@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react"
 import { ComboSelect } from "@/components/ui/combo-select"
 import { Link2, ShieldCheck } from "lucide-react"
 import DocumentUploadField from "./document-upload-field"
+import VoiceInputButton from "./voice-input-button"
 import { LAND_DOCUMENT_TYPES, type LandDocumentFile, type LandDocumentKey } from "@/lib/models"
 
 // Generate slug from text
@@ -41,6 +42,18 @@ export default function PropertyFormStep1({ formData, onChange, errors = {} }: a
       }
     },
     [onChange, slugManuallyEdited]
+  )
+
+  const updateHighlights = useCallback(
+    (raw: string) => {
+      setHighlightsText(raw)
+      const items = raw
+        .split(/[\n,]/)
+        .map((item: string) => item.trim())
+        .filter((item: string) => item)
+      onChange("project_highlights", items)
+    },
+    [onChange],
   )
 
   const handleSlugChange = useCallback(
@@ -177,17 +190,24 @@ export default function PropertyFormStep1({ formData, onChange, errors = {} }: a
       {/* Listing title */}
       <div>
         <label className="text-xs font-medium text-muted-foreground block mb-1.5">Listing Title *</label>
-        <input
-          id="property-name"
-          type="text"
-          value={formData.property_name || ""}
-          onChange={(e) => handlePropertyNameChange(e.target.value)}
-          placeholder="e.g., 2 Acre Agricultural Land near NH-48, Alwar"
-          required
-          aria-invalid={Boolean(errors.property_name)}
-          aria-describedby={errors.property_name ? "property-name-error" : undefined}
-          className={`w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring ${errors.property_name ? "border-destructive" : "border-border"} bg-input`}
-        />
+        <div className="relative">
+          <input
+            id="property-name"
+            type="text"
+            value={formData.property_name || ""}
+            onChange={(e) => handlePropertyNameChange(e.target.value)}
+            placeholder="e.g., 2 Acre Agricultural Land near NH-48, Alwar"
+            required
+            aria-invalid={Boolean(errors.property_name)}
+            aria-describedby={errors.property_name ? "property-name-error" : undefined}
+            className={`w-full rounded-md border py-2 pl-3 pr-11 text-sm focus:outline-none focus:ring-1 focus:ring-ring ${errors.property_name ? "border-destructive" : "border-border"} bg-input`}
+          />
+          <VoiceInputButton
+            fieldLabel="Listing Title"
+            value={formData.property_name || ""}
+            onChange={handlePropertyNameChange}
+          />
+        </div>
         {errors.property_name ? (
           <p id="property-name-error" role="alert" className="mt-1 text-xs text-destructive">{errors.property_name}</p>
         ) : (
@@ -237,12 +257,20 @@ export default function PropertyFormStep1({ formData, onChange, errors = {} }: a
       {/* Description */}
       <div>
         <label className="text-xs font-medium text-muted-foreground block mb-1.5">About the Land</label>
-        <textarea
-          value={formData.about_project || ""}
-          onChange={(e) => onChange("about_project", e.target.value)}
-          placeholder="Describe the land — its history, surrounding area, soil quality, water sources, accessibility, and why it is a good buy..."
-          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring resize-none h-28"
-        />
+        <div className="relative">
+          <textarea
+            value={formData.about_project || ""}
+            onChange={(e) => onChange("about_project", e.target.value)}
+            placeholder="Describe the land — its history, surrounding area, soil quality, water sources, accessibility, and why it is a good buy..."
+            className="w-full py-2 pl-3 pr-11 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring resize-none h-28"
+          />
+          <VoiceInputButton
+            fieldLabel="About the Land"
+            alignTop
+            value={formData.about_project || ""}
+            onChange={(next) => onChange("about_project", next)}
+          />
+        </div>
       </div>
 
       {/* Seller / Associate + Ownership */}
@@ -383,20 +411,21 @@ export default function PropertyFormStep1({ formData, onChange, errors = {} }: a
         <label className="text-xs font-medium text-muted-foreground block mb-1.5">
           Key Highlights (one per line or comma-separated)
         </label>
-        <textarea
-          value={highlightsText}
-          onChange={(e) => {
-            const raw = e.target.value
-            setHighlightsText(raw)
-            const items = raw
-              .split(/[\n,]/)
-              .map((item: string) => item.trim())
-              .filter((item: string) => item)
-            onChange("project_highlights", items)
-          }}
-          placeholder={"Fertile black soil land, Nearest highway 2 km\nYear-round water (borewell + canal)\nClear title, registry ready\nGood road access from main village"}
-          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring resize-none h-28"
-        />
+        <div className="relative">
+          <textarea
+            value={highlightsText}
+            onChange={(e) => updateHighlights(e.target.value)}
+            placeholder={"Fertile black soil land, Nearest highway 2 km\nYear-round water (borewell + canal)\nClear title, registry ready\nGood road access from main village"}
+            className="w-full py-2 pl-3 pr-11 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring resize-none h-28"
+          />
+          <VoiceInputButton
+            fieldLabel="Key Highlights"
+            alignTop
+            separator={"\n"}
+            value={highlightsText}
+            onChange={updateHighlights}
+          />
+        </div>
         <p className="text-xs text-muted-foreground mt-1">
           Separate highlights with a new line or a comma — each becomes a bullet point on the listing page
         </p>
