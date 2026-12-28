@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { formatPriceToIndian } from "@/lib/utils"
+import VoiceInputButton from "./voice-input-button"
 
 // Approximate conversion of each land unit to square feet (standard India values)
 const UNIT_TO_SQFT: Record<string, number> = {
@@ -76,7 +77,8 @@ export default function PropertyFormStep2({ formData, onChange, errors = {} }: a
         <p className="text-sm text-muted-foreground">Area, pricing, and land-specific details</p>
       </div>
 
-      {/* Price */}
+      {/* Total price + Price per unit */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       <div>
         <label className="text-xs font-medium text-muted-foreground block mb-1.5">Total Price (₹) *</label>
         <input
@@ -101,6 +103,28 @@ export default function PropertyFormStep2({ formData, onChange, errors = {} }: a
             Display: ₹{getPricePreview(formData.lowest_price)}
           </p>
         )}
+      </div>
+      <div>
+        <label className="text-xs font-medium text-muted-foreground block mb-1.5">
+          Price per {unitLabel} (₹)
+        </label>
+        <input
+          type="number"
+          value={formData.price_per_unit || ""}
+          readOnly
+          placeholder="Auto-calculated"
+          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-muted/50 text-muted-foreground cursor-not-allowed focus:outline-none"
+        />
+        {formData.price_per_unit ? (
+          <p className="text-xs text-primary mt-1 font-medium">
+            Display: ₹{getPricePreview(formData.price_per_unit)} / {unitLabel}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground mt-1">
+            Auto-calculated from total price ÷ land area ({unitLabel})
+          </p>
+        )}
+      </div>
       </div>
 
       {/* Area */}
@@ -146,7 +170,7 @@ export default function PropertyFormStep2({ formData, onChange, errors = {} }: a
         </div>
       </div>
 
-      {/* Survey / Khasra No. + Price per unit */}
+      {/* Survey / Khasra No. */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5">Survey / Khasra No.</label>
@@ -157,23 +181,6 @@ export default function PropertyFormStep2({ formData, onChange, errors = {} }: a
             placeholder="e.g., 124/2"
             className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
           />
-        </div>
-        <div>
-          <label className="text-xs font-medium text-muted-foreground block mb-1.5">Price per {unitLabel} (₹)</label>
-          <input
-            type="number"
-            value={formData.price_per_unit || ""}
-            readOnly
-            placeholder="Auto-calculated"
-            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-muted/50 text-muted-foreground cursor-not-allowed focus:outline-none"
-          />
-          {formData.price_per_unit ? (
-            <p className="text-xs text-primary mt-1 font-medium">
-              Display: ₹{getPricePreview(formData.price_per_unit)} / {unitLabel}
-            </p>
-          ) : (
-            <p className="text-xs text-muted-foreground mt-1">Auto-calculated from total price ÷ area</p>
-          )}
         </div>
       </div>
 
@@ -233,23 +240,37 @@ export default function PropertyFormStep2({ formData, onChange, errors = {} }: a
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5">Nearest Highway / NH</label>
-          <input
-            type="text"
-            value={formData.highway_connectivity || ""}
-            onChange={(e) => onChange("highway_connectivity", e.target.value)}
-            placeholder="e.g., NH-48, 3 km"
-            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
-          />
+          <div className="relative">
+            <input
+              type="text"
+              value={formData.highway_connectivity || ""}
+              onChange={(e) => onChange("highway_connectivity", e.target.value)}
+              placeholder="e.g., NH-48, 3 km"
+              className="w-full py-2 pl-3 pr-11 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            <VoiceInputButton
+              fieldLabel="Nearest Highway"
+              value={formData.highway_connectivity || ""}
+              onChange={(next) => onChange("highway_connectivity", next)}
+            />
+          </div>
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground block mb-1.5">Nearest Town / Market (km)</label>
-          <input
-            type="text"
-            value={formData.nearest_town || ""}
-            onChange={(e) => onChange("nearest_town", e.target.value)}
-            placeholder="e.g., Alwar, 12 km"
-            className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
-          />
+          <div className="relative">
+            <input
+              type="text"
+              value={formData.nearest_town || ""}
+              onChange={(e) => onChange("nearest_town", e.target.value)}
+              placeholder="e.g., Alwar, 12 km"
+              className="w-full py-2 pl-3 pr-11 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            <VoiceInputButton
+              fieldLabel="Nearest Town"
+              value={formData.nearest_town || ""}
+              onChange={(next) => onChange("nearest_town", next)}
+            />
+          </div>
         </div>
       </div>
 

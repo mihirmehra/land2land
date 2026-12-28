@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, ArrowRight, Check } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react"
+import { useLanguage } from "@/components/i18n/language-provider"
 import PropertyFormStep1 from "./property-form-step-1"
 import PropertyFormStep2 from "./property-form-step-2"
 import PropertyFormStep3 from "./property-form-step-3"
@@ -21,6 +22,7 @@ export default function PropertyFormMultiStep({
   onSubmit?: () => Promise<void> // Declare the type of onSubmit
 }) {
   const router = useRouter()
+  const { lang } = useLanguage()
   const [currentStep, setCurrentStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
@@ -290,6 +292,19 @@ export default function PropertyFormMultiStep({
           Step {currentStep} of {steps.length}: {steps[currentStep - 1]?.title}
         </p>
       </div>
+
+      <p
+        role="note"
+        className="notranslate mb-3 flex items-start gap-2 rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+        translate="no"
+      >
+        <Info size={16} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          {lang === "hi"
+            ? "कृपया पूरा फ़ॉर्म केवल एक ही भाषा में भरें (हिंदी या अंग्रेज़ी, दोनों नहीं)।"
+            : "Please fill the form in only one language (either Hindi or English, not both)."}
+        </span>
+      </p>
 
       {/* Form Steps */}
       <div className="bg-card border border-border rounded-lg p-6 mb-6">
