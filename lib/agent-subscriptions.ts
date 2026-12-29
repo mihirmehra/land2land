@@ -3,7 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb"
 import type { SubscriptionBillingCycle, SubscriptionPlanCode } from "@/lib/models"
 import { createUserNotification, ensureNotificationIndexes } from "@/lib/notifications"
 import { migrateShowcaseCreditScale, SHOWCASE_CREDITS_PER_PAGE } from "@/lib/digital-showcases"
-import { LEGACY_PLAN_CODES, PLAN_CATALOG, PLAN_CATALOG_VERSION, planShowcaseCredits, SHOWCASE_COST_CREDITS } from "@/lib/subscription-plan-catalog"
+import { LEGACY_PLAN_CODES, PLAN_CATALOG, PLAN_CATALOG_VERSION, PLAN_CONTENT_VERSION, planShowcaseCredits, SHOWCASE_COST_CREDITS } from "@/lib/subscription-plan-catalog"
 
 export const SUBSCRIPTION_COLLECTIONS = {
   plans: "subscription_plans",
@@ -214,6 +214,13 @@ export async function syncPlanCatalog(db: Db, actorId?: ObjectId) {
     } catch (error: any) {
       if (error?.code !== 11000) throw error
     }
+  }
+  // Copy-only refresh: prices, limits and validity that admins may have edited are left untouched.
+  for (const plan of PLAN_CATALOG) {
+    await collection.updateOne(
+      { plan_code: plan.plan_code, content_version: { $not: { $gte: PLAN_CONTENT_VERSION } } },
+      { $set: { description: plan.description, benefits: plan.benefits, content_version: PLAN_CONTENT_VERSION, updated_at: now } },
+    )
   }
   await collection.updateMany(
     { plan_code: { $in: [...LEGACY_PLAN_CODES] }, legacy: { $ne: true } },
@@ -624,8 +631,10 @@ export async function assignAgentPlan(input: {
         if (alreadyAssigned) return serializeMongoValue(alreadyAssigned)
       }
       if (payment.status !== "pending") throw new AgentSubscriptionError("This payment order is no longer payable.", 409, "PAYMENT_ALREADY_PROCESSED")
-      if (Number(payment.amount) !== Number(plan.price_amount) || payment.currency !== (plan.currency || "INR")) {
-        throw new AgentSubscriptionError("The plan price changed after this payment order was created. Start checkout again.", 409, "PLAN_PRICE_CHANGED")
+      // The order was priced and verified against the gateway at checkout time. A later admin price change
+      // must not strand a captured payment, so only the order's own snapshot is checked here.
+      if (!Number.isFinite(Number(payment.amount)) || Math.round(Number(payment.amount) * 100) !== Number(payment.amount_paise)) {
+        throw new AgentSubscriptionError("The payment order amount is inconsistent.", 409, "PAYMENT_AMOUNT_INCONSISTENT")
       }
     }
     if (plan.legacy === true) throw new AgentSubscriptionError("This legacy plan can no longer be assigned.")
@@ -638,7 +647,7 @@ export async function assignAgentPlan(input: {
     if ((!planUnlimited && (planQuota === null || !Number.isInteger(Number(planQuota)) || Number(planQuota) < 0))) {
       throw new AgentSubscriptionError("Configure this plan's publishing limit before assignment.")
     }
-    if (plan.status !== "active") {
+    if (plan.status !== "active" && !paymentId) {
       throw new AgentSubscriptionError("Inactive plans cannot be assigned.")
     }
     if (plan.plan_code === "free" && input.customQuota === undefined) {

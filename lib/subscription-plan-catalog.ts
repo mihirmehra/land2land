@@ -8,6 +8,8 @@
  */
 
 export const PLAN_CATALOG_VERSION = 2
+/** Raised when only descriptions and benefits change, so admin-edited prices and limits are never reset. */
+export const PLAN_CONTENT_VERSION = 1
 export const SHOWCASE_COST_CREDITS = 100
 
 export const CATALOG_PLAN_CODES = ["free", "basic", "standard", "professional", "premium", "business", "enterprise"] as const
@@ -36,51 +38,51 @@ export type CatalogPlan = {
 export const PLAN_CATALOG: CatalogPlan[] = [
   {
     plan_code: "free", name: "Free", billing_cycle: "free", price_amount: 0,
-    description: "Start your real estate journey with Land2Land and publish your first five land listings for free, with no expiry.",
+    description: "Start your Land2Land journey with five free property listings and access to the associate dashboard, with no subscription expiry.",
     publishing_limit: 5, unlimited_listings: false, showcase_credits: 0, showcase_unlimited: false, showcase_enabled: false,
-    benefits: ["Publish up to 5 property listings", "No subscription expiry", "Associate dashboard access", "Manage property listings", "Receive buyer enquiries", "Lead management", "Property brochure PDF downloads"],
+    benefits: ["Publish up to 5 properties", "No subscription expiry", "Associate dashboard access", "Receive buyer enquiries", "Manage property listings", "Lead management", "Access Land2Land rewards"],
     display_order: 0, featured: false, purchase_enabled: false,
   },
   {
     plan_code: "basic", name: "Basic", billing_cycle: "monthly", price_amount: 999,
-    description: "An affordable starter plan for individual property agents who want to publish and promote their land listings.",
+    description: "A simple starter plan for individual property agents who want to publish and promote their land listings.",
     publishing_limit: 3, unlimited_listings: false, showcase_credits: 100, showcase_unlimited: false, showcase_enabled: true,
-    benefits: ["Publish up to 3 property listings", "1 digital property showcase page", "100 showcase credits", "1 month subscription validity", "Professional property brochure PDF", "OTP-verified buyer enquiries", "Associate dashboard access", "Lead management", "Downloadable payment invoice"],
+    benefits: ["Publish up to 3 properties", "1 digital property showcase page", "100 showcase credits", "1 month subscription validity", "Professional property brochure", "Verified buyer enquiries", "Associate dashboard access", "Lead management", "Downloadable subscription invoice"],
     display_order: 1, featured: false, purchase_enabled: true,
   },
   {
     plan_code: "standard", name: "Standard", billing_cycle: "quarterly", price_amount: 2999,
-    description: "Designed for active property brokers who need more listings and professional digital showcases.",
+    description: "For active property brokers who need more listings and additional digital showcase opportunities.",
     publishing_limit: 10, unlimited_listings: false, showcase_credits: 200, showcase_unlimited: false, showcase_enabled: true,
-    benefits: ["Publish up to 10 property listings", "2 digital property showcase pages", "200 showcase credits", "3 months subscription validity", "Professional property brochure PDFs", "OTP-verified buyer enquiries", "Lead management", "Property listing management", "Downloadable payment invoice"],
+    benefits: ["Publish up to 10 properties", "2 digital property showcase pages", "200 showcase credits", "3 months subscription validity", "Professional property brochures", "Verified buyer enquiries", "Lead management", "Property listing management", "Downloadable subscription invoice"],
     display_order: 2, featured: false, purchase_enabled: true,
   },
   {
     plan_code: "professional", name: "Professional", billing_cycle: "quarterly", price_amount: 5499,
-    description: "The recommended plan for professional property agents looking to grow their land portfolio and generate more verified enquiries.",
+    description: "A complete growth plan for professional property agents managing a larger property portfolio.",
     publishing_limit: 20, unlimited_listings: false, showcase_credits: 500, showcase_unlimited: false, showcase_enabled: true,
-    benefits: ["Publish up to 20 property listings", "5 digital property showcase pages", "500 showcase credits", "3 months subscription validity", "Professional property brochure PDFs", "OTP-verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable payment invoice"],
+    benefits: ["Publish up to 20 properties", "5 digital property showcase pages", "500 showcase credits", "3 months subscription validity", "Professional property brochures", "Verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable subscription invoice"],
     display_order: 3, featured: true, purchase_enabled: true,
   },
   {
     plan_code: "premium", name: "Premium", billing_cycle: "half_yearly", price_amount: 12499,
-    description: "A powerful six-month plan for established real estate agents managing a larger property portfolio.",
+    description: "For established property professionals who need more listing capacity and greater digital property presentation opportunities.",
     publishing_limit: 50, unlimited_listings: false, showcase_credits: 1000, showcase_unlimited: false, showcase_enabled: true,
-    benefits: ["Publish up to 50 property listings", "10 digital property showcase pages", "1,000 showcase credits", "6 months subscription validity", "Professional property brochure PDFs", "OTP-verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable payment invoice"],
+    benefits: ["Publish up to 50 properties", "10 digital property showcase pages", "1,000 showcase credits", "6 months subscription validity", "Professional property brochures", "Verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable subscription invoice"],
     display_order: 4, featured: false, purchase_enabled: true,
   },
   {
     plan_code: "business", name: "Business", billing_cycle: "yearly", price_amount: 22499,
-    description: "An annual subscription designed for real estate agencies and businesses managing multiple property listings.",
+    description: "An annual plan for real estate businesses managing a large portfolio of land listings.",
     publishing_limit: 100, unlimited_listings: false, showcase_credits: 2000, showcase_unlimited: false, showcase_enabled: true,
-    benefits: ["Publish up to 100 property listings", "20 digital property showcase pages", "2,000 showcase credits", "12 months subscription validity", "Professional property brochure PDFs", "OTP-verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable payment invoice"],
+    benefits: ["Publish up to 100 properties", "20 digital property showcase pages", "2,000 showcase credits", "12 months subscription validity", "Professional property brochures", "Verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable subscription invoice"],
     display_order: 5, featured: false, purchase_enabled: true,
   },
   {
     plan_code: "enterprise", name: "Enterprise", billing_cycle: "yearly", price_amount: 49999,
-    description: "Our highest-level annual subscription for large real estate companies, agencies and high-volume property professionals.",
+    description: "A high-capacity annual plan for large real estate agencies and property businesses.",
     publishing_limit: null, unlimited_listings: true, showcase_credits: 0, showcase_unlimited: true, showcase_enabled: true,
-    benefits: ["Unlimited property listings", "Unlimited digital property showcase pages", "12 months subscription validity", "Unlimited showcase allowance", "Professional property brochure PDFs", "OTP-verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable payment invoice"],
+    benefits: ["Unlimited property listings", "Unlimited digital property showcase pages", "Unlimited showcase allowance", "12 months subscription validity", "Professional property brochures", "Verified buyer enquiries", "Lead management", "Property performance tracking", "Downloadable subscription invoice"],
     display_order: 6, featured: false, purchase_enabled: true,
   },
 ]

@@ -27,14 +27,33 @@ export async function fulfillRazorpaySubscriptionPayment(input: {
     throw Object.assign(new Error("The captured payment does not match this Land2Land order."), { status: 400 })
   }
 
-  await assignAgentPlan({
-    agentId: new ObjectId(paymentRecord.agent_id).toHexString(),
-    planCode: paymentRecord.plan_code,
-    actorId: new ObjectId(paymentRecord.agent_id),
-    note: `Paid Razorpay order ${paymentRecord.provider_order_id}`,
-    paymentId: new ObjectId(paymentRecord._id).toHexString(),
-    providerReference: paymentId,
-  })
+  try {
+    await assignAgentPlan({
+      agentId: new ObjectId(paymentRecord.agent_id).toHexString(),
+      planCode: paymentRecord.plan_code,
+      actorId: new ObjectId(paymentRecord.agent_id),
+      note: `Paid Razorpay order ${paymentRecord.provider_order_id}`,
+      paymentId: new ObjectId(paymentRecord._id).toHexString(),
+      providerReference: paymentId,
+    })
+  } catch (error) {
+    // A captured payment that cannot be activated must be visible to administrators, not silently retried.
+    await db.collection(SUBSCRIPTION_COLLECTIONS.payments).updateOne(
+      { _id: new ObjectId(paymentRecord._id), status: "pending" },
+      {
+        $set: {
+          fulfillment_error: {
+            code: (error as { code?: string })?.code || "FULFILLMENT_FAILED",
+            message: error instanceof Error ? error.message.slice(0, 300) : "unknown",
+            provider_payment_id: paymentId,
+            at: new Date(),
+          },
+          updated_at: new Date(),
+        },
+      },
+    ).catch(() => undefined)
+    throw error
+  }
 
   await db.collection(SUBSCRIPTION_COLLECTIONS.payments).updateOne(
     { _id: new ObjectId(paymentRecord._id), provider: "razorpay", provider_order_id: paymentRecord.provider_order_id },
