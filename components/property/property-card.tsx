@@ -4,6 +4,7 @@ import { MapPin, Bed, Bath, Maximize2 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { formatPriceRange, getPropertyUrl } from "@/lib/utils"
 import { PropertyWhatsAppLink } from "@/components/ui/whatsapp-button"
+import CompareToggle from "@/components/property/compare-toggle"
 
 
 
@@ -55,6 +56,9 @@ export default function PropertyCard({ property }: PropertyCardProps) {
                 Hot
               </Badge>
             )}
+          </div>
+          <div className="absolute top-2 right-2">
+            <CompareToggle propertyId={property._id} propertyName={property.property_name} className="shadow-sm" />
           </div>
           <div className="absolute bottom-2 right-2 transition-opacity duration-200">
             <PropertyWhatsAppLink propertyName={property.property_name} />

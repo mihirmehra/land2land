@@ -19,6 +19,7 @@ import { cn, formatPriceToIndian } from "@/lib/utils"
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { PropertyWhatsAppMobileBar } from "@/components/ui/whatsapp-button"
 import { VerifiedEnquiryForm } from "@/components/enquiry/verified-enquiry-form"
+import CompareToggle from "@/components/property/compare-toggle"
 
 // Import modular components
 import { HeroBanner } from "@/components/property/hero-banner"
@@ -300,6 +301,7 @@ export function PropertyDetailClient({
             >
               <Heart className={cn("h-4 w-4", isLiked && "fill-current")} aria-hidden="true" />
             </button>
+            <CompareToggle propertyId={String(property._id)} propertyName={property.property_name} className="bg-transparent" />
             <button aria-label="Share property" className="p-2 hover:bg-muted rounded-lg transition-colors">
               <Share2 className="h-4 w-4" aria-hidden="true" />
             </button>

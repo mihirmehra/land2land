@@ -15,6 +15,7 @@ import AndroidAppDownloadPrompt from "@/components/mobile/android-app-download-p
 import PullToRefresh from "@/components/mobile/pull-to-refresh"
 import PageTransition from "./page-transition"
 import { LanguageFloatingButton } from "@/components/i18n/language-toggle"
+import CompareTray from "@/components/property/compare-tray"
 
 // Lazy load non-critical below-fold components
 const Footer = lazy(() => import("./footer"))
@@ -61,6 +62,7 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
       </Suspense>
       <RoutePrefetcher />
       <PageTransition>{children}</PageTransition>
+      <CompareTray />
       {!isAuthPage && !isMedianApp && <AndroidAppDownloadPrompt />}
       {!isAuthPage && !isMedianApp && (
         <Suspense fallback={<div className="min-h-[600px] bg-gradient-to-b from-gray-50 to-white" />}>
