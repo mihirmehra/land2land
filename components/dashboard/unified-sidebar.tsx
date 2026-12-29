@@ -79,6 +79,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/properties", label: "Properties", icon: Package },
             { href: "/admin/properties/review", label: "Review Queue", icon: ClipboardCheck },
             { href: "/admin/rera-requests", label: "RERA Requests", icon: ShieldCheck },
+            { href: "/admin/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/admin/users", label: "Users", icon: Users },
             { href: "/admin/agents", label: "Agent Management", icon: Users },
             { href: "/admin/subscription-plans", label: "Plan Management", icon: Wallet },

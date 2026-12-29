@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
-import { getSiteVisitCollection } from "@/lib/site-visits"
+import { ASSOCIATE_VISIBLE_STATUSES, getSiteVisitCollection } from "@/lib/site-visits"
 
 export const dynamic = "force-dynamic"
 
@@ -15,7 +15,7 @@ export async function GET() {
 
     const db = await getDatabase()
     const visits = await getSiteVisitCollection(db)
-      .find({ associate_id: user._id.toString() })
+      .find({ associate_id: user._id.toString(), status: { $in: [...ASSOCIATE_VISIBLE_STATUSES] } })
       .sort({ scheduled_at: -1 })
       .limit(200)
       .toArray()

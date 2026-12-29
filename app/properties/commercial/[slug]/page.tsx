@@ -14,7 +14,7 @@ const baseUrl = "https://land2land.com"
 const PROPERTY_TYPE_MAP: Record<string, string[]> = {
   residential: ["apartment", "villa", "house", "flat", "penthouse", "duplex", "studio", "independent", "row house", "bungalow", "farmhouse"],
   commercial: ["office", "shop", "commercial", "showroom", "warehouse", "retail", "sco", "scf", "multiplex"],
-  plots: ["plot", "land", "agricultural", "industrial land"],
+  lands: ["plot", "land", "agricultural", "industrial land"],
 }
 
 function getPropertyTypeSlug(propertyType: string): string {
@@ -33,7 +33,7 @@ function getPropertyTypeDisplayName(slug: string): string {
   const names: Record<string, string> = {
     residential: "Residential",
     commercial: "Commercial",
-    plots: "Plots & Land",
+    lands: "Lands",
   }
   return names[slug] || "Properties"
 }

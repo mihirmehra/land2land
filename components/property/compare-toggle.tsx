@@ -11,9 +11,17 @@ interface CompareToggleProps {
   propertyName?: string
   className?: string
   showLabel?: boolean
+  /** Unselected state blends into its container (e.g. a header) instead of using a filled background. */
+  ghost?: boolean
 }
 
-export default function CompareToggle({ propertyId, propertyName, className, showLabel = false }: CompareToggleProps) {
+export default function CompareToggle({
+  propertyId,
+  propertyName,
+  className,
+  showLabel = false,
+  ghost = false,
+}: CompareToggleProps) {
   const { has, add, remove } = useCompare()
   const selected = has(propertyId)
   const label = selected ? "Remove from comparison" : "Add to comparison"
@@ -38,7 +46,9 @@ export default function CompareToggle({ propertyId, propertyName, className, sho
       aria-label={propertyName ? `${label}: ${propertyName}` : label}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-lg p-2 text-xs font-medium transition-colors",
-        selected ? "bg-primary text-primary-foreground" : "bg-background/90 text-foreground hover:bg-muted",
+        selected
+          ? "bg-primary text-primary-foreground"
+          : cn("text-foreground hover:bg-muted", ghost ? "bg-transparent" : "bg-background/90"),
         className,
       )}
     >

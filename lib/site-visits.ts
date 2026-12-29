@@ -10,18 +10,38 @@ const IST_OFFSET_MINUTES = 330
 export const SITE_VISIT_SLOTS = ["10:00", "11:00", "12:00", "13:00", "15:00", "16:00", "17:00"] as const
 export type SiteVisitSlot = (typeof SITE_VISIT_SLOTS)[number]
 
-export const SITE_VISIT_STATUSES = ["requested", "confirmed", "rescheduled", "cancelled", "completed"] as const
+// A new booking starts as "pending_review": only the buyer and admins can see it. An admin approving it moves it to
+// "requested", which is what the associate sees as a new request.
+export const SITE_VISIT_STATUSES = [
+  "pending_review",
+  "requested",
+  "confirmed",
+  "rescheduled",
+  "cancelled",
+  "completed",
+  "rejected",
+] as const
 export type SiteVisitStatus = (typeof SITE_VISIT_STATUSES)[number]
 
 // Statuses that hold a slot. Used for the unique double-booking index.
-export const ACTIVE_VISIT_STATUSES: readonly SiteVisitStatus[] = ["requested", "confirmed", "rescheduled"]
+export const ACTIVE_VISIT_STATUSES: readonly SiteVisitStatus[] = ["pending_review", "requested", "confirmed", "rescheduled"]
+
+// Statuses the associate may see and act on. Anything before admin approval stays hidden from them.
+export const ASSOCIATE_VISIBLE_STATUSES: readonly SiteVisitStatus[] = [
+  "requested",
+  "confirmed",
+  "rescheduled",
+  "cancelled",
+  "completed",
+]
 
 export const MIN_LEAD_HOURS = 12
 export const MAX_ADVANCE_DAYS = 30
 export const MAX_VISIT_NOTE_LENGTH = 500
 
-export type VisitActor = "buyer" | "associate"
-export type VisitAction = "confirm" | "propose" | "accept" | "cancel" | "complete"
+export type VisitActor = "buyer" | "associate" | "admin"
+export type VisitAction = "approve" | "reject" | "confirm" | "propose" | "accept" | "cancel" | "complete"
+export const MAX_REJECTION_REASON_LENGTH = 300
 
 export interface SiteVisit {
   _id: ObjectId
@@ -37,6 +57,9 @@ export interface SiteVisit {
   status: SiteVisitStatus
   active: boolean
   proposed_by?: VisitActor
+  reviewed_by?: string
+  reviewed_at?: Date
+  rejection_reason?: string
   history: Array<{ status: SiteVisitStatus; at: Date; actor: VisitActor | "system"; scheduled_at: Date }>
   created_at: Date
   updated_at: Date
@@ -107,12 +130,21 @@ export function resolveTransition(
   const deny = (error: string): TransitionResult => ({ ok: false, error })
 
   switch (action) {
+    case "approve":
+      if (actor !== "admin") return deny("Only an admin can approve a visit request.")
+      if (status !== "pending_review") return deny("Only a request awaiting review can be approved.")
+      return { ok: true, next: "requested", needsSlot: false }
+    case "reject":
+      if (actor !== "admin") return deny("Only an admin can decline a visit request.")
+      if (status !== "pending_review") return deny("Only a request awaiting review can be declined.")
+      return { ok: true, next: "rejected", needsSlot: false }
     case "confirm":
       if (actor !== "associate") return deny("Only the associate can confirm a visit request.")
       if (status !== "requested") return deny("Only a new request can be confirmed.")
       return { ok: true, next: "confirmed", needsSlot: false }
     case "propose":
       if (actor !== "associate") return deny("Only the associate can propose another slot.")
+      if (status === "pending_review") return deny("This request is still awaiting admin review.")
       if (!ACTIVE_VISIT_STATUSES.includes(status)) return deny("This visit can no longer be rescheduled.")
       return { ok: true, next: "rescheduled", needsSlot: true }
     case "accept":
@@ -121,6 +153,7 @@ export function resolveTransition(
       return { ok: true, next: "confirmed", needsSlot: false }
     case "cancel":
       if (!ACTIVE_VISIT_STATUSES.includes(status)) return deny("This visit is already closed.")
+      if (actor === "associate" && status === "pending_review") return deny("This request is still awaiting admin review.")
       return { ok: true, next: "cancelled", needsSlot: false }
     case "complete":
       if (actor !== "associate") return deny("Only the associate can mark a visit completed.")
@@ -133,7 +166,27 @@ export function resolveTransition(
 }
 
 export function isVisitAction(value: unknown): value is VisitAction {
-  return value === "confirm" || value === "propose" || value === "accept" || value === "cancel" || value === "complete"
+  return (
+    value === "approve" ||
+    value === "reject" ||
+    value === "confirm" ||
+    value === "propose" ||
+    value === "accept" ||
+    value === "cancel" ||
+    value === "complete"
+  )
+}
+
+// The buyer/associate endpoint only serves these. Approve and reject go through the admin endpoint.
+export function isParticipantAction(value: unknown): value is Exclude<VisitAction, "approve" | "reject"> {
+  return isVisitAction(value) && value !== "approve" && value !== "reject"
+}
+
+export function sanitizeRejectionReason(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined
+  // eslint-disable-next-line no-control-regex
+  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, MAX_REJECTION_REASON_LENGTH)
+  return cleaned || undefined
 }
 
 export function isDuplicateKeyError(error: unknown): boolean {
@@ -247,9 +300,9 @@ export async function createSiteVisit(db: Db, input: CreateVisitInput): Promise<
     associate_id: input.associateId,
     note: input.note,
     scheduled_at: input.scheduledAt,
-    status: "requested",
+    status: "pending_review",
     active: true,
-    history: [{ status: "requested", at: now, actor: "buyer", scheduled_at: input.scheduledAt }],
+    history: [{ status: "pending_review", at: now, actor: "buyer", scheduled_at: input.scheduledAt }],
     created_at: now,
     updated_at: now,
   }
@@ -263,7 +316,7 @@ export async function createSiteVisit(db: Db, input: CreateVisitInput): Promise<
     throw error
   }
 
-  await notifyVisitParties(db, visit, "requested")
+  await notifyVisitParties(db, visit, "submitted")
   return { ok: true, visit }
 }
 
@@ -278,6 +331,7 @@ export async function applyVisitAction(
   actor: VisitActor,
   slot?: { scheduledAt: Date },
   now: Date = new Date(),
+  review?: { adminId: string; reason?: string },
 ): Promise<ApplyActionResult> {
   const transition = resolveTransition(visit.status, action, actor, visit.scheduled_at, now)
   if (!transition.ok) return { ok: false, code: "invalid", error: transition.error }
@@ -297,6 +351,13 @@ export async function applyVisitAction(
           scheduled_at: scheduledAt,
           updated_at: now,
           ...(action === "propose" ? { proposed_by: actor } : {}),
+          ...(action === "approve" || action === "reject"
+            ? {
+                reviewed_by: review?.adminId,
+                reviewed_at: now,
+                ...(action === "reject" && review?.reason ? { rejection_reason: review.reason } : {}),
+              }
+            : {}),
         },
         $push: { history: { status: transition.next, at: now, actor, scheduled_at: scheduledAt } },
       },
@@ -314,9 +375,11 @@ export async function applyVisitAction(
   }
 }
 
-const EVENT_COPY: Record<VisitAction | "requested", (visit: SiteVisit) => { title: string; description: string }> = {
-  requested: (v) => ({
-    title: "New site visit request",
+type VisitCopy = { title: string; description: string }
+
+const EVENT_COPY: Record<Exclude<VisitAction, "approve" | "reject"> | "submitted", (visit: SiteVisit) => VisitCopy> = {
+  submitted: (v) => ({
+    title: "Site visit request awaiting review",
     description: `${v.buyer_name} asked to visit ${v.property_name} on ${formatVisitDate(v.scheduled_at)}.`,
   }),
   confirm: (v) => ({
@@ -344,30 +407,63 @@ const EVENT_COPY: Record<VisitAction | "requested", (visit: SiteVisit) => { titl
 async function notifyVisitParties(
   db: Db,
   visit: SiteVisit,
-  event: VisitAction | "requested",
+  event: VisitAction | "submitted",
   actor: VisitActor = "buyer",
 ) {
-  const copy = EVENT_COPY[event](visit)
   const type: NotificationType = "site_visit_update"
   const eventId = `${visit._id.toString()}:${event}:${visit.scheduled_at.getTime()}`
+  const when = formatVisitDate(visit.scheduled_at)
 
   try {
-    const sendToBuyer = (href = "/buyer/site-visits") =>
-      createUserNotification(db, visit.buyer_id, { eventId, type, ...copy, href })
-    const sendToAssociate = async () => {
+    const toBuyer = (copy: VisitCopy) =>
+      createUserNotification(db, visit.buyer_id, { eventId, type, ...copy, href: "/buyer/site-visits" })
+    const toAdmins = (copy: VisitCopy) =>
+      notifyRoleUsers(db, "admin", { eventId, type, ...copy, href: "/admin/site-visits" })
+    const toAssociate = async (copy: VisitCopy) => {
       if (visit.associate_id) {
         await createUserNotification(db, visit.associate_id, { eventId, type, ...copy, href: "/associate/site-visits" })
       } else {
-        await notifyRoleUsers(db, "admin", { eventId, type, ...copy, href: "/admin/site-visits" })
+        await toAdmins(copy)
       }
     }
 
-    if (event === "requested") {
-      await Promise.all([sendToAssociate(), sendToBuyer()])
-    } else if (actor === "associate") {
-      await sendToBuyer()
+    if (event === "submitted") {
+      await Promise.all([
+        toAdmins(EVENT_COPY.submitted(visit)),
+        toBuyer({
+          title: "Site visit request received",
+          description: `Your request to visit ${visit.property_name} on ${when} is being reviewed. We will update you shortly.`,
+        }),
+      ])
+    } else if (event === "approve") {
+      await Promise.all([
+        visit.associate_id
+          ? toAssociate({
+              title: "New site visit request",
+              description: `${visit.buyer_name} asked to visit ${visit.property_name} on ${when}.`,
+            })
+          : Promise.resolve(),
+        toBuyer({
+          title: "Site visit request approved",
+          description: `Your request to visit ${visit.property_name} on ${when} was approved and sent to the associate for confirmation.`,
+        }),
+      ])
+    } else if (event === "reject") {
+      const reason = visit.rejection_reason ? ` Reason: ${visit.rejection_reason}` : ""
+      await toBuyer({
+        title: "Site visit request declined",
+        description: `Your request to visit ${visit.property_name} on ${when} could not be accepted.${reason}`,
+      })
     } else {
-      await sendToAssociate()
+      const copy = EVENT_COPY[event](visit)
+      const cancelledBeforeApproval = visit.history.at(-2)?.status === "pending_review"
+      if (actor === "associate") {
+        await toBuyer(copy)
+      } else if (cancelledBeforeApproval) {
+        await toAdmins(copy)
+      } else {
+        await toAssociate(copy)
+      }
     }
   } catch (error) {
     // Notification failure must never undo a booking change.

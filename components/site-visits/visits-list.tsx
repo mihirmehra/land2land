@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 type Role = "buyer" | "associate"
-type VisitStatus = "requested" | "confirmed" | "rescheduled" | "cancelled" | "completed"
+type VisitStatus = "pending_review" | "requested" | "confirmed" | "rescheduled" | "cancelled" | "completed" | "rejected"
 
 interface VisitItem {
   id: string
@@ -22,24 +22,29 @@ interface VisitItem {
   status: VisitStatus
   active: boolean
   proposed_by?: Role
+  rejection_reason?: string
 }
 
 const SLOTS = ["10:00", "11:00", "12:00", "13:00", "15:00", "16:00", "17:00"]
 
 const STATUS_LABEL: Record<VisitStatus, string> = {
-  requested: "Requested",
+  pending_review: "Under review",
+  requested: "Sent to associate",
   confirmed: "Confirmed",
   rescheduled: "New time proposed",
   cancelled: "Cancelled",
   completed: "Completed",
+  rejected: "Declined",
 }
 
 const STATUS_VARIANT: Record<VisitStatus, "default" | "secondary" | "outline" | "destructive"> = {
+  pending_review: "outline",
   requested: "secondary",
   confirmed: "default",
   rescheduled: "outline",
   cancelled: "destructive",
   completed: "secondary",
+  rejected: "destructive",
 }
 
 const fetcher = async (url: string): Promise<VisitItem[]> => {
@@ -147,6 +152,17 @@ export default function VisitsList({ role }: VisitsListProps) {
               {visit.note && <p className="text-sm text-muted-foreground">{visit.note}</p>}
               {buyerCanAccept && (
                 <p className="text-sm">The associate proposed a new time. Accept it to confirm the visit.</p>
+              )}
+              {role === "buyer" && visit.status === "pending_review" && (
+                <p className="text-sm text-muted-foreground">
+                  Our team is reviewing your request. It will be sent to the associate once approved.
+                </p>
+              )}
+              {role === "buyer" && visit.status === "rejected" && (
+                <p className="text-sm text-muted-foreground">
+                  This request could not be accepted.
+                  {visit.rejection_reason ? ` Reason: ${visit.rejection_reason}` : ""}
+                </p>
               )}
 
               {visit.active && (

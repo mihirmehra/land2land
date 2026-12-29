@@ -111,15 +111,16 @@ export default function BookVisitDialog({ propertyId, propertyName }: BookVisitD
         <DialogHeader>
           <DialogTitle>Book a site visit</DialogTitle>
           <DialogDescription>
-            {propertyName}. Times are in Indian Standard Time. The associate will confirm or suggest another slot.
+            {propertyName}. Times are in Indian Standard Time. Our team reviews every request before it goes to the
+            associate.
           </DialogDescription>
         </DialogHeader>
 
         {success ? (
           <div className="space-y-4" role="status">
             <p className="text-sm">
-              Your visit request has been sent. You can track it, and accept any new time the associate suggests, under
-              My Site Visits.
+              Your visit request has been submitted and is being reviewed by our team. Once approved it goes to the
+              associate. You can track it, and accept any new time suggested, under My Site Visits.
             </p>
             <div className="flex gap-2">
               <Button asChild>

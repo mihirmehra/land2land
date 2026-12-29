@@ -5,8 +5,9 @@ import { getDatabase } from "@/lib/mongodb"
 import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import {
   applyVisitAction,
+  ASSOCIATE_VISIBLE_STATUSES,
   getSiteVisitCollection,
-  isVisitAction,
+  isParticipantAction,
   validateVisitSlot,
   type VisitActor,
 } from "@/lib/site-visits"
@@ -28,7 +29,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Visit not found" }, { status: 404, headers: NO_STORE })
 
     const body = await request.json().catch(() => null)
-    if (!body || typeof body !== "object" || !isVisitAction(body.action)) {
+    if (!body || typeof body !== "object" || !isParticipantAction(body.action)) {
       return NextResponse.json({ error: "Invalid action" }, { status: 400, headers: NO_STORE })
     }
 
@@ -38,7 +39,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // Same response for missing and not-yours, so visit ids cannot be probed.
     let actor: VisitActor | null = null
     if (visit && visit.buyer_id === userId) actor = "buyer"
-    else if (visit && visit.associate_id && visit.associate_id === userId) actor = "associate"
+    else if (
+      visit &&
+      visit.associate_id &&
+      visit.associate_id === userId &&
+      ASSOCIATE_VISIBLE_STATUSES.includes(visit.status)
+    ) {
+      // Requests still awaiting admin review (or declined) are invisible to the associate.
+      actor = "associate"
+    }
     if (!visit || !actor) return NextResponse.json({ error: "Visit not found" }, { status: 404, headers: NO_STORE })
 
     let slot: { scheduledAt: Date } | undefined

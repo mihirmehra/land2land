@@ -6,7 +6,9 @@ vi.mock("@/lib/notifications", () => ({
 }))
 
 import {
+  isParticipantAction,
   resolveTransition,
+  sanitizeRejectionReason,
   sanitizeVisitNote,
   sanitizeVisitPhone,
   slotToUtc,
@@ -78,6 +80,34 @@ describe("resolveTransition", () => {
     expect(resolveTransition("completed", "cancel", "buyer", future, NOW).ok).toBe(false)
   })
 
+  it("lets only an admin approve a request that is awaiting review", () => {
+    expect(resolveTransition("pending_review", "approve", "admin", future, NOW)).toMatchObject({ ok: true, next: "requested" })
+    expect(resolveTransition("pending_review", "approve", "associate", future, NOW).ok).toBe(false)
+    expect(resolveTransition("pending_review", "approve", "buyer", future, NOW).ok).toBe(false)
+    expect(resolveTransition("requested", "approve", "admin", future, NOW).ok).toBe(false)
+  })
+
+  it("lets only an admin decline a request that is awaiting review", () => {
+    expect(resolveTransition("pending_review", "reject", "admin", future, NOW)).toMatchObject({ ok: true, next: "rejected" })
+    expect(resolveTransition("pending_review", "reject", "associate", future, NOW).ok).toBe(false)
+    expect(resolveTransition("confirmed", "reject", "admin", future, NOW).ok).toBe(false)
+  })
+
+  it("keeps the associate out of a request until it is approved", () => {
+    expect(resolveTransition("pending_review", "confirm", "associate", future, NOW).ok).toBe(false)
+    expect(resolveTransition("pending_review", "propose", "associate", future, NOW).ok).toBe(false)
+    expect(resolveTransition("pending_review", "cancel", "associate", future, NOW).ok).toBe(false)
+  })
+
+  it("lets the buyer cancel while a request is still under review", () => {
+    expect(resolveTransition("pending_review", "cancel", "buyer", future, NOW)).toMatchObject({ ok: true, next: "cancelled" })
+  })
+
+  it("treats a declined request as closed", () => {
+    expect(resolveTransition("rejected", "cancel", "buyer", future, NOW).ok).toBe(false)
+    expect(resolveTransition("rejected", "approve", "admin", future, NOW).ok).toBe(false)
+  })
+
   it("only completes confirmed visits whose time has passed", () => {
     expect(resolveTransition("confirmed", "complete", "associate", past, NOW)).toMatchObject({ ok: true, next: "completed" })
     expect(resolveTransition("confirmed", "complete", "associate", future, NOW).ok).toBe(false)
@@ -98,5 +128,22 @@ describe("sanitizers", () => {
     expect(sanitizeVisitPhone("+91 98765 43210")).toBe("+919876543210")
     expect(sanitizeVisitPhone("12345")).toBeUndefined()
     expect(sanitizeVisitPhone("call me")).toBeUndefined()
+  })
+})
+
+describe("admin review guards", () => {
+  it("keeps approve and reject off the buyer and associate endpoint", () => {
+    expect(isParticipantAction("approve")).toBe(false)
+    expect(isParticipantAction("reject")).toBe(false)
+    expect(isParticipantAction("confirm")).toBe(true)
+    expect(isParticipantAction("cancel")).toBe(true)
+    expect(isParticipantAction("nope")).toBe(false)
+  })
+
+  it("cleans and limits the rejection reason", () => {
+    expect(sanitizeRejectionReason("  Not available\u0000 that day ")).toBe("Not available  that day")
+    expect(sanitizeRejectionReason("x".repeat(900))?.length).toBe(300)
+    expect(sanitizeRejectionReason("   ")).toBeUndefined()
+    expect(sanitizeRejectionReason(42)).toBeUndefined()
   })
 })
