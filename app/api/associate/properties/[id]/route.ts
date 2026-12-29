@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
 import { validatePropertyRequiredFields } from "@/lib/property-validation"
+import { applyLandRecordInput } from "@/lib/land-records"
 import { AgentSubscriptionError, removeListingWithQuotaRefund, updateAssociateListingWithQuota } from "@/lib/agent-subscriptions"
 
 export async function GET(
@@ -46,7 +47,9 @@ export async function PUT(
     }
 
     const db = await getDatabase()
-    const body = await req.json()
+    const landInput = applyLandRecordInput(await req.json())
+    if (!landInput.ok) return NextResponse.json({ error: landInput.error }, { status: 400 })
+    const body = landInput.body
     const ownershipFilter = user.user_type === "admin"
       ? { _id: new ObjectId(id) }
       : { _id: new ObjectId(id), associate: { $in: [user._id, user._id?.toString()] } }
