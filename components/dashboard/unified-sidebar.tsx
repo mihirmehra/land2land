@@ -40,6 +40,7 @@ import {
   PanelsTopLeft,
   House,
   CircleHelp,
+  CalendarClock,
 } from "lucide-react"
 
 type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
@@ -130,6 +131,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/associate/dashboard", label: "Dashboard", icon: Home },
             { href: "/associate/properties", label: "Properties", icon: Package },
             { href: "/associate/leads", label: "Leads", icon: Users },
+            { href: "/associate/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/associate/rewards", label: "Tasks & Points", icon: CircleDollarSign },
             { href: "/associate/reviews", label: "My Reviews", icon: Star },
             { href: "/associate/subscription", label: "My Plan", icon: Wallet },
@@ -170,6 +172,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/buyer", label: "Dashboard", icon: Home },
             { href: "/buyer/saved-properties", label: "Saved Properties", icon: Heart },
             { href: "/buyer/inquiries", label: "Inquiries", icon: FileText },
+            { href: "/buyer/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/buyer/messages", label: "Messages", icon: MessageSquare },
           ],
         },

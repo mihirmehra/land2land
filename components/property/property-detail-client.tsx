@@ -20,6 +20,7 @@ import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { PropertyWhatsAppMobileBar } from "@/components/ui/whatsapp-button"
 import { VerifiedEnquiryForm } from "@/components/enquiry/verified-enquiry-form"
 import CompareToggle from "@/components/property/compare-toggle"
+import BookVisitDialog from "@/components/site-visits/book-visit-dialog"
 
 // Import modular components
 import { HeroBanner } from "@/components/property/hero-banner"
@@ -306,6 +307,7 @@ export function PropertyDetailClient({
               <Share2 className="h-4 w-4" aria-hidden="true" />
             </button>
             <ReportContentDialog targetType="property" targetId={String(property._id)} />
+            <BookVisitDialog propertyId={String(property._id)} propertyName={property.property_name} />
             <Button size="sm" asChild>
               <a href="#enquiry">Enquire Now</a>
             </Button>
