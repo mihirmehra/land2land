@@ -2,7 +2,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useFavorites } from "@/hooks/use-favorites"
 import useSWR from "swr"
 import {
   ArrowRight,
@@ -59,8 +59,6 @@ const fetcher = async (url: string): Promise<ListingResponse> => {
 }
 
 function PropertyCard({ listing }: { listing: ListingSummary }) {
-  const [isSaved, setIsSaved] = useState(false)
-
   const image = listing.main_thumbnail || listing.images?.[0]
 
   const location = [
@@ -81,45 +79,10 @@ function PropertyCard({ listing }: { listing: ListingSummary }) {
     formatPriceRange(listing.lowest_price, listing.max_price) ||
     "Price on request"
 
-  // Read saved properties after the component mounts.
-  useEffect(() => {
-    try {
-      const saved: ListingSummary[] = JSON.parse(
-        localStorage.getItem("favoriteProperties") || "[]"
-      )
-
-      setIsSaved(
-        saved.some((property) => property._id === listing._id)
-      )
-    } catch {
-      setIsSaved(false)
-    }
-  }, [listing._id])
-
-  // Preserve the existing saved-properties functionality.
+  const { isFavorite, toggle } = useFavorites()
+  const isSaved = isFavorite(listing._id)
   const toggleSaved = () => {
-    try {
-      const saved: ListingSummary[] = JSON.parse(
-        localStorage.getItem("favoriteProperties") || "[]"
-      )
-
-      const alreadySaved = saved.some(
-        (property) => property._id === listing._id
-      )
-
-      const next = alreadySaved
-        ? saved.filter((property) => property._id !== listing._id)
-        : [...saved, listing]
-
-      localStorage.setItem(
-        "favoriteProperties",
-        JSON.stringify(next)
-      )
-
-      setIsSaved(!alreadySaved)
-    } catch {
-      setIsSaved(false)
-    }
+    void toggle(listing)
   }
 
   return (

@@ -35,6 +35,7 @@ export const RATE_LIMIT_PRESETS = {
   register: { name: "register", ip: { limit: 30, windowSeconds: 3600 }, identifier: { limit: 5, windowSeconds: 3600 } },
   voiceSearch: { name: "voice_search", ip: { limit: 60, windowSeconds: 600 } },
   checkout: { name: "checkout", ip: { limit: 60, windowSeconds: 3600 }, identifier: { limit: 15, windowSeconds: 3600 } },
+  favorites: { name: "favorites", ip: { limit: 600, windowSeconds: 600 }, identifier: { limit: 300, windowSeconds: 600 } },
   checkoutVerify: { name: "checkout_verify", ip: { limit: 120, windowSeconds: 3600 }, identifier: { limit: 40, windowSeconds: 3600 } },
 } satisfies Record<string, RateLimitPreset>
 
