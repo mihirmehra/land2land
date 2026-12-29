@@ -2,6 +2,7 @@ import { ObjectId, type Db } from "mongodb"
 import { assignAgentPlan, SUBSCRIPTION_COLLECTIONS } from "@/lib/agent-subscriptions"
 import { issueInvoiceForPayment } from "@/lib/invoices"
 import { getRazorpayPayment } from "@/lib/razorpay"
+import { createUserNotification } from "@/lib/notifications"
 
 export async function fulfillRazorpaySubscriptionPayment(input: {
   db: Db
@@ -65,6 +66,19 @@ export async function fulfillRazorpaySubscriptionPayment(input: {
       },
     },
   )
+
+  // The payment id is the event id, so verify and webhook paths create (and push) at most one notification.
+  try {
+    await createUserNotification(db, new ObjectId(paymentRecord.agent_id).toHexString(), {
+      eventId: new ObjectId(paymentRecord._id).toHexString(),
+      type: "subscription_payment_success",
+      title: "Subscription payment successful",
+      description: "Your payment was received and your plan is active.",
+      href: "/associate/subscription",
+    })
+  } catch (error) {
+    console.error("[razorpay-fulfillment] Payment notification skipped:", error instanceof Error ? error.message : "unknown")
+  }
 
   // Payment and plan activation are already committed; an invoice problem must not undo them.
   // Missing invoices are issued on demand the next time the associate opens billing history.

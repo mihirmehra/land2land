@@ -1,5 +1,6 @@
 import type { ClientSession, Db, Document } from "mongodb"
 import { getSafeInternalHref } from "@/lib/safe-internal-href"
+import { sendPushNotification } from "@/lib/push"
 
 export const NOTIFICATIONS_COLLECTION = "notifications"
 
@@ -13,6 +14,9 @@ export type NotificationType =
   | "buyer_message_reply"
   | "reward_credited"
   | "welcome_credits_unlocked"
+  | "subscription_payment_success"
+  | "subscription_expiring"
+  | "follow_up_reminder"
   | "showcase_submitted"
   | "showcase_published"
   | "showcase_approved"
@@ -81,7 +85,7 @@ export async function createUserNotification(
   const safeHref = getSafeInternalHref(input.href)
   const notificationId = `${input.type}:${userId}:${input.eventId}`
 
-  await getNotificationCollection(db).updateOne(
+  const result = await getNotificationCollection(db).updateOne(
     { _id: notificationId },
     {
       $setOnInsert: {
@@ -96,6 +100,12 @@ export async function createUserNotification(
     },
     { upsert: true, ...(session ? { session } : {}) },
   )
+
+  // Push only for a newly created record, so webhook retries cannot send duplicates.
+  // Inside a transaction the record may still roll back, so those callers do not push.
+  if (result.upsertedCount === 1 && !session) {
+    await sendPushNotification(db, userId, { type: input.type, href: safeHref })
+  }
 }
 
 export async function notifyRoleUsers(
