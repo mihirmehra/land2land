@@ -9,6 +9,7 @@ import NavigationProgress from "./navigation-progress"
 import RoutePrefetcher from "./route-prefetcher"
 import MedianBridge from "@/components/mobile/median-bridge"
 import PushIdentitySync from "@/components/mobile/push-identity-sync"
+import PushClickRouter from "@/components/mobile/push-click-router"
 import ConnectivityRecoveryController from "@/components/mobile/connectivity-recovery-controller"
 import AndroidAppDownloadPrompt from "@/components/mobile/android-app-download-prompt"
 import PullToRefresh from "@/components/mobile/pull-to-refresh"
@@ -38,6 +39,7 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
       <>
         <MedianBridge />
         <PushIdentitySync />
+        <PushClickRouter />
         {pathname !== "/offline" && <ConnectivityRecoveryController />}
         <PullToRefresh />
         {children}
@@ -51,6 +53,7 @@ export default function FrontendLayout({ children, isMedianApp }: { children: Re
       {isMedianApp ? <MedianAppHeader /> : <MegaMenuHeader />}
       <MedianBridge />
       <PushIdentitySync />
+      <PushClickRouter />
       <ConnectivityRecoveryController />
       <PullToRefresh />
       <Suspense fallback={null}>
