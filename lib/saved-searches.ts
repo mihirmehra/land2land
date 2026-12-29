@@ -231,7 +231,7 @@ export async function deleteSavedSearch(userId: string, id: string) {
 export async function dispatchSavedSearchAlerts(listingId: string): Promise<{ matched: number; alerted: number }> {
   if (!ObjectId.isValid(listingId)) return { matched: 0, alerted: 0 }
   const db = await getDatabase()
-  const property = (await db.collection("properties").findOne({ _id: new ObjectId(listingId) })) as Record<string, unknown> | null
+  const property = (await db.collection("listings").findOne({ _id: new ObjectId(listingId) })) as Record<string, unknown> | null
   if (!property || !isPublicListing(property)) return { matched: 0, alerted: 0 }
 
   await ensureIndexes()
