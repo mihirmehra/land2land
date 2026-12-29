@@ -17,6 +17,7 @@ export type NotificationType =
   | "subscription_payment_success"
   | "subscription_expiring"
   | "follow_up_reminder"
+  | "saved_search_match"
   | "showcase_submitted"
   | "showcase_published"
   | "showcase_approved"

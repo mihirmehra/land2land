@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb"
 import { getDatabase } from "@/lib/mongodb"
 import { creditAutomaticRewardsForEvent, seedAutomaticRewardTasks } from "@/lib/automatic-rewards"
 import { createUserNotification } from "@/lib/notifications"
+import { dispatchSavedSearchAlerts } from "@/lib/saved-searches"
 import type { reviewListingWithQuota } from "@/lib/agent-subscriptions"
 
 type ReviewResult = Awaited<ReturnType<typeof reviewListingWithQuota>>
@@ -26,6 +27,11 @@ export async function applyListingReviewEffects(input: {
   if (action === "approve") {
     await seedAutomaticRewardTasks(db, adminId)
     await creditAutomaticRewardsForEvent(new ObjectId(associateId), "listing_approved")
+    try {
+      await dispatchSavedSearchAlerts(listingId)
+    } catch (alertError) {
+      console.error("[v0] Could not dispatch saved search alerts:", alertError)
+    }
   }
   try {
     const listingName = result.property?.property_name || "your property"
