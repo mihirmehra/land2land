@@ -29,7 +29,35 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { LAND_DOCUMENT_TYPES } from "@/lib/models"
+import { MUTATION_STATUS_LABELS, type LandRecords, type MutationStatus } from "@/lib/land-records"
+import ListingVerificationPanel from "@/components/admin/listing-verification-panel"
 import { formatPriceToIndian } from "@/lib/utils"
+
+function LandRecordsSummary({ landRecords }: { landRecords?: Partial<LandRecords> | null }) {
+  if (!landRecords) return null
+  const rows: Array<[string, string | undefined]> = [
+    ["Khata", landRecords.khata_number],
+    ["Khatauni", landRecords.khatauni_number],
+    ["Jamabandi", landRecords.jamabandi_number],
+    ["Reference", landRecords.land_record_reference],
+    ["Mutation", landRecords.mutation_status ? MUTATION_STATUS_LABELS[landRecords.mutation_status as MutationStatus] : undefined],
+    ...(landRecords.other_identifiers ?? []).map((item): [string, string] => [item.label, item.value]),
+  ]
+  const filled = rows.filter(([, value]) => value)
+  if (filled.length === 0) return null
+  return (
+    <div className="mt-3">
+      <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Land records (as entered by the associate)</p>
+      <div className="flex flex-wrap gap-2">
+        {filled.map(([label, value]) => (
+          <span key={`${label}-${value}`} className="rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground">
+            {label}: {value}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function PropertyReviewCard({
   property,
@@ -205,6 +233,9 @@ export default function PropertyReviewCard({
               })}
             </div>
           </div>
+
+          <LandRecordsSummary landRecords={property.land_records} />
+          {reviewStatus === "approved" && <ListingVerificationPanel property={property} />}
 
           {/* Existing rejection note */}
           {reviewStatus === "rejected" && property.review_notes && (

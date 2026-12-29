@@ -4,6 +4,7 @@ import { MongoClient, ObjectId } from "mongodb"
 import { generatePropertySchema, generatePropertyBreadcrumbSchema } from "@/lib/schema-markup-generator"
 import { PropertyDetailClient } from "@/components/property/property-detail-client"
 import { formatPriceToIndian } from "@/lib/utils"
+import { sanitizePublicListing } from "@/lib/land-records"
 import Script from "next/script"
 
 const mongoUrl = process.env.MONGODB_URI || ""
@@ -97,10 +98,10 @@ async function getProperty(slug: string): Promise<Property | null> {
     
     if (!property) return null
     
-    return {
+    return sanitizePublicListing({
       ...property,
       _id: property._id?.toString(),
-    } as Property
+    }) as unknown as Property
   } finally {
     await client.close()
   }

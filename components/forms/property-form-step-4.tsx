@@ -4,6 +4,14 @@ import type React from "react"
 import { useState } from "react"
 import { Upload, X, ImageIcon, CheckCircle2, AlertCircle, Loader2, FileImage } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { MUTATION_STATUSES, MUTATION_STATUS_LABELS } from "@/lib/land-records"
+
+const LAND_RECORD_FIELDS = [
+  { key: "khata_number", label: "Khata number", placeholder: "e.g., 124" },
+  { key: "khatauni_number", label: "Khatauni number", placeholder: "e.g., 87/2" },
+  { key: "jamabandi_number", label: "Jamabandi number", placeholder: "e.g., 2021-22" },
+  { key: "land_record_reference", label: "Land record reference", placeholder: "e.g., Khasra 45/3" },
+] as const
 
 interface UploadedImage {
   url: string
@@ -16,6 +24,13 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
   const [uploading, setUploading] = useState<Record<string, boolean>>({})
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({})
   const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({})
+
+  const landRecords: Record<string, string> =
+    formData.land_records && typeof formData.land_records === "object" ? formData.land_records : {}
+
+  const updateLandRecord = (key: string, value: string) => {
+    onChange("land_records", { ...landRecords, [key]: value })
+  }
 
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -425,6 +440,54 @@ export default function PropertyFormStep4({ formData, onChange }: any) {
           <p className="text-xs text-muted-foreground mt-1">
             {(formData.meta_description || "").length}/160 characters
           </p>
+        </div>
+      </div>
+
+      {/* Land records */}
+      <div className="border border-border rounded-xl p-4 space-y-4 bg-card">
+        <div>
+          <h4 className="font-semibold text-sm">Land Record Details</h4>
+          <p className="text-xs text-muted-foreground">
+            Optional. Enter these exactly as they appear on your documents. Our team checks them against the files you
+            upload, and they are not shown publicly.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {LAND_RECORD_FIELDS.map((field) => (
+            <div key={field.key}>
+              <label htmlFor={`land-${field.key}`} className="text-xs font-medium text-muted-foreground block mb-1.5">
+                {field.label}
+              </label>
+              <input
+                id={`land-${field.key}`}
+                type="text"
+                value={landRecords[field.key] || ""}
+                onChange={(e) => updateLandRecord(field.key, e.target.value)}
+                maxLength={60}
+                placeholder={field.placeholder}
+                className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+            </div>
+          ))}
+
+          <div>
+            <label htmlFor="land-mutation-status" className="text-xs font-medium text-muted-foreground block mb-1.5">
+              Mutation status (dakhil kharij)
+            </label>
+            <select
+              id="land-mutation-status"
+              value={landRecords.mutation_status || "unknown"}
+              onChange={(e) => updateLandRecord("mutation_status", e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-border rounded-md bg-input focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              {MUTATION_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {MUTATION_STATUS_LABELS[status]}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 

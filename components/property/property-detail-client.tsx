@@ -31,6 +31,7 @@ import { PropertyFaq } from "@/components/property/property-faq"
 import { BrochureDownload } from "@/components/property/brochure-download"
 import { SpecialSectionsRenderer } from "@/components/property/special-section"
 import { VerificationScorecard } from "@/components/property/verification-scorecard"
+import { VerificationBadge } from "@/components/property/verification-badge"
 import { ReportContentDialog } from "@/components/property/report-content-dialog"
 import { PropertyReviews } from "@/components/property/property-reviews"
 
@@ -396,6 +397,7 @@ export function PropertyDetailClient({
             )}
 
             {/* Verification Scorecard */}
+            <VerificationBadge verification={property.verification} documentsAvailable={property.documents_available} />
             <VerificationScorecard />
 
             <PropertyReviews propertyId={String(property._id)} />
