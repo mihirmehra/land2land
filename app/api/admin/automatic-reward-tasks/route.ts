@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { seedAutomaticRewardTasks } from "@/lib/automatic-rewards"
@@ -9,8 +10,9 @@ export const dynamic = "force-dynamic"
 const verificationTriggers: Record<string, string> = { profile_complete: "profile_saved", profile_photo: "profile_saved", mobile_verified: "mobile_verified", rera_approved: "rera_approved", first_listing_approved: "listing_approved" }
 
 export async function GET() {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const db = await getDatabase()
     await ensureRewardIndexes(db)
@@ -38,8 +40,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const body = await request.json()
     const task_key = typeof body.task_key === "string" ? body.task_key.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").slice(0, 60) : ""

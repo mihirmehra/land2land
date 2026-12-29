@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { ObjectId } from "mongodb"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
@@ -7,8 +8,9 @@ import { RewardError } from "@/lib/reward-system"
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const db = await getDatabase()
     const settings = await db.collection<{ _id: string; points_per_posting_credit?: number; minimum_redemption_points?: number; minimum_posting_credits?: number; maximum_posting_credits?: number; approval_required?: boolean; automatic_redemption_enabled?: boolean }>("reward_settings").findOne({ _id: "default" })
@@ -19,8 +21,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const body = await request.json()
     const rate = Number(body.points_per_posting_credit)

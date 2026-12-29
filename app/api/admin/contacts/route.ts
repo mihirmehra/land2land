@@ -1,11 +1,13 @@
 import { MongoClient } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 
 const mongoUrl = process.env.MONGODB_URI || ""
 
 export async function GET(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("help.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {

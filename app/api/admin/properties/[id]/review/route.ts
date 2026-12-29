@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { ObjectId } from "mongodb"
 import { NextResponse, type NextRequest } from "next/server"
 import {
@@ -16,10 +17,9 @@ export const revalidate = 0
 // Quota debit, approval state, and audit entry commit in one MongoDB transaction.
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.review")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const body = await req.json().catch(() => ({}))

@@ -1,13 +1,13 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { NextResponse } from "next/server"
 
 export async function GET() {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.review")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     const reviews = await db.collection("reviews").find({}).sort({ created_at: -1 }).toArray()

@@ -1,13 +1,13 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { searchParams } = new URL(req.url)
     const pageType = searchParams.get("page_type")
@@ -37,10 +37,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     const body = await req.json()

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { requireAdminApi } from "@/lib/api-auth"
 import { ObjectId } from "mongodb"
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
@@ -20,8 +21,9 @@ const publicListing = (listing: Record<string, any> | null) => {
 }
 
 export async function GET(request: Request) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("showcases.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const { db } = await connectToDatabase()
     await ensureAgentSubscriptionIndexes(db)
@@ -110,8 +112,9 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("showcases.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   let notification: { agentId: string; type: "showcase_approved" | "showcase_changes_requested" | "showcase_rejected" | "showcase_suspended" | "showcase_reactivated" | "showcase_archived"; title: string; description: string; eventId: string } | null = null
   try {
     const body = await request.json()

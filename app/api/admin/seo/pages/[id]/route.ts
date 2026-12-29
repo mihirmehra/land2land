@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
@@ -6,10 +7,9 @@ import { type NextRequest, NextResponse } from "next/server"
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     let objectId: ObjectId
     try {
@@ -35,10 +35,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     let objectId: ObjectId
     try {
@@ -85,10 +84,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     let objectId: ObjectId
     try {

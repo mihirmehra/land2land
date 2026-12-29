@@ -1,14 +1,14 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("help.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const db = await getDatabase()

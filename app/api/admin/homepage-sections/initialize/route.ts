@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import type { HomepageSection } from "@/lib/schemas"
 
@@ -121,13 +122,9 @@ export async function POST() {
   try {
     console.log("[v0] Initialize request started")
     
-    const user = await getCurrentUser()
-    console.log("[v0] User check:", user ? `${user.email} (${user.user_type})` : "Not authenticated")
-    
-    if (!user || user.user_type !== "admin") {
-      console.log("[v0] Unauthorized - not admin")
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     console.log("[v0] Connecting to database...")
     const { db } = await connectToDatabase()

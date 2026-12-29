@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  const auth = await requireAdminApi()
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
   try {
     const db = await getDatabase()

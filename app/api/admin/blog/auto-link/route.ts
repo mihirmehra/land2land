@@ -10,13 +10,15 @@
  */
 
 import { requireAdmin } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { fetchPropertyCandidates, injectPropertyLinks } from "@/lib/blog-auto-link"
 
 const mongoUrl = process.env.MONGODB_URI || ""
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return Response.json({ error: "Database not configured" }, { status: 500 })

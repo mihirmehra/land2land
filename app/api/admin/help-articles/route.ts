@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { getCurrentUser } from "@/lib/auth"
+import { hasAdminPermission } from "@/lib/admin-permissions"
 import { getDatabase } from "@/lib/mongodb"
 import { DEFAULT_HELP_ARTICLES, HELP_ROLES } from "@/lib/help-content"
 import {
@@ -38,7 +39,7 @@ const slugify = (value: string) =>
 
 async function requireAdmin() {
   const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") return null
+  if (!user || !hasAdminPermission(user, "help.manage")) return null
   return user
 }
 

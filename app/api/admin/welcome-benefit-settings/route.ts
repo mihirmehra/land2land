@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
+import { hasAdminPermission } from "@/lib/admin-permissions"
 import { getDatabase } from "@/lib/mongodb"
 
 export const dynamic = "force-dynamic"
@@ -13,7 +14,7 @@ const DEFAULT_SETTINGS = {
 
 async function requireAdmin() {
   const user = await getCurrentUser()
-  return user?.user_type === "admin" ? user : null
+  return user && hasAdminPermission(user, "settings.manage") ? user : null
 }
 
 export async function GET() {

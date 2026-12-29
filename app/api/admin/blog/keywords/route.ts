@@ -1,9 +1,11 @@
 import { connectToDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 
 export async function GET() {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     const { db } = await connectToDatabase()
     
@@ -51,7 +53,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     const body = await request.json()
     const { name } = body

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { INVOICE_COLLECTIONS, serializeInvoice } from "@/lib/invoices"
@@ -9,8 +10,9 @@ export const revalidate = 0
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
 export async function GET(request: Request) {
-  const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("payments.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
   try {
     const query = new URL(request.url).searchParams.get("q")?.trim().slice(0, 80) || ""

@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import type { HomepageSection } from "@/lib/schemas"
 
@@ -6,13 +7,9 @@ export async function GET() {
   try {
     console.log("[v0] Fetching sections - GET /api/admin/homepage-sections")
     
-    const user = await getCurrentUser()
-    console.log("[v0] User authenticated:", user ? `${user.email}` : "No")
-    
-    if (!user || user.user_type !== "admin") {
-      console.log("[v0] User not admin, rejecting request")
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { db } = await connectToDatabase()
     console.log("[v0] Database connected successfully")
@@ -43,10 +40,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { db } = await connectToDatabase()
     const section: HomepageSection = await req.json()

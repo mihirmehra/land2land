@@ -1,4 +1,5 @@
 import { MongoClient, ObjectId } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 
 const mongoUrl = process.env.MONGODB_URI || ""
@@ -14,7 +15,8 @@ function slugify(text: string) {
 
 export async function GET() {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {
@@ -60,7 +62,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {
@@ -148,7 +151,8 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {

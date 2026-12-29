@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { adjustRewardPoints, ensureRewardIndexes, parseRewardId, RewardError } from "@/lib/reward-system"
@@ -6,8 +7,9 @@ import { adjustRewardPoints, ensureRewardIndexes, parseRewardId, RewardError } f
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("credits.adjust")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const db = await getDatabase()
     await ensureRewardIndexes(db)
@@ -25,8 +27,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("credits.adjust")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const body = await request.json()
     const agentId = parseRewardId(String(body.agent_id || ""))

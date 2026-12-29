@@ -1,9 +1,11 @@
 import { requireAdmin } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { connectToDatabase } from "@/lib/mongodb"
 
 export async function GET() {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("seo.manage")
+    if (!auth.ok) return auth.response
 
     const { db } = await connectToDatabase()
 

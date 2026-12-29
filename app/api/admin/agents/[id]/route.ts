@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import {
@@ -15,8 +16,9 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 export async function GET(_request: NextRequest, { params }: RouteContext) {
   try {
-    const admin = await getCurrentUser()
-    if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("users.view")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
     const { id } = await params
     const db = await getDatabase()
     const overview = await getAgentSubscriptionOverview(db, id, true, true)
@@ -30,8 +32,9 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   try {
-    const admin = await getCurrentUser()
-    if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("associates.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
     const { id } = await params
     const body = await request.json()
     const accountStatus = body.account_status

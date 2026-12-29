@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { getOtpProvider, OTP_CHALLENGES } from "@/lib/otp-auth"
@@ -17,7 +18,8 @@ function describe(provider: OtpProvider) {
 /** Admin-only OTP health: configuration status (names only, never values) and recent delivery-state counts. */
 export async function GET() {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
   } catch (error) {
     const forbidden = error instanceof Error && error.message === "Forbidden"
     return NextResponse.json({ error: forbidden ? "Forbidden" : "Unauthorized" }, { status: forbidden ? 403 : 401 })

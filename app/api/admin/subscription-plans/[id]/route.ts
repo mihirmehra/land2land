@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getDatabase } from "@/lib/mongodb"
 import { NextResponse } from "next/server"
 import {
@@ -25,8 +26,9 @@ function errorResponse(error: unknown) {
 
 export async function PATCH(request: Request, { params }: RouteContext) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("subscriptions.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
     const { id } = await params
     const planId = parseObjectId(id, "plan ID")
     const actorId = parseObjectId(user._id, "admin ID")
@@ -58,8 +60,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("subscriptions.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
     const { id } = await params
     const planId = parseObjectId(id, "plan ID")
     const actorId = parseObjectId(user._id, "admin ID")

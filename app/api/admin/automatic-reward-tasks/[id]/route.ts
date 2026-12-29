@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
@@ -6,8 +7,9 @@ import { getDatabase } from "@/lib/mongodb"
 const verificationTriggers: Record<string, string> = { profile_complete: "profile_saved", profile_photo: "profile_saved", mobile_verified: "mobile_verified", rera_approved: "rera_approved", first_listing_approved: "listing_approved" }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
   try {
     const { id } = await params
     if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Invalid task ID." }, { status: 400 })

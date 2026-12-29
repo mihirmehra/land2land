@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { type NextRequest, NextResponse } from "next/server"
 
@@ -10,10 +11,9 @@ export const revalidate = 0
 // Each listing is joined with the submitting associate's name and email.
 export async function GET(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     const status = req.nextUrl.searchParams.get("status") || "pending"

@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getDatabase } from "@/lib/mongodb"
 import { type NextRequest, NextResponse } from "next/server"
 import { parseCSV, parseXLSX, validateRecord } from "@/lib/import-export"
@@ -128,10 +129,9 @@ async function processPropertyConfigFields(
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("settings.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const formData = await req.formData()
     const file = formData.get("file") as File

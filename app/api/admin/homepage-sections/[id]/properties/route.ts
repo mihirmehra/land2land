@@ -1,14 +1,14 @@
 import { connectToDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import type { HomepageSection } from "@/lib/schemas"
 import { ObjectId } from "mongodb"
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const { db } = await connectToDatabase()
@@ -40,10 +40,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const propertyId = new URL(req.url).searchParams.get("propertyId")

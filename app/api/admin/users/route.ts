@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import bcrypt from "bcryptjs"
 import { NextResponse } from "next/server"
@@ -9,10 +10,9 @@ const ALLOWED_USER_TYPES = ["admin", "associate", "customer", "buyer", "seller",
 
 export async function GET() {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("users.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     const users = await db.collection("users")
@@ -46,10 +46,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("users.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const body = await request.json()
     const { username, email, password, phone_number, user_type } = body
@@ -129,10 +128,9 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("users.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get("id")

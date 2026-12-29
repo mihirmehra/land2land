@@ -1,5 +1,6 @@
 import { getDatabase } from "@/lib/mongodb"
 import { getCurrentUser } from "@/lib/auth"
+import { hasAdminPermission } from "@/lib/admin-permissions"
 import { NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
 import type { NextRequest } from "next/server"
@@ -13,6 +14,9 @@ export async function POST(
     const user = await getCurrentUser()
     if (!user || (user.user_type !== "admin" && user.user_type !== "associate")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    if (user.user_type === "admin" && !hasAdminPermission(user, "leads.view")) {
+      return NextResponse.json({ error: "You do not have permission to perform this action." }, { status: 403 })
     }
 
     const { id } = await params
