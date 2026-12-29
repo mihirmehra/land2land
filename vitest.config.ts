@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
-    include: ["lib/otp-auth/**/*.test.ts", "lib/phone.test.ts"],
+    include: ["lib/otp-auth/**/*.test.ts", "lib/phone.test.ts", "lib/head-tag-validation.test.ts", "lib/rate-limit.test.ts"],
     exclude: ["node_modules/**", ".next/**"],
   },
 })

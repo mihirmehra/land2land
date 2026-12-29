@@ -1,4 +1,5 @@
 import { MongoClient } from "mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import bcrypt from "bcryptjs"
 import { cookies } from "next/headers"
 import { createSessionToken } from "@/lib/session-token"
@@ -50,6 +51,8 @@ async function loginUser(email: string, password: string) {
 export async function POST(request: Request) {
   try {
     const body = await request.json()
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.login, { identifier: typeof body?.email === "string" ? body.email : null })
+    if (limited) return limited
     const { email, password } = body
 
     if (!email || !password) {

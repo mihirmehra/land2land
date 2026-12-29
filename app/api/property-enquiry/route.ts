@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import { type NextRequest, NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
 import bcrypt from "bcryptjs"
@@ -100,6 +101,8 @@ async function autoRegisterBuyer(
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
+    const limited = await enforceRateLimit(req, RATE_LIMIT_PRESETS.enquiry, { identifier: typeof body?.phone === "string" ? body.phone : null })
+    if (limited) return limited
 
     const { 
       name, 

@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import bcrypt from "bcryptjs"
 import { NextResponse } from "next/server"
 import {
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Invalid registration details" }, { status: 400 })
     }
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.register, { identifier: typeof body.email === "string" ? body.email : null })
+    if (limited) return limited
     const { username, email, password, phone_number, company_name, user_type } = body
     const userType = user_type || "customer"
 

@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import { NextResponse } from "next/server"
 import {
   sendEmail,
@@ -11,6 +12,8 @@ const ADMIN_EMAIL = "info@land2land.com"
 export async function POST(request: Request) {
   try {
     const body = await request.json()
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.enquiry, { identifier: typeof body?.ownerPhone === "string" ? body.ownerPhone : null })
+    if (limited) return limited
 
     const {
       propertyType,
