@@ -1,15 +1,11 @@
-import { getCurrentUser } from "@/lib/auth"
 import { requireAdminApi } from "@/lib/api-auth"
-import { ObjectId } from "mongodb"
 import { NextResponse, type NextRequest } from "next/server"
 import {
   AgentSubscriptionError,
   parseObjectId,
   reviewListingWithQuota,
 } from "@/lib/agent-subscriptions"
-import { getDatabase } from "@/lib/mongodb"
-import { creditAutomaticRewardsForEvent, seedAutomaticRewardTasks } from "@/lib/automatic-rewards"
-import { createUserNotification } from "@/lib/notifications"
+import { applyListingReviewEffects } from "@/lib/listing-review-effects"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -39,30 +35,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       notes,
       actorId: parseObjectId(user._id, "admin ID"),
     })
-    const associateId = result.property?.associate
-    if (action === "approve" && !result.alreadyReviewed && typeof associateId === "string" && ObjectId.isValid(associateId)) {
-      const db = await getDatabase()
-      await seedAutomaticRewardTasks(db, user._id)
-      await creditAutomaticRewardsForEvent(new ObjectId(associateId), "listing_approved")
-    }
-    if (!result.alreadyReviewed && associateId && ObjectId.isValid(String(associateId))) {
-      try {
-        const db = await getDatabase()
-        const listingName = result.property?.property_name || "your property"
-        const reviewedAt = result.property?.reviewed_at || new Date().toISOString()
-        await createUserNotification(db, String(associateId), {
-          eventId: `${id}:${action}:${String(reviewedAt)}`,
-          type: "listing_reviewed",
-          title: action === "approve" ? "Property approved" : "Changes requested",
-          description: action === "approve"
-            ? `${listingName} has been approved for listing.`
-            : `${listingName} was not approved. ${notes}`,
-          href: `/associate/properties/${id}/edit`,
-        })
-      } catch (notificationError) {
-        console.error("[v0] Could not create listing review notification:", notificationError)
-      }
-    }
+    await applyListingReviewEffects({ result, action, notes, listingId: id, adminId: user._id })
     return NextResponse.json(result)
   } catch (error) {
     if (error instanceof AgentSubscriptionError) {
