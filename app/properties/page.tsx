@@ -256,10 +256,10 @@ function PropertiesContent() {
       <div className="bg-gradient-to-b from-primary/5 to-background px-4 py-6 border-b border-border">
         <div className="max-w-7xl mx-auto">
           <h1 className="text-xl font-bold leading-tight mb-1">
-            Browse Land for Sale Across India
+            Buy land and Residential plots in India
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Agricultural, residential, commercial &amp; industrial land — verified titles, transparent pricing.
+            Looking to buy land in India? Explore a wide range of properties from agricultural land to residential plots in Gurgaon and other states. Compare Land prices, Explore available land parcels and discover properties that suit your budget , preferences and future plans.
           </p>
           {pagination.total > 0 && (
             <p className="text-xs text-primary font-medium mt-1">
