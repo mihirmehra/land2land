@@ -21,6 +21,7 @@ import {
   UserPlus,
   ClipboardCheck,
   Award,
+  ScrollText,
 } from "lucide-react"
 
 export default function AdminNav() {
@@ -51,6 +52,7 @@ export default function AdminNav() {
         { href: "/admin/rewards", label: "Points & Redemptions", icon: Award },
         { href: "/admin/tickets", label: "Support Tickets", icon: MessageSquare },
         { href: "/admin/contacts", label: "Contacts", icon: MessageCircle },
+        { href: "/admin/audit-logs", label: "Audit Log", icon: ScrollText },
       ],
     },
     {

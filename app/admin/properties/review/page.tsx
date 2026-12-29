@@ -3,6 +3,12 @@
 import { useEffect, useState, useCallback } from "react"
 import { ClipboardCheck, Clock, CheckCircle2, XCircle, Loader2 } from "lucide-react"
 import PropertyReviewCard from "@/components/admin/property-review-card"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+
+const MAX_BULK = 50
 
 type Tab = "pending" | "approved" | "rejected"
 
@@ -11,6 +17,11 @@ export default function AdminReviewQueuePage() {
   const [properties, setProperties] = useState<any[]>([])
   const [counts, setCounts] = useState({ pending: 0, approved: 0, rejected: 0 })
   const [loading, setLoading] = useState(true)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkAction, setBulkAction] = useState<"approve" | "reject" | null>(null)
+  const [reason, setReason] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const [failures, setFailures] = useState<{ id: string; message: string }[]>([])
 
   const load = useCallback(async (status: Tab) => {
     setLoading(true)
@@ -30,7 +41,53 @@ export default function AdminReviewQueuePage() {
     load(tab)
   }, [tab, load])
 
+  const allSelected = properties.length > 0 && properties.slice(0, MAX_BULK).every((p) => selected.has(p._id))
+  const nameFor = (id: string) => properties.find((p) => p._id === id)?.property_name || "Listing"
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else if (next.size < MAX_BULK) next.add(id)
+      return next
+    })
+
+  const submitBulk = async () => {
+    if (!bulkAction) return
+    setSubmitting(true)
+    setFailures([])
+    try {
+      const res = await fetch("/api/admin/properties/bulk-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: bulkAction, ids: [...selected], notes: reason, confirm: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setFailures([{ id: "", message: data.error || "Bulk review failed." }])
+        return
+      }
+      const failed = (data.results as { id: string; ok: boolean; message?: string }[]).filter((r) => !r.ok)
+      setSelected(new Set(failed.map((r) => r.id)))
+      setFailures(failed.map((r) => ({ id: r.id, message: r.message || "Failed." })))
+      await load(tab)
+      if (failed.length === 0) {
+        setBulkAction(null)
+        setReason("")
+      }
+    } catch {
+      setFailures([{ id: "", message: "Network error. Try again." }])
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleReviewed = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
     // Remove from the current list and refresh counts
     setProperties((prev) => prev.filter((p) => p._id !== id))
     load(tab)
@@ -100,11 +157,91 @@ export default function AdminReviewQueuePage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {tab === "pending" && (
+            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-4 py-3">
+              <label className="flex items-center gap-2 text-sm text-foreground">
+                <Checkbox
+                  checked={allSelected}
+                  onCheckedChange={(checked) =>
+                    setSelected(checked ? new Set(properties.slice(0, MAX_BULK).map((p) => p._id)) : new Set())
+                  }
+                  aria-label="Select all listings on this page"
+                />
+                {selected.size > 0 ? `${selected.size} selected` : "Select all"}
+              </label>
+              <div className="ml-auto flex gap-2">
+                <Button size="sm" disabled={selected.size === 0} onClick={() => setBulkAction("approve")}>
+                  Approve selected
+                </Button>
+                <Button size="sm" variant="destructive" disabled={selected.size === 0} onClick={() => setBulkAction("reject")}>
+                  Reject selected
+                </Button>
+              </div>
+            </div>
+          )}
           {properties.map((property) => (
-            <PropertyReviewCard key={property._id} property={property} onReviewed={handleReviewed} />
+            <div key={property._id} className="flex items-start gap-3">
+              {tab === "pending" && (
+                <Checkbox
+                  className="mt-5"
+                  checked={selected.has(property._id)}
+                  onCheckedChange={() => toggle(property._id)}
+                  aria-label={`Select ${property.property_name || "listing"}`}
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <PropertyReviewCard property={property} onReviewed={handleReviewed} />
+              </div>
+            </div>
           ))}
         </div>
       )}
+
+      <Dialog open={bulkAction !== null} onOpenChange={(open) => !open && !submitting && setBulkAction(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {bulkAction === "approve" ? "Approve" : "Reject"} {selected.size} listing{selected.size === 1 ? "" : "s"}?
+            </DialogTitle>
+            <DialogDescription>
+              {bulkAction === "approve"
+                ? "Each listing uses one approval from its agent's quota. Listings that cannot be approved are reported below."
+                : "The reason is sent to each owner. Every change is recorded in the audit log."}
+            </DialogDescription>
+          </DialogHeader>
+          {bulkAction === "reject" && (
+            <Textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Reason for rejection"
+              maxLength={1000}
+              aria-label="Rejection reason"
+            />
+          )}
+          {failures.length > 0 && (
+            <ul className="max-h-40 space-y-1 overflow-auto text-sm text-destructive">
+              {failures.map((failure) => (
+                <li key={failure.id}>
+                  {nameFor(failure.id)}: {failure.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={submitting} onClick={() => setBulkAction(null)}>
+              Close
+            </Button>
+            <Button
+              variant={bulkAction === "reject" ? "destructive" : "default"}
+              disabled={submitting || selected.size === 0 || (bulkAction === "reject" && !reason.trim())}
+              onClick={submitBulk}
+            >
+              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
