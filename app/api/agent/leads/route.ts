@@ -28,16 +28,16 @@ export async function GET(request: NextRequest) {
     
     if (filter_type === "assigned") {
       // Only leads directly assigned to this associate
-      baseFilter = { assigned_to: user._id }
+      baseFilter = { assigned_to: String(user._id) }
     } else if (filter_type === "my_properties") {
       // Only leads from associate's own properties
-      baseFilter = { property_owner_id: user._id }
+      baseFilter = { property_owner_id: String(user._id) }
     } else {
       // All accessible leads (default)
       baseFilter = {
         $or: [
-          { assigned_to: user._id },
-          { property_owner_id: user._id },
+          { assigned_to: String(user._id) },
+          { property_owner_id: String(user._id) },
         ]
       }
     }
@@ -86,8 +86,8 @@ export async function GET(request: NextRequest) {
     // Get stats specific to this associate
     const baseStatsFilter = {
       $or: [
-        { assigned_to: user._id },
-        { property_owner_id: user._id },
+        { assigned_to: String(user._id) },
+        { property_owner_id: String(user._id) },
       ]
     }
     
@@ -98,8 +98,8 @@ export async function GET(request: NextRequest) {
       qualified: await db.collection("leads").countDocuments({ ...baseStatsFilter, status: "qualified" }),
       converted: await db.collection("leads").countDocuments({ ...baseStatsFilter, status: "converted" }),
       lost: await db.collection("leads").countDocuments({ ...baseStatsFilter, status: "lost" }),
-      assigned_to_me: await db.collection("leads").countDocuments({ assigned_to: user._id }),
-      from_my_properties: await db.collection("leads").countDocuments({ property_owner_id: user._id }),
+      assigned_to_me: await db.collection("leads").countDocuments({ assigned_to: String(user._id) }),
+      from_my_properties: await db.collection("leads").countDocuments({ property_owner_id: String(user._id) }),
     }
 
     return NextResponse.json({

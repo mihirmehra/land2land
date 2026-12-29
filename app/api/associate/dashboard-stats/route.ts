@@ -14,7 +14,7 @@ export async function GET() {
   try {
     const db = await getDatabase()
     const ownerFilter = { associate: { $in: [user._id, user._id.toString()] } }
-    const leadFilter = { $or: [{ assigned_to: user._id }, { property_owner_id: user._id }] }
+    const leadFilter = { $or: [{ assigned_to: String(user._id) }, { property_owner_id: String(user._id) }] }
 
     const [statusCounts, listingIds, totalLeads, newLeads, rewards] = await Promise.all([
       db
