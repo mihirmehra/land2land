@@ -18,6 +18,7 @@ export type NotificationType =
   | "subscription_expiring"
   | "follow_up_reminder"
   | "saved_search_match"
+  | "site_visit_update"
   | "showcase_submitted"
   | "showcase_published"
   | "showcase_approved"

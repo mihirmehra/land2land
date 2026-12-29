@@ -8,6 +8,7 @@ export const ADMIN_PERMISSIONS = [
   "leads.view",
   "leads.assign",
   "leads.export",
+  "visits.view",
   "payments.view",
   "invoices.manage",
   "subscriptions.manage",
@@ -46,10 +47,10 @@ export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
 export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminPermission[]> = {
   super_admin: ADMIN_PERMISSIONS,
   content_editor: ["properties.view", "cms.manage", "seo.manage", "help.manage", "showcases.manage"],
-  support_staff: ["properties.view", "users.view", "leads.view", "help.manage"],
+  support_staff: ["properties.view", "users.view", "leads.view", "visits.view", "help.manage"],
   finance_manager: ["payments.view", "invoices.manage", "subscriptions.manage", "credits.adjust", "users.view"],
   listing_reviewer: ["properties.view", "properties.review", "properties.edit"],
-  lead_manager: ["leads.view", "leads.assign", "leads.export", "users.view"],
+  lead_manager: ["leads.view", "leads.assign", "leads.export", "visits.view", "users.view"],
 }
 
 export const DEFAULT_ADMIN_ROLE: AdminRole = "super_admin"

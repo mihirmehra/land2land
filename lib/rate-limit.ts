@@ -38,6 +38,7 @@ export const RATE_LIMIT_PRESETS = {
   savedSearches: { name: "saved-searches", ip: { limit: 120, windowSeconds: 600 }, identifier: { limit: 60, windowSeconds: 600 } },
   favorites: { name: "favorites", ip: { limit: 600, windowSeconds: 600 }, identifier: { limit: 300, windowSeconds: 600 } },
   leadUpdate: { name: "lead_update", ip: { limit: 600, windowSeconds: 600 }, identifier: { limit: 200, windowSeconds: 600 } },
+  siteVisits: { name: "site_visits", ip: { limit: 120, windowSeconds: 3600 }, identifier: { limit: 30, windowSeconds: 3600 } },
   checkoutVerify: { name: "checkout_verify", ip: { limit: 120, windowSeconds: 3600 }, identifier: { limit: 40, windowSeconds: 3600 } },
 } satisfies Record<string, RateLimitPreset>
 
