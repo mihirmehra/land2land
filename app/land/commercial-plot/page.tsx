@@ -8,8 +8,8 @@ const content: LandTypePageContent = {
   label: "Commercial Land",
   heroImage: "/images/land/commercial-hero.png",
 
-  heroTitle: "Commercial Land for Sale",
-  heroTagline: "Prime land for shops, offices and commercial projects",
+  heroTitle: "Commercial Land for Sale in Strategic Locations",
+  heroTagline: "Access Verified Commercial plot and land for sale across emerging business hubs, established markets and well connected locations suited for shops, offices and commercial developments",
   browseButtonLabel: "Browse all Commercial Land",
   listButtonLabel: "List Your Land",
 
