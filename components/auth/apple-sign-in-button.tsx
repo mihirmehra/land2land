@@ -18,7 +18,7 @@ export default function AppleSignInButton({ mode, userType = "customer", disable
     const login = bridge?.socialLogin?.apple?.login
 
     if (typeof login !== "function") {
-      onError("Apple sign-in is available in the Median app. Please open this page in the app and try again.")
+      onError("Apple sign-in is available in the IOS app. Please open this page in the app and try again.")
       return
     }
 
