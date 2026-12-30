@@ -9,7 +9,7 @@ const content: LandTypePageContent = {
   heroImage: "/images/land/industrial-hero.png",
 
   heroTitle: "Industrial Land for Sale",
-  heroTagline: "Land for factories, warehouses and manufacturing units",
+  heroTagline: "Browse Industrial Land across manufacturing zones and logistics corridors with land suited for factories, warehouses and industrial facilities based on your infrastructure and operational requirements",
   browseButtonLabel: "Browse all Industrial",
   listButtonLabel: "List Your Land",
 
