@@ -40,6 +40,8 @@ import {
   PanelsTopLeft,
   House,
   CircleHelp,
+  CalendarClock,
+  Smartphone,
 } from "lucide-react"
 
 type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
@@ -78,6 +80,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/properties", label: "Properties", icon: Package },
             { href: "/admin/properties/review", label: "Review Queue", icon: ClipboardCheck },
             { href: "/admin/rera-requests", label: "RERA Requests", icon: ShieldCheck },
+            { href: "/admin/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/admin/users", label: "Users", icon: Users },
             { href: "/admin/agents", label: "Agent Management", icon: Users },
             { href: "/admin/subscription-plans", label: "Plan Management", icon: Wallet },
@@ -108,6 +111,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/amenities", label: "Amenities", icon: Zap },
             { href: "/admin/developers", label: "Developers", icon: Building2 },
             { href: "/admin/facilities", label: "Facilities", icon: Hammer },
+            { href: "/admin/app-updates", label: "App Updates", icon: Smartphone },
           ],
         },
         {
@@ -130,6 +134,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/associate/dashboard", label: "Dashboard", icon: Home },
             { href: "/associate/properties", label: "Properties", icon: Package },
             { href: "/associate/leads", label: "Leads", icon: Users },
+            { href: "/associate/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/associate/rewards", label: "Tasks & Points", icon: CircleDollarSign },
             { href: "/associate/reviews", label: "My Reviews", icon: Star },
             { href: "/associate/subscription", label: "My Plan", icon: Wallet },
@@ -170,6 +175,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/buyer", label: "Dashboard", icon: Home },
             { href: "/buyer/saved-properties", label: "Saved Properties", icon: Heart },
             { href: "/buyer/inquiries", label: "Inquiries", icon: FileText },
+            { href: "/buyer/site-visits", label: "Site Visits", icon: CalendarClock },
             { href: "/buyer/messages", label: "Messages", icon: MessageSquare },
           ],
         },

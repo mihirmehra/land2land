@@ -2,6 +2,8 @@ import { getDatabase } from "@/lib/mongodb"
 import { getCurrentUser } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
+import { parseLeadUpdate } from "@/lib/lead-followups"
 import type { NextRequest } from "next/server"
 
 // GET single lead by ID (associate can only see their leads)
@@ -31,7 +33,7 @@ export async function GET(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 })
     }
 
-    const hasAccess = lead.assigned_to === user._id || lead.property_owner_id === user._id
+    const hasAccess = lead.assigned_to === String(user._id) || lead.property_owner_id === String(user._id)
     if (!hasAccess && user.user_type !== "admin") {
       return NextResponse.json({ error: "Unauthorized - Lead not accessible" }, { status: 403 })
     }
@@ -72,8 +74,23 @@ export async function PUT(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.leadUpdate, { identifier: String(user._id) })
+    if (limited) return limited
+
     const { id } = await params
-    const body = await request.json()
+
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+    }
+
+    const parsed = parseLeadUpdate(body)
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 })
+    }
+
     const db = await getDatabase()
 
     let objectId: ObjectId
@@ -88,34 +105,33 @@ export async function PUT(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 })
     }
 
-    const hasAccess = lead.assigned_to === user._id || lead.property_owner_id === user._id
+    const hasAccess = lead.assigned_to === String(user._id) || lead.property_owner_id === String(user._id)
     if (!hasAccess && user.user_type !== "admin") {
       return NextResponse.json({ error: "Unauthorized - Lead not accessible" }, { status: 403 })
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const update: any = {
-      updated_at: new Date(),
+    const now = new Date()
+    const set: Record<string, unknown> = { ...parsed.set, updated_at: now }
+
+    // Moving a lead to a closed status clears its pending follow-up so it stops appearing in reminders.
+    if ((set.status === "converted" || set.status === "lost") && set.next_follow_up === undefined) {
+      set.next_follow_up = null
     }
 
-    const associateAllowedFields = [
-      "status", "priority", "next_follow_up", "last_contacted_at"
-    ]
-
-    for (const field of associateAllowedFields) {
-      if (body[field] !== undefined) {
-        if (field === "next_follow_up" || field === "last_contacted_at") {
-          update[field] = body[field] ? new Date(body[field]) : null
-        } else {
-          update[field] = body[field]
-        }
+    const updateDoc: Record<string, unknown> = { $set: set }
+    if (parsed.note) {
+      updateDoc.$push = {
+        notes: {
+          content: parsed.note,
+          created_by: String(user._id),
+          created_by_type: user.user_type === "admin" ? "admin" : "associate",
+          created_by_name: user.username,
+          created_at: now,
+        },
       }
     }
 
-    const result = await db.collection("leads").updateOne(
-      { _id: objectId },
-      { $set: update }
-    )
+    const result = await db.collection("leads").updateOne({ _id: objectId }, updateDoc)
 
     if (result.matchedCount === 0) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 })

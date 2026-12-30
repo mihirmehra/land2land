@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { ensureAgentSubscriptionIndexes, SUBSCRIPTION_COLLECTIONS } from "@/lib/agent-subscriptions"
 import { createRazorpayOrder, getRazorpayCredentials } from "@/lib/razorpay"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -85,6 +86,9 @@ export async function POST(request: Request) {
     }
     associateId = user._id.toHexString()
     logCheckout("associate_authenticated", { requestId, associateId })
+
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.checkout, { identifier: associateId })
+    if (limited) return limited
 
     credentials = getRazorpayCredentials()
     logCheckout("credentials_checked", {

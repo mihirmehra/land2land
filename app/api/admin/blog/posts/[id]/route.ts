@@ -1,4 +1,5 @@
 import { MongoClient, ObjectId } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 import { toEnglishSlug } from "@/lib/slug"
 import { fetchPropertyCandidates, injectPropertyLinks } from "@/lib/blog-auto-link"
@@ -58,7 +59,8 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     const { id } = await params
 
@@ -121,7 +123,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     const { id } = await params
 
@@ -309,7 +312,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     const { id } = await params
 

@@ -1,4 +1,6 @@
 import { connectDB } from "@/lib/mongodb"
+import { isHeadTagSafeToRender } from "@/lib/head-tag-validation"
+
 
 interface HeadTag {
   _id: string
@@ -16,11 +18,13 @@ async function getActiveHeadTags(): Promise<HeadTag[]> {
       .sort({ created_at: 1 })
       .toArray()
     
-    return tags.map(tag => ({
-      _id: tag._id.toString(),
-      tag_content: tag.tag_content,
-      tag_type: tag.tag_type,
-    }))
+    return tags
+      .filter(tag => isHeadTagSafeToRender(tag.tag_content))
+      .map(tag => ({
+        _id: tag._id.toString(),
+        tag_content: tag.tag_content,
+        tag_type: tag.tag_type,
+      }))
   } catch (error) {
     console.error("Error fetching head tags:", error)
     return []

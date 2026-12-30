@@ -30,6 +30,9 @@ type MedianBridge = {
   }
   onesignal?: {
     register?: () => void
+    /** Associates this device with an external user id (OneSignal SDK v5 integration). */
+    login?: (externalUserId: string) => void
+    logout?: () => void
     userId?: () => Promise<unknown>
   }
   share?: { downloadFile?: (opts: unknown) => void }

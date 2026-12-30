@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { NextResponse } from "next/server"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
@@ -9,8 +10,9 @@ export const revalidate = 0
 export const runtime = "nodejs"
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("payments.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
   const { id } = await params
   if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Invoice not found." }, { status: 404 })

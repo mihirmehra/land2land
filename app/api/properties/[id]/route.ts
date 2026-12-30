@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { sanitizePublicListing } from "@/lib/land-records"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
 
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // Convert _id to string for consistent handling
     const propertyData = {
-      ...property,
+      ...sanitizePublicListing(property),
       _id: property._id.toString(),
     }
 

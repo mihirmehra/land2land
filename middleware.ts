@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 // Known property type slugs - these are valid type segments
-const VALID_TYPE_SLUGS = ['residential', 'commercial', 'plots']
+const VALID_TYPE_SLUGS = ['residential', 'commercial', 'lands']
 
 // Known category/filter paths that should NOT be redirected
 const VALID_PATHS = [
@@ -11,7 +11,7 @@ const VALID_PATHS = [
   'types',
   'residential',
   'commercial',
-  'plots',
+  'lands',
   'preview',
   'reviews'
 ]

@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import { NextRequest, NextResponse } from "next/server"
 
 // Disable caching for this route
@@ -723,6 +724,8 @@ function formatDistance(km: number): string {
 
 export async function GET(req: NextRequest) {
   try {
+    const limited = await enforceRateLimit(req, RATE_LIMIT_PRESETS.voiceSearch)
+    if (limited) return limited
     const searchParams = req.nextUrl.searchParams
     const query = searchParams.get("q") || searchParams.get("query") || ""
     const page = parseInt(searchParams.get("page") || "1")
@@ -866,7 +869,7 @@ export async function POST(req: NextRequest) {
     if (locationSource) url.searchParams.set("loc_source", locationSource)
     if (userCity) url.searchParams.set("city", userCity)
     
-    return GET(new NextRequest(url))
+    return GET(new NextRequest(url, { headers: req.headers }))
   } catch (error) {
     console.error("[v0] Voice search POST error:", error)
     return NextResponse.json(

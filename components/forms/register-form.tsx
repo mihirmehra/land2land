@@ -281,19 +281,19 @@ export default function RegisterForm() {
         </div>
       </div>
 
-      <GoogleSignInButton 
-        mode="register" 
-        disabled={!termsAccepted}
-        userType={formData.user_type as "customer" | "associate"}
+            <GoogleSignInButton
+              mode="register"
+              disabled={!termsAccepted}
+              initialUserType={formData.user_type === "associate" ? "associate" : "customer"}
         onError={(err) => {
           setGoogleError(err)
           setError("")
         }}
       />
-      <AppleSignInButton
-        mode="register"
-        disabled={!termsAccepted}
-        userType={formData.user_type as "customer" | "associate"}
+            <AppleSignInButton
+              mode="register"
+              disabled={!termsAccepted}
+              initialUserType={formData.user_type === "associate" ? "associate" : "customer"}
         onError={(err) => {
           setAppleError(err)
           setError("")

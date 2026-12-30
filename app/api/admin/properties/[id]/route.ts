@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
@@ -15,11 +16,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // In Next.js 15+, params is a Promise and must be awaited
     const { id } = await params
     
-    const user = await getCurrentUser()
-    
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     
@@ -73,10 +72,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     // In Next.js 15+, params is a Promise and must be awaited
     const { id } = await params
     
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.edit")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     // Validate ID format
     let objectId: ObjectId
@@ -214,11 +212,9 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     // In Next.js 15+, params is a Promise and must be awaited
     const { id } = await params
     
-    const user = await getCurrentUser()
-    
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.edit")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     await removeListingWithQuotaRefund({
       listingId: id,

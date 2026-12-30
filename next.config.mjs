@@ -206,6 +206,9 @@ const nextConfig = {
 
   async redirects() {
     return [
+      // Renamed route: keep old /properties/plots links (SEO, bookmarks, llms.txt) working
+      { source: "/properties/plots", destination: "/properties/lands", permanent: true },
+      { source: "/properties/plots/:slug", destination: "/properties/lands/:slug", permanent: true },
       // 1. Existing www redirects
       {
         source: "/:path*",

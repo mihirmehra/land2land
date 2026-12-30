@@ -1,5 +1,6 @@
 import { getDatabase } from "@/lib/mongodb"
-import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
+import { recordAdminAudit } from "@/lib/admin-audit"
 import { NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
 import type { NextRequest } from "next/server"
@@ -10,10 +11,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("leads.assign")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const body = await request.json()
@@ -73,6 +73,15 @@ export async function POST(
       return NextResponse.json({ error: "Failed to assign lead" }, { status: 500 })
     }
 
+    await recordAdminAudit(db, {
+      actorId: new ObjectId(String(user._id)),
+      action: "lead.assigned",
+      entityType: "lead",
+      entityId: id,
+      before: { assigned_to: lead.assigned_to ?? null },
+      after: { assigned_to: associate_id },
+    })
+
     return NextResponse.json({ 
       success: true, 
       message: `Lead assigned to ${associate.username || associate.email}`,
@@ -91,10 +100,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("leads.assign")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { id } = await params
     const db = await getDatabase()
@@ -106,6 +114,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid lead ID" }, { status: 400 })
     }
 
+    const existing = await db.collection("leads").findOne({ _id: leadObjectId }, { projection: { assigned_to: 1 } })
     const result = await db.collection("leads").updateOne(
       { _id: leadObjectId },
       { 
@@ -123,6 +132,15 @@ export async function DELETE(
     if (result.matchedCount === 0) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 })
     }
+
+    await recordAdminAudit(db, {
+      actorId: new ObjectId(String(user._id)),
+      action: "lead.unassigned",
+      entityType: "lead",
+      entityId: id,
+      before: { assigned_to: existing?.assigned_to ?? null },
+      after: { assigned_to: null },
+    })
 
     return NextResponse.json({ 
       success: true, 

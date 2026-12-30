@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { sanitizePublicListing } from "@/lib/land-records"
 import { type NextRequest, NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
 
@@ -350,7 +351,7 @@ export async function GET(req: NextRequest) {
 
     // Serialize _id to string
     const serializedProperties = properties.map(p => ({
-      ...p,
+      ...sanitizePublicListing(p),
       _id: p._id.toString(),
     }))
 

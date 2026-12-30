@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth"
 import { type NextRequest, NextResponse } from "next/server"
 import { normalizePropertyRequiredFields, validatePropertyRequiredFields } from "@/lib/property-validation"
 import { notifyRoleUsers } from "@/lib/notifications"
+import { applyLandRecordInput } from "@/lib/land-records"
 
 export async function GET(req: NextRequest) {
   try {
@@ -37,7 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     const db = await getDatabase()
-    const body = await req.json()
+    const landInput = applyLandRecordInput(await req.json())
+    if (!landInput.ok) return NextResponse.json({ error: landInput.error }, { status: 400 })
+    const body: any = landInput.body
     const validationError = validatePropertyRequiredFields(body)
     if (validationError) {
       return NextResponse.json(validationError, { status: 400 })

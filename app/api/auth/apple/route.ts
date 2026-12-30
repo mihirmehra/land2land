@@ -2,6 +2,7 @@ import { createPublicKey, verify as verifySignature } from "node:crypto"
 import { cookies } from "next/headers"
 import { MongoClient } from "mongodb"
 import { createSessionToken } from "@/lib/session-token"
+import { parseSocialUserType, SOCIAL_USER_TYPE_REQUIRED_MESSAGE, socialRoleMismatch } from "@/lib/social-account-type"
 
 const mongoUrl = process.env.MONGODB_URI || ""
 const appleKeysUrl = "https://appleid.apple.com/auth/keys"
@@ -57,10 +58,14 @@ export async function POST(request: Request) {
       idToken?: string
       firstName?: string
       lastName?: string
-      userType?: "customer" | "associate"
+      userType?: unknown
     }
     if (!body.idToken) {
       return Response.json({ error: "Missing Apple identity token" }, { status: 400 })
+    }
+    const userType = parseSocialUserType(body.userType)
+    if (!userType) {
+      return Response.json({ error: SOCIAL_USER_TYPE_REQUIRED_MESSAGE }, { status: 400 })
     }
 
     const claims = await verifyAppleIdentityToken(body.idToken)
@@ -78,6 +83,9 @@ export async function POST(request: Request) {
       }
 
       if (user) {
+        const mismatch = socialRoleMismatch(user.user_type, userType)
+        if (mismatch) return Response.json({ error: mismatch.message }, { status: mismatch.status })
+
         await collection.updateOne(
           { _id: user._id },
           { $set: { apple_sub: claims.sub, auth_provider: user.auth_provider || "apple", last_login: new Date() } },
@@ -98,7 +106,8 @@ export async function POST(request: Request) {
           email,
           password: null,
           phone_number: null,
-          user_type: body.userType === "associate" ? "associate" : "customer",
+          user_type: userType,
+          ...(userType === "associate" ? { welcome_benefit_eligible: true, welcome_benefit_state: "pending" } : {}),
           profile_picture: null,
           date_joined: new Date(),
           last_login: new Date(),

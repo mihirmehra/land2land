@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { AgentSubscriptionError, adjustAgentCredits, parseObjectId } from "@/lib/agent-subscriptions"
 
@@ -9,8 +10,9 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   try {
-    const admin = await getCurrentUser()
-    if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("associates.manage")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
     const { id } = await params
     const body = await request.json()
     if (body.action !== "grant" && body.action !== "deduct") {

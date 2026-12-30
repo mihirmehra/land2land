@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 import { NextResponse } from "next/server"
 import {
   sendEmail,
@@ -11,6 +12,8 @@ const COMPANY_EMAIL = process.env.SMTP_USER || "land2land.comfobirth@gmail.com"
 export async function POST(request: Request) {
   try {
     const body = await request.json()
+    const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.contact, { identifier: typeof body?.email === "string" ? body.email : null })
+    if (limited) return limited
     const { name, email, phone, subject, message } = body
 
     // Validate required fields

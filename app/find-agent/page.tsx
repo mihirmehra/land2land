@@ -2,30 +2,17 @@
 
 import { useState } from "react"
 import useSWR from "swr"
-import { Phone, ShieldCheck, MessageSquare, BarChart2, Calendar, Search, Loader2, MessageCircle } from "lucide-react"
+import { Phone, ShieldCheck, MessageSquare, BarChart2, Search, Loader2, MessageCircle } from "lucide-react"
 import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
-import { UserAvatar } from "@/components/ui/user-avatar"
+import { AssociateCard, type AssociateCardData } from "@/components/associate/associate-card"
 
-interface Associate {
-  id: string
-  name: string
+interface Associate extends AssociateCardData {
   phone: string | null
-  profile_picture: string | null
-  verified: boolean
-  joined: string | null
 }
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
-function formatJoined(date: string | null) {
-  if (!date) return null
-  try {
-    return new Date(date).toLocaleDateString("en-IN", { month: "short", year: "numeric" })
-  } catch {
-    return null
-  }
-}
 
 function digitsOnly(phone: string) {
   return phone.replace(/\D/g, "")
@@ -113,77 +100,38 @@ export default function FindAssociatePage() {
         {/* Associates Grid */}
         {!isLoading && filteredAssociates.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
-            {filteredAssociates.map((associate) => {
-              const joined = formatJoined(associate.joined)
-              return (
-                <div
-                  key={associate.id}
-                  className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow overflow-hidden flex flex-col"
-                >
-                  <div className="bg-gradient-to-r from-[#125007] to-[#4a7c2e] p-6 text-white">
-                    <div className="flex items-start justify-between mb-4">
-                      <UserAvatar
-                        name={associate.name}
-                        src={associate.profile_picture}
-                        className="w-16 h-16 border-2 border-white/40 bg-white/20 text-white"
-                        textClassName="text-xl"
-                      />
-                      {associate.verified && (
-                        <div className="bg-white text-[#125007] px-2 py-1 rounded text-xs font-bold flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5" /> Verified
-                        </div>
-                      )}
+            {filteredAssociates.map((associate) => (
+              <AssociateCard
+                key={associate.id}
+                associate={associate}
+                footer={
+                  associate.phone ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <a
+                        href={`tel:${associate.phone}`}
+                        className="flex items-center justify-center gap-2 bg-[#125007] hover:bg-[#1d3610] text-white px-4 py-2.5 rounded-lg font-semibold transition-colors"
+                      >
+                        <Phone className="w-4 h-4" />
+                        Call
+                      </a>
+                      <a
+                        href={`https://wa.me/${digitsOnly(associate.phone).length === 10 ? "91" + digitsOnly(associate.phone) : digitsOnly(associate.phone)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-center gap-2 border-2 border-[#125007] text-[#125007] hover:bg-green-50 px-4 py-2.5 rounded-lg font-semibold transition-colors"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        Chat
+                      </a>
                     </div>
-                    <h3 className="text-xl font-bold mb-1 capitalize">{associate.name}</h3>
-                    <p className="text-green-100 text-sm">Land Associate</p>
-                  </div>
-
-                  <div className="p-6 flex flex-col flex-1">
-                    <div className="space-y-3 mb-6">
-                      {joined && (
-                        <div className="flex items-center gap-2 text-sm text-gray-600">
-                          <Calendar className="w-4 h-4" />
-                          Member since {joined}
-                        </div>
-                      )}
-                      {associate.phone && (
-                        <div className="flex items-center gap-2 text-sm text-gray-600">
-                          <Phone className="w-4 h-4" />
-                          {associate.phone}
-                        </div>
-                      )}
+                  ) : (
+                    <div className="text-center text-sm text-gray-500 py-2.5 border border-dashed border-gray-300 rounded-lg">
+                      Contact details not available
                     </div>
-
-                    <div className="mt-auto space-y-3">
-                      {associate.phone ? (
-                        <div className="grid grid-cols-2 gap-3">
-                          <a
-                            href={`tel:${associate.phone}`}
-                            className="flex items-center justify-center gap-2 bg-[#125007] hover:bg-[#1d3610] text-white px-4 py-2.5 rounded-lg font-semibold transition-colors"
-                          >
-                            <Phone className="w-4 h-4" />
-                            Call
-                          </a>
-                          <a
-                            href={`https://wa.me/${digitsOnly(associate.phone).length === 10 ? "91" + digitsOnly(associate.phone) : digitsOnly(associate.phone)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center justify-center gap-2 border-2 border-[#125007] text-[#125007] hover:bg-green-50 px-4 py-2.5 rounded-lg font-semibold transition-colors"
-                          >
-                            <MessageCircle className="w-4 h-4" />
-                            Chat
-                          </a>
-                        </div>
-                      ) : (
-                        <div className="text-center text-sm text-gray-500 py-2.5 border border-dashed border-gray-300 rounded-lg">
-                          Contact details not available
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                  )
+                }
+              />
+            ))}
           </div>
         )}
 

@@ -36,8 +36,16 @@ import {
   TrendingUp,
   Clock,
   CheckCircle2,
+  CalendarClock,
+  AlertTriangle,
 } from "lucide-react"
 import type { Lead, LeadStatus, LeadPriority } from "@/lib/models"
+import {
+  CONTACT_OUTCOMES,
+  CONTACT_OUTCOME_LABELS,
+  getFollowUpBucket,
+  type ContactOutcome,
+} from "@/lib/lead-followups"
 
 interface LeadWithId extends Lead {
   _id: string
@@ -60,7 +68,17 @@ interface LeadsResponse {
     lost: number
     assigned_to_me: number
     from_my_properties: number
+    overdue: number
+    today: number
+    upcoming: number
   }
+}
+
+type FollowUpTab = "all" | "overdue" | "today" | "upcoming"
+
+function toLocalInputValue(date: Date): string {
+  const offsetMs = date.getTimezoneOffset() * 60000
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16)
 }
 
 const STATUS_COLORS: Record<LeadStatus, string> = {
@@ -97,6 +115,14 @@ export default function AssociateLeadsList() {
   const [newNote, setNewNote] = useState("")
   const [actionLoading, setActionLoading] = useState(false)
 
+  // Follow-up scheduling
+  const [followUpTab, setFollowUpTab] = useState<FollowUpTab>("all")
+  const [followUpLead, setFollowUpLead] = useState<LeadWithId | null>(null)
+  const [followUpDate, setFollowUpDate] = useState("")
+  const [followUpOutcome, setFollowUpOutcome] = useState<ContactOutcome | "none">("none")
+  const [followUpNote, setFollowUpNote] = useState("")
+  const [followUpError, setFollowUpError] = useState<string | null>(null)
+
   const fetchLeads = useCallback(async () => {
     setLoading(true)
     try {
@@ -108,6 +134,7 @@ export default function AssociateLeadsList() {
       if (search) params.set("search", search)
       if (statusFilter !== "all") params.set("status", statusFilter)
       if (filterType !== "all") params.set("filter_type", filterType)
+      if (followUpTab !== "all") params.set("follow_up", followUpTab)
       
       const response = await fetch(`/api/associate/leads?${params}`)
       if (response.ok) {
@@ -121,7 +148,7 @@ export default function AssociateLeadsList() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, statusFilter, filterType])
+  }, [page, search, statusFilter, filterType, followUpTab])
 
   useEffect(() => {
     fetchLeads()
@@ -167,6 +194,77 @@ export default function AssociateLeadsList() {
       }
     } catch (error) {
       console.error("Failed to add note:", error)
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const openFollowUp = (lead: LeadWithId) => {
+    setFollowUpLead(lead)
+    setFollowUpDate(lead.next_follow_up ? toLocalInputValue(new Date(lead.next_follow_up)) : "")
+    setFollowUpOutcome("none")
+    setFollowUpNote("")
+    setFollowUpError(null)
+  }
+
+  const handleSaveFollowUp = async () => {
+    if (!followUpLead) return
+    const payload: Record<string, unknown> = {}
+    if (followUpDate) {
+      const due = new Date(followUpDate)
+      if (Number.isNaN(due.getTime())) {
+        setFollowUpError("Enter a valid follow-up date")
+        return
+      }
+      payload.next_follow_up = due.toISOString()
+    }
+    if (followUpOutcome !== "none") payload.contact_outcome = followUpOutcome
+    if (followUpNote.trim()) payload.follow_up_note = followUpNote.trim()
+    if (Object.keys(payload).length === 0) {
+      setFollowUpError("Set a follow-up date, an outcome or a note")
+      return
+    }
+
+    setActionLoading(true)
+    setFollowUpError(null)
+    try {
+      const response = await fetch(`/api/associate/leads/${followUpLead._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      if (response.ok) {
+        setFollowUpLead(null)
+        fetchLeads()
+      } else {
+        const data = await response.json().catch(() => null)
+        setFollowUpError(data?.error || "Could not save the follow-up")
+      }
+    } catch {
+      setFollowUpError("Could not save the follow-up")
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const clearFollowUp = async () => {
+    if (!followUpLead) return
+    setActionLoading(true)
+    setFollowUpError(null)
+    try {
+      const response = await fetch(`/api/associate/leads/${followUpLead._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ next_follow_up: null }),
+      })
+      if (response.ok) {
+        setFollowUpLead(null)
+        fetchLeads()
+      } else {
+        setFollowUpError("Could not clear the follow-up")
+      }
+    } catch {
+      setFollowUpError("Could not clear the follow-up")
     } finally {
       setActionLoading(false)
     }
@@ -255,6 +353,35 @@ export default function AssociateLeadsList() {
         </div>
       )}
 
+      {/* Follow-up queue */}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Follow-up queue">
+        {(
+          [
+            { id: "all", label: "All leads", count: null },
+            { id: "overdue", label: "Overdue", count: stats?.overdue ?? 0 },
+            { id: "today", label: "Due today", count: stats?.today ?? 0 },
+            { id: "upcoming", label: "Upcoming", count: stats?.upcoming ?? 0 },
+          ] as const
+        ).map((tab) => (
+          <Button
+            key={tab.id}
+            variant={followUpTab === tab.id ? "default" : "outline"}
+            size="sm"
+            className="h-8 text-xs"
+            aria-pressed={followUpTab === tab.id}
+            onClick={() => {
+              setFollowUpTab(tab.id)
+              setPage(1)
+            }}
+          >
+            {tab.id === "overdue" && <AlertTriangle className="h-3.5 w-3.5 mr-1.5" />}
+            {tab.id === "today" && <CalendarClock className="h-3.5 w-3.5 mr-1.5" />}
+            {tab.label}
+            {tab.count !== null && <span className="ml-1.5 font-semibold">{tab.count}</span>}
+          </Button>
+        ))}
+      </div>
+
       {/* Filters */}
       <div className="flex flex-col md:flex-row gap-3 items-start md:items-center justify-between">
         <div className="flex flex-wrap gap-2 items-center">
@@ -322,6 +449,7 @@ export default function AssociateLeadsList() {
                   <TableHead className="text-xs font-medium">Property</TableHead>
                   <TableHead className="text-xs font-medium">Status</TableHead>
                   <TableHead className="text-xs font-medium">Priority</TableHead>
+                  <TableHead className="text-xs font-medium">Follow-up</TableHead>
                   <TableHead className="text-xs font-medium">Date</TableHead>
                   <TableHead className="text-xs font-medium text-right">Actions</TableHead>
                 </TableRow>
@@ -384,6 +512,28 @@ export default function AssociateLeadsList() {
                       </Badge>
                     </TableCell>
                     <TableCell>
+                      {(() => {
+                        const bucket = getFollowUpBucket(lead.next_follow_up, lead.status)
+                        return (
+                          <div className="space-y-1 text-xs">
+                            {lead.next_follow_up ? (
+                              <p className={bucket === "overdue" ? "font-medium text-destructive" : "text-foreground"}>
+                                {bucket === "overdue" ? "Overdue: " : ""}
+                                {formatDate(lead.next_follow_up)} {formatTime(lead.next_follow_up)}
+                              </p>
+                            ) : (
+                              <p className="text-muted-foreground">Not scheduled</p>
+                            )}
+                            {lead.contact_outcome && (
+                              <p className="text-muted-foreground">
+                                {CONTACT_OUTCOME_LABELS[lead.contact_outcome as ContactOutcome] ?? lead.contact_outcome}
+                              </p>
+                            )}
+                          </div>
+                        )
+                      })()}
+                    </TableCell>
+                    <TableCell>
                       <div className="text-xs text-muted-foreground">
                         <p>{formatDate(lead.created_at)}</p>
                         <p className="text-[10px]">{formatTime(lead.created_at)}</p>
@@ -397,7 +547,7 @@ export default function AssociateLeadsList() {
                           className="h-7 px-2 text-xs"
                           asChild
                         >
-                          <a href={`tel:${lead.phone}`}>
+                          <a href={`tel:${lead.phone}`} onClick={() => openFollowUp(lead)}>
                             <Phone className="h-3 w-3 mr-1" />
                             Call
                           </a>
@@ -408,10 +558,25 @@ export default function AssociateLeadsList() {
                           className="h-7 px-2 text-xs"
                           asChild
                         >
-                          <a href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener">
+                          <a
+                            href={`https://wa.me/${lead.phone.replace(/\D/g, "")}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => openFollowUp(lead)}
+                          >
                             <MessageSquare className="h-3 w-3 mr-1" />
                             WhatsApp
                           </a>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => openFollowUp(lead)}
+                          title="Schedule follow-up"
+                          aria-label="Schedule follow-up"
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           variant="ghost"
@@ -478,6 +643,71 @@ export default function AssociateLeadsList() {
       )}
 
       {/* Notes Dialog */}
+      <Dialog open={!!followUpLead} onOpenChange={(open) => !open && setFollowUpLead(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Follow-up for {followUpLead?.name}</DialogTitle>
+            <DialogDescription>
+              Record how the conversation went and when to follow up next.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="followup-date" className="text-sm font-medium">Next follow-up</label>
+              <Input
+                id="followup-date"
+                type="datetime-local"
+                value={followUpDate}
+                min={toLocalInputValue(new Date())}
+                onChange={(e) => setFollowUpDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="followup-outcome" className="text-sm font-medium">Contact outcome</label>
+              <Select value={followUpOutcome} onValueChange={(v) => setFollowUpOutcome(v as ContactOutcome | "none")}>
+                <SelectTrigger id="followup-outcome">
+                  <SelectValue placeholder="Not recorded" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not recorded</SelectItem>
+                  {CONTACT_OUTCOMES.map((outcome) => (
+                    <SelectItem key={outcome} value={outcome}>
+                      {CONTACT_OUTCOME_LABELS[outcome]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="followup-note" className="text-sm font-medium">Note</label>
+              <Textarea
+                id="followup-note"
+                value={followUpNote}
+                maxLength={1000}
+                rows={3}
+                onChange={(e) => setFollowUpNote(e.target.value)}
+                placeholder="What was discussed?"
+              />
+            </div>
+            {followUpError && (
+              <p role="alert" className="text-sm text-destructive">{followUpError}</p>
+            )}
+            <div className="flex justify-between gap-2">
+              <Button
+                variant="ghost"
+                onClick={clearFollowUp}
+                disabled={actionLoading || !followUpLead?.next_follow_up}
+              >
+                Clear follow-up
+              </Button>
+              <Button onClick={handleSaveFollowUp} disabled={actionLoading}>
+                {actionLoading ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={showNotesDialog} onOpenChange={setShowNotesDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>

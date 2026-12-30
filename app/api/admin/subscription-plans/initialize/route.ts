@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getDatabase } from "@/lib/mongodb"
 import { NextResponse } from "next/server"
 import {
@@ -16,8 +17,9 @@ export const revalidate = 0
 
 export async function POST() {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("subscriptions.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
     const db = await getDatabase()
     await ensureAgentSubscriptionIndexes(db)
     const actorId = parseObjectId(user._id, "admin ID")

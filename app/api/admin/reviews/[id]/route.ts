@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
@@ -9,10 +10,9 @@ export async function PUT(
 ) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.review")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Invalid review ID" }, { status: 400 })
     const db = await getDatabase()
@@ -36,10 +36,9 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("properties.review")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Invalid review ID" }, { status: 400 })
     const db = await getDatabase()

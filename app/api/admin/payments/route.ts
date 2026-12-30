@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { ObjectId } from "mongodb"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
@@ -11,8 +12,9 @@ const statuses = new Set(["pending", "paid", "failed", "refunded"])
 const planCodes = new Set(["basic", "standard", "professional", "business", "premium", "enterprise", "starter", "growth", "pro"])
 
 export async function GET(request: NextRequest) {
-  const admin = await getCurrentUser()
-  if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("payments.view")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
 
   const params = request.nextUrl.searchParams
   const status = params.get("status") || ""

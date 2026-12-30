@@ -8,8 +8,8 @@ const content: LandTypePageContent = {
   label: "Residential Land",
   heroImage: "/images/land/residential-hero.png",
 
-  heroTitle: "Residential Land for Sale",
-  heroTagline: "Build your dream home on a ready-to-construct land",
+  heroTitle: "Find the Right Residential Land for Sale",
+  heroTagline: "Choose from Verified Residential Plots for sale Acrossto essential infrastructure, \nConvenient Connectivity and suitable locations for building your future home.",
   browseButtonLabel: "Browse all Residential Land",
   listButtonLabel: "List Your Land",
 

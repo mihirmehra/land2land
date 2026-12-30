@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
@@ -8,10 +9,9 @@ import type { LeadStatus, LeadPriority } from "@/lib/models"
 // GET all leads for admin with filtering and pagination
 export async function GET(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("leads.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get("page") || "1")
@@ -97,10 +97,9 @@ export async function GET(request: NextRequest) {
 // POST create a new lead (admin can create leads manually)
 export async function POST(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("leads.assign")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const body = await request.json()
     const { name, email, phone, message, property_id, source, priority } = body

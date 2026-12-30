@@ -32,7 +32,7 @@ export async function GET(
     }
 
     // Check if associate has access to this lead
-    const hasAccess = lead.assigned_to === user._id || lead.property_owner_id === user._id
+    const hasAccess = lead.assigned_to === String(user._id) || lead.property_owner_id === String(user._id)
     if (!hasAccess && user.user_type !== "admin") {
       return NextResponse.json({ error: "Unauthorized - Lead not accessible" }, { status: 403 })
     }
@@ -91,7 +91,7 @@ export async function PUT(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 })
     }
 
-    const hasAccess = lead.assigned_to === user._id || lead.property_owner_id === user._id
+    const hasAccess = lead.assigned_to === String(user._id) || lead.property_owner_id === String(user._id)
     if (!hasAccess && user.user_type !== "admin") {
       return NextResponse.json({ error: "Unauthorized - Lead not accessible" }, { status: 403 })
     }

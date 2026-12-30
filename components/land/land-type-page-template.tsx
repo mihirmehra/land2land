@@ -77,7 +77,7 @@ export default function LandTypePageTemplate({ content }: { content: LandTypePag
             <span className="text-white">{content.label}</span>
           </nav>
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4 text-balance">{content.heroTitle}</h1>
-          <p className="text-lg text-white/90 max-w-2xl text-pretty">{content.heroTagline}</p>
+          <p className="text-lg text-white/90 max-w-2xl text-text-lg text-white/90 max-w-2xl text-pretty whitespace-pre-line">{content.heroTagline}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href={`/properties?property_type=${content.type}`}

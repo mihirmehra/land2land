@@ -19,6 +19,8 @@ import { cn, formatPriceToIndian } from "@/lib/utils"
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { PropertyWhatsAppMobileBar } from "@/components/ui/whatsapp-button"
 import { VerifiedEnquiryForm } from "@/components/enquiry/verified-enquiry-form"
+import CompareToggle from "@/components/property/compare-toggle"
+import BookVisitDialog from "@/components/site-visits/book-visit-dialog"
 
 // Import modular components
 import { HeroBanner } from "@/components/property/hero-banner"
@@ -29,6 +31,10 @@ import { PropertyFaq } from "@/components/property/property-faq"
 import { BrochureDownload } from "@/components/property/brochure-download"
 import { SpecialSectionsRenderer } from "@/components/property/special-section"
 import { VerificationScorecard } from "@/components/property/verification-scorecard"
+import { VerificationBadge } from "@/components/property/verification-badge"
+
+// Hidden for now (shows the per-listing verification level, including "Unverified"). Set to true to bring it back.
+const SHOW_LISTING_VERIFICATION_STATUS = false
 import { ReportContentDialog } from "@/components/property/report-content-dialog"
 import { PropertyReviews } from "@/components/property/property-reviews"
 
@@ -300,10 +306,12 @@ export function PropertyDetailClient({
             >
               <Heart className={cn("h-4 w-4", isLiked && "fill-current")} aria-hidden="true" />
             </button>
+            <CompareToggle propertyId={String(property._id)} propertyName={property.property_name} ghost />
             <button aria-label="Share property" className="p-2 hover:bg-muted rounded-lg transition-colors">
               <Share2 className="h-4 w-4" aria-hidden="true" />
             </button>
             <ReportContentDialog targetType="property" targetId={String(property._id)} />
+            <BookVisitDialog propertyId={String(property._id)} propertyName={property.property_name} />
             <Button size="sm" asChild>
               <a href="#enquiry">Enquire Now</a>
             </Button>
@@ -392,6 +400,9 @@ export function PropertyDetailClient({
             )}
 
             {/* Verification Scorecard */}
+            {SHOW_LISTING_VERIFICATION_STATUS && (
+              <VerificationBadge verification={property.verification} documentsAvailable={property.documents_available} />
+            )}
             <VerificationScorecard />
 
             <PropertyReviews propertyId={String(property._id)} />

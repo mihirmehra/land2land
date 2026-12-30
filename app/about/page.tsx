@@ -68,8 +68,8 @@ const values = [
 export default function AboutPage() {
   // Generate schema markup for SEO
   const pageSchemas = generateWebPageSchema({
-    title: "About Land2Land | Agricultural Land Marketplace",
-    description: "Land2Land - Connecting Land. Empowering Growth. Building the Future. An India-wide agricultural land marketplace committed to verified listings, transparency, and long-term value.",
+    title: "About Land2Land - Your Trusted Partner in Land Transactions",
+    description: "Land2Land simplifies how people buy and sell agricultural land online, connecting landowners, \nbuyers and investors across India through verified property information, transparent processes and expert guidance.",
     url: "https://land2land.com/about",
     breadcrumbs: [
       { name: "Home", url: "/" },
@@ -105,10 +105,10 @@ export default function AboutPage() {
           <div className="absolute inset-0 bg-[url('/grid-pattern.svg')] opacity-5" />
           <div className="max-w-5xl mx-auto relative z-10">
             <div className="space-y-4 text-center">
-              <p className="text-primary font-semibold text-sm tracking-wider uppercase">About</p>
-              <h1 className="text-3xl md:text-5xl font-bold text-foreground">Land2Land</h1>
+              <p className="text-primary font-semibold text-sm tracking-wider uppercase">Land2Land</p>
+              <h1 className="text-3xl md:text-5xl font-bold text-foreground">Your Trusted Partner in Land Transactions</h1>
               <p className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto">
-                Connecting Land. Empowering Growth. Building the Future.
+                 Land2Land simplifies how people buy and sell agricultural land online, connecting landowners, buyers and investors across India through verified property information, transparent processes and expert guidance.
               </p>
             </div>
           </div>

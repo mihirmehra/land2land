@@ -4,6 +4,7 @@ import { getDatabase } from "@/lib/mongodb"
 import { ensureAgentSubscriptionIndexes, SUBSCRIPTION_COLLECTIONS } from "@/lib/agent-subscriptions"
 import { getRazorpayCredentials, verifyRazorpayCheckoutSignature } from "@/lib/razorpay"
 import { fulfillRazorpaySubscriptionPayment } from "@/lib/razorpay-fulfillment"
+import { enforceRateLimit, RATE_LIMIT_PRESETS } from "@/lib/rate-limit"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -15,6 +16,8 @@ export async function POST(request: Request) {
   if (!user || user.user_type !== "associate") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  const limited = await enforceRateLimit(request, RATE_LIMIT_PRESETS.checkoutVerify, { identifier: user._id.toHexString() })
+  if (limited) return limited
   if (!getRazorpayCredentials()) {
     return NextResponse.json({ error: "Online payments are not configured yet." }, { status: 503 })
   }

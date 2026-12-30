@@ -1,4 +1,5 @@
 import { connectToDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import type { HomepageSection } from "@/lib/schemas"
@@ -39,10 +40,9 @@ export async function GET(req: Request, context: Context) {
 
 export async function PUT(req: Request, context: Context) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     // CRITICAL: Await params before accessing properties (Next.js 16)
     const resolvedParams = await context.params
@@ -65,10 +65,9 @@ export async function PUT(req: Request, context: Context) {
 
 export async function PATCH(req: Request, context: Context) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     // CRITICAL: Await params before accessing properties (Next.js 16)
     const resolvedParams = await context.params
@@ -90,10 +89,9 @@ export async function PATCH(req: Request, context: Context) {
 
 export async function DELETE(req: Request, context: Context) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     // CRITICAL: Await params before accessing properties (Next.js 16)
     const resolvedParams = await context.params

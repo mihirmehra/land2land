@@ -1,4 +1,5 @@
 import { getDatabase } from "@/lib/mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { ObjectId } from "mongodb"
 import { type NextRequest, NextResponse } from "next/server"
@@ -6,10 +7,9 @@ import { type NextRequest, NextResponse } from "next/server"
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("help.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await getDatabase()
     const ticket = await db.collection("tickets").findOne({ _id: new ObjectId(id) })

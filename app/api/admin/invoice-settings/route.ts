@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { z } from "zod"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
@@ -42,8 +43,9 @@ const settingsSchema = z.object({
 })
 
 export async function GET() {
-  const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("payments.view")
+    if (!auth.ok) return auth.response
+    const user = auth.user
   try {
     const db = await getDatabase()
     const profile = await getInvoiceCompanyProfile(db)
@@ -55,8 +57,9 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
-  const user = await getCurrentUser()
-  if (!user || user.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  const auth = await requireAdminApi("invoices.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
   let body: unknown
   try {

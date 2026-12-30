@@ -1,4 +1,5 @@
 import { MongoClient } from "mongodb"
+import { requireAdminApi } from "@/lib/api-auth"
 import { requireAdmin } from "@/lib/auth"
 import { toEnglishSlug } from "@/lib/slug"
 import { fetchPropertyCandidates, injectPropertyLinks } from "@/lib/blog-auto-link"
@@ -55,7 +56,8 @@ function extractExcerptFromContent(htmlContent: string, maxLength: number = 200)
 
 export async function GET() {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {
@@ -102,7 +104,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireAdmin()
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
 
     if (!mongoUrl) {
       return new Response(JSON.stringify({ error: "Database not configured" }), {

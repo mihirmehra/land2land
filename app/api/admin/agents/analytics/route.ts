@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { requireAdminApi } from "@/lib/api-auth"
 import { getCurrentUser } from "@/lib/auth"
 import { getDatabase } from "@/lib/mongodb"
 import { SUBSCRIPTION_COLLECTIONS, ensureAgentSubscriptionIndexes } from "@/lib/agent-subscriptions"
@@ -8,8 +9,9 @@ export const revalidate = 0
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await getCurrentUser()
-    if (!admin || admin.user_type !== "admin") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const auth = await requireAdminApi("users.view")
+    if (!auth.ok) return auth.response
+    const admin = auth.user
     const db = await getDatabase()
     await ensureAgentSubscriptionIndexes(db)
     const params = request.nextUrl.searchParams

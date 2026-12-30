@@ -100,7 +100,7 @@ export function parseBudgetRange(budgetValue: string): { min: number | null; max
 const PROPERTY_TYPE_MAP: Record<string, string[]> = {
   residential: ["apartment", "villa", "house", "flat", "penthouse", "duplex", "studio", "independent", "row house", "bungalow", "farmhouse"],
   commercial: ["office", "shop", "commercial", "showroom", "warehouse", "retail", "sco", "scf", "multiplex"],
-  plots: ["plot", "land", "agricultural", "industrial land"],
+  lands: ["plot", "land", "agricultural", "industrial land"],
 }
 
 export function getPropertyTypeSlug(propertyType?: string | null): string {

@@ -3,6 +3,12 @@ import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { getDatabase } from "@/lib/mongodb"
 import { createSessionToken, verifySessionToken } from "@/lib/session-token"
+import {
+  parseSocialUserType,
+  SOCIAL_USER_TYPE_REQUIRED_MESSAGE,
+  socialRoleMismatch,
+  type SocialUserType,
+} from "@/lib/social-account-type"
 
 const FIREBASE_PROJECT_ID = "land2land-b3657"
 const firebaseKeysUrl = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
@@ -99,7 +105,12 @@ function safeUsername(displayName: string, uid: string) {
   return `${base || "google"}_${uid.slice(0, 8).toLowerCase()}`
 }
 
-async function authenticateIdentity(identity: VerifiedIdentity, sessionUserId?: string) {
+function assertRoleMatches(existingType: unknown, selected: SocialUserType) {
+  const mismatch = socialRoleMismatch(existingType, selected)
+  if (mismatch) throw new GoogleAuthError(mismatch.message, mismatch.status)
+}
+
+async function authenticateIdentity(identity: VerifiedIdentity, userType: SocialUserType, sessionUserId?: string) {
   if (!process.env.MONGODB_URI) throw new Error("Database is not configured")
 
   const db = await getDatabase()
@@ -107,9 +118,13 @@ async function authenticateIdentity(identity: VerifiedIdentity, sessionUserId?: 
   let user = await users.findOne({ firebase_uid: identity.uid })
   let isNewUser = false
 
-  if (!user) {
+  if (user) {
+    assertRoleMatches(user.user_type, userType)
+  } else {
     const existingByEmail = await users.findOne({ email: identity.email })
     if (existingByEmail) {
+      // Checked before linking so a wrong-role attempt never attaches this sign-in to the account.
+      assertRoleMatches(existingByEmail.user_type, userType)
       const alreadyVerified = existingByEmail.is_verified === true || existingByEmail.email_verified === true
       const currentSessionOwnsAccount = Boolean(
         sessionUserId && existingByEmail._id.toString() === sessionUserId,
@@ -137,7 +152,8 @@ async function authenticateIdentity(identity: VerifiedIdentity, sessionUserId?: 
         email: identity.email,
         password: null,
         phone_number: null,
-        user_type: "customer",
+        user_type: userType,
+        ...(userType === "associate" ? { welcome_benefit_eligible: true, welcome_benefit_state: "pending" } : {}),
         profile_picture: identity.photoURL,
         date_joined: now,
         last_login: now,
@@ -154,6 +170,7 @@ async function authenticateIdentity(identity: VerifiedIdentity, sessionUserId?: 
         if ((error as { code?: number })?.code !== 11000) throw error
         user = await users.findOne({ $or: [{ firebase_uid: identity.uid }, { email: identity.email }] })
         if (!user) throw new GoogleAuthError("An account with this email already exists", 409)
+        assertRoleMatches(user.user_type, userType)
       }
     }
   }
@@ -177,9 +194,13 @@ async function authenticateIdentity(identity: VerifiedIdentity, sessionUserId?: 
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json().catch(() => null) as { idToken?: unknown } | null
+    const body = await request.json().catch(() => null) as { idToken?: unknown; userType?: unknown } | null
     if (typeof body?.idToken !== "string" || !body.idToken) {
       return NextResponse.json({ error: "Missing Google identity token" }, { status: 400 })
+    }
+    const userType = parseSocialUserType(body.userType)
+    if (!userType) {
+      return NextResponse.json({ error: SOCIAL_USER_TYPE_REQUIRED_MESSAGE }, { status: 400 })
     }
 
     const identity = await verifyFirebaseIdToken(body.idToken)
@@ -190,7 +211,7 @@ export async function POST(request: Request) {
     } catch {
       sessionUserId = undefined
     }
-    const result = await authenticateIdentity(identity, sessionUserId)
+    const result = await authenticateIdentity(identity, userType, sessionUserId)
     cookieStore.set("auth_token", result.token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

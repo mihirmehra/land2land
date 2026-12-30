@@ -12,6 +12,8 @@ export interface User {
   password?: string
   phone_number?: string
   user_type: "customer" | "associate" | "admin"
+  admin_role?: string
+  admin_permissions?: string[]
   profile_picture?: string
   date_joined: Date
   last_login?: Date

@@ -10,6 +10,7 @@ import {
 } from "firebase/auth"
 import { auth, googleProvider } from "@/lib/firebase"
 import { detectPlatform, hasMedianSocialLogin, medianSocialLogin } from "@/lib/median"
+import type { SocialUserType } from "@/lib/social-account-type"
 
 export type SocialProvider = "google" | "apple"
 
@@ -52,7 +53,7 @@ async function firebaseSignIn(provider: SocialProvider): Promise<User> {
 
 export async function socialSignIn(
   provider: SocialProvider,
-  userType?: "customer" | "associate",
+  userType: SocialUserType,
 ): Promise<{ user_type: string }> {
   const user = await firebaseSignIn(provider)
   const idToken = await user.getIdToken()

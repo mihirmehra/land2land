@@ -9,7 +9,7 @@ const content: LandTypePageContent = {
   heroImage: "/images/land/abadi-hero.png",
 
   heroTitle: "Abadi Land for Sale",
-  heroTagline: "Inhabited village land with established residential use",
+  heroTagline: "View Abadi land within established village settlements and developing rural locations. Consider residential opportunities while understanding ownership records, local infrastructure and applicable construction permissions",
   browseButtonLabel: "Browse all Abadi Land",
   listButtonLabel: "List Your Land",
 

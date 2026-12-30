@@ -44,7 +44,7 @@ interface Property {
   is_featured?: boolean
 }
 
-export default function PlotsPropertiesPage() {
+export default function LandsPropertiesPage() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
@@ -82,7 +82,7 @@ export default function PlotsPropertiesPage() {
                 <span className="text-sm font-medium">All Properties</span>
               </Link>
               <span className="text-muted-foreground">/</span>
-              <span className="text-sm text-muted-foreground">Land & Plots</span>
+              <span className="text-sm text-muted-foreground">Lands</span>
             </div>
 
             {/* Title & Description */}
@@ -91,7 +91,7 @@ export default function PlotsPropertiesPage() {
                 <div className="h-1 w-16 bg-gradient-to-r from-primary to-primary/50 rounded-full" />
                 <span className="text-primary text-sm font-semibold uppercase tracking-wider">Investment Opportunities</span>
               </div>
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">Land & Plots</h1>
+              <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">Lands</h1>
               <p className="text-muted-foreground max-w-2xl">
                 Premium residential and commercial land in prime locations. Build your dream home or make a smart 
                 investment with our curated selection of land parcels.
@@ -131,7 +131,7 @@ export default function PlotsPropertiesPage() {
                   onChange={(e) => {
                     const query = new URLSearchParams(searchParams.toString())
                     query.set('sort', e.target.value)
-                    router.push(`/properties/plots?${query.toString()}`)
+                    router.push(`/properties/lands?${query.toString()}`)
                   }}
                   className="px-3 py-2 bg-background border border-border rounded-lg text-sm font-medium text-foreground hover:border-primary/50 transition-colors cursor-pointer"
                 >
@@ -149,7 +149,7 @@ export default function PlotsPropertiesPage() {
                       setViewLayout('grid')
                       const query = new URLSearchParams(searchParams.toString())
                       query.set('view', 'grid')
-                      router.push(`/properties/plots?${query.toString()}`)
+                      router.push(`/properties/lands?${query.toString()}`)
                     }}
                     className={`p-1.5 rounded transition-colors ${viewLayout === 'grid'
                         ? 'bg-primary text-primary-foreground'
@@ -163,7 +163,7 @@ export default function PlotsPropertiesPage() {
                       setViewLayout('list')
                       const query = new URLSearchParams(searchParams.toString())
                       query.set('view', 'list')
-                      router.push(`/properties/plots?${query.toString()}`)
+                      router.push(`/properties/lands?${query.toString()}`)
                     }}
                     className={`p-1.5 rounded transition-colors ${viewLayout === 'list'
                         ? 'bg-primary text-primary-foreground'
@@ -189,9 +189,9 @@ export default function PlotsPropertiesPage() {
           ) : properties.length === 0 ? (
             <div className="text-center py-16">
               <LandPlot className="h-16 w-16 text-muted-foreground/50 mx-auto mb-4" />
-              <h3 className="text-xl font-semibold text-foreground mb-2">No Plots & Land Found</h3>
+              <h3 className="text-xl font-semibold text-foreground mb-2">No Lands Found</h3>
               <p className="text-muted-foreground mb-6">
-                We don&apos;t have any plots or land available right now.
+                We don&apos;t have any lands available right now.
               </p>
               <Link href="/properties" className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
                 Browse All Properties

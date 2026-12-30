@@ -1,13 +1,13 @@
 import { getCurrentUser } from "@/lib/auth"
+import { requireAdminApi } from "@/lib/api-auth"
 import { connectDB } from "@/lib/mongodb"
 import { ObjectId } from "mongodb"
 
 export async function GET() {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await connectDB()
     const news = await db.collection("news").find({}).sort({ publication_date: -1 }).toArray()
@@ -21,10 +21,9 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await connectDB()
     const body = await req.json()
@@ -44,10 +43,9 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const user = await getCurrentUser()
-    if (!user || user.user_type !== "admin") {
-      return Response.json({ error: "Unauthorized" }, { status: 401 })
-    }
+    const auth = await requireAdminApi("cms.manage")
+    if (!auth.ok) return auth.response
+    const user = auth.user
 
     const db = await connectDB()
     const body = await req.json()

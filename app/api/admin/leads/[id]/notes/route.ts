@@ -1,5 +1,6 @@
 import { getDatabase } from "@/lib/mongodb"
 import { getCurrentUser } from "@/lib/auth"
+import { hasAdminPermission } from "@/lib/admin-permissions"
 import { NextResponse } from "next/server"
 import { ObjectId } from "mongodb"
 import type { NextRequest } from "next/server"
@@ -13,6 +14,9 @@ export async function POST(
     const user = await getCurrentUser()
     if (!user || (user.user_type !== "admin" && user.user_type !== "associate")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    if (user.user_type === "admin" && !hasAdminPermission(user, "leads.view")) {
+      return NextResponse.json({ error: "You do not have permission to perform this action." }, { status: 403 })
     }
 
     const { id } = await params
@@ -40,7 +44,7 @@ export async function POST(
 
     // Associates can only add notes to leads assigned to them or owned by them
     if (user.user_type === "associate") {
-      const hasAccess = lead.assigned_to === user._id || lead.property_owner_id === user._id
+      const hasAccess = lead.assigned_to === String(user._id) || lead.property_owner_id === String(user._id)
       if (!hasAccess) {
         return NextResponse.json({ error: "Unauthorized - Lead not accessible" }, { status: 403 })
       }
@@ -48,7 +52,7 @@ export async function POST(
 
     const note = {
       content: content.trim(),
-      created_by: user._id,
+      created_by: String(user._id),
       created_by_type: user.user_type as "admin" | "associate",
       created_by_name: user.username || user.email,
       created_at: new Date(),

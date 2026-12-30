@@ -470,10 +470,13 @@ export interface Lead {
     content: string
     created_by: string
     created_by_type: "admin" | "associate"
+    created_by_name?: string
     created_at: Date
   }>
   last_contacted_at?: Date
   next_follow_up?: Date
+  contact_outcome?: "no_answer" | "interested" | "visit_scheduled" | "not_interested" | "call_later"
+  contact_outcome_at?: Date
   
   // Budget & Requirements (optional, from enquiry form)
   budget_min?: number

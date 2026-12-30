@@ -7,6 +7,7 @@ import { PropertyDetailClient } from "@/components/property/property-detail-clie
 import ListingUnderReview from "@/components/property/listing-under-review"
 import { getCurrentUser } from "@/lib/auth"
 import { formatPriceToIndian } from "@/lib/utils"
+import { sanitizePublicListing } from "@/lib/land-records"
 
 const mongoUrl = process.env.MONGODB_URI || ""
 const baseUrl = "https://land2land.com"
@@ -67,10 +68,10 @@ async function getProperty(id: string): Promise<Property | null> {
     
     if (!property) return null
     
-    return {
+    return sanitizePublicListing({
       ...property,
       _id: property._id?.toString(),
-    } as Property
+    }) as unknown as Property
   } finally {
     await client.close()
   }

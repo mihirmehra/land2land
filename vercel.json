@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/subscription-expiry", "schedule": "30 4 * * *" },
+    { "path": "/api/cron/lead-followups", "schedule": "0 4 * * *" }
+  ]
+}

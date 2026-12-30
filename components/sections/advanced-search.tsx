@@ -409,7 +409,7 @@ export default function AdvancedSearch() {
           Buy Land
         </Link>
         <Link
-          href="/sell"
+          href="/associate/register"
           className="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-t-[clamp(14px,1.2vw,22px)] bg-white/90 px-3 text-[13px] font-bold text-forest backdrop-blur-sm transition-colors hover:bg-white sm:flex-none sm:px-6 sm:text-base lg:h-[clamp(44px,2.98vw,56px)] lg:min-w-[clamp(190px,15.4vw,290px)] lg:px-[clamp(20px,2vw,36px)] lg:text-[clamp(15px,1.06vw,20px)]"
         >
           <Sprout className="size-4 text-brand lg:size-[clamp(16px,1.15vw,22px)]" aria-hidden="true" />
