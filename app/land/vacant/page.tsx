@@ -8,8 +8,8 @@ const content: LandTypePageContent = {
   label: "Vacant / Other Land",
   heroImage: "/images/land/vacant-hero.png",
 
-  heroTitle: "Vacant / Other Land for Sale",
-  heroTagline: "Open and unclassified land parcels of every kind",
+  heroTitle: "Vacant Land for your future plan",
+  heroTagline: "Open and unclassified land parcels across different locations, sizes and budgets, suitable for future development or long term ownership, subject to applicable land-use permissions  ",
   browseButtonLabel: "Browse all Vacant Land",
   listButtonLabel: "List Your Land",
 
