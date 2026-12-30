@@ -8,8 +8,8 @@ const content: LandTypePageContent = {
   label: "Agricultural Land",
   heroImage: "/images/land/agricultural-hero.png",
 
-  heroTitle: "Agricultural Land for Sale",
-  heroTagline: "Fertile land for farming, cultivation and agri-business",
+  heroTitle: "Explore Agricultural Land for Sale in India",
+  heroTagline: "Verified Fertile land for farming, cultivation and agricultural ventures.\nFind Properties that match your budget, farming requirements and state-specific purchase eligibility",
   browseButtonLabel: "Browse all Agricultural",
   listButtonLabel: "List Your Land",
 
