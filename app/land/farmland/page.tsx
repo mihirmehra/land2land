@@ -8,8 +8,8 @@ const content: LandTypePageContent = {
   label: "Farmland",
   heroImage: "/images/land/farmland-hero.png",
 
-  heroTitle: "Farmland for Sale",
-  heroTagline: "Managed farmland and farmhouse plots for lifestyle & returns",
+  heroTitle: "Farmland for Sale Across India",
+  heroTagline: "Managed farmland and orchard properties and farmhouse plots that brings you \ncloser to nature while supporting your long term land owenership goals.",
   browseButtonLabel: "Browse all Farmland",
   listButtonLabel: "List Your Land",
 
