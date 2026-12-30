@@ -41,6 +41,7 @@ import {
   House,
   CircleHelp,
   CalendarClock,
+  Smartphone,
 } from "lucide-react"
 
 type UserRole = "admin" | "associate" | "builder" | "buyer" | "customer"
@@ -110,6 +111,7 @@ const getNavConfig = (role: UserRole): NavSection[] => {
             { href: "/admin/amenities", label: "Amenities", icon: Zap },
             { href: "/admin/developers", label: "Developers", icon: Building2 },
             { href: "/admin/facilities", label: "Facilities", icon: Hammer },
+            { href: "/admin/app-updates", label: "App Updates", icon: Smartphone },
           ],
         },
         {

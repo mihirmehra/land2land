@@ -3,13 +3,21 @@ import Header from "@/components/layout/header"
 import Footer from "@/components/layout/footer"
 import AssociateRegisterForm from "@/components/forms/associate-register-form"
 import Link from "next/link"
+import { redirect } from "next/navigation"
+import { getCurrentUser } from "@/lib/auth"
+import { dashboardPathFor } from "@/lib/dashboard-path"
 
 export const metadata: Metadata = {
   title: "Associate Registration | Land2Land",
   description: "Register as a real estate associate or property seller on Land2Land.",
 }
 
-export default function AssociateRegisterPage() {
+export const dynamic = "force-dynamic"
+
+export default async function AssociateRegisterPage() {
+  const user = await getCurrentUser()
+  if (user) redirect(dashboardPathFor(user.user_type))
+
   return (
     <>
       <Header />

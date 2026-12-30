@@ -2,18 +2,22 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
+import SocialAccountTypeDialog from "@/components/auth/social-account-type-dialog"
+import type { SocialUserType } from "@/lib/social-account-type"
 
 interface AppleSignInButtonProps {
   mode: "login" | "register"
-  userType?: "customer" | "associate"
+  initialUserType?: SocialUserType
   disabled?: boolean
   onError: (message: string) => void
 }
 
-export default function AppleSignInButton({ mode, userType = "customer", disabled = false, onError }: AppleSignInButtonProps) {
+export default function AppleSignInButton({ mode, initialUserType, disabled = false, onError }: AppleSignInButtonProps) {
   const [loading, setLoading] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
 
-  const handleAppleSignIn = () => {
+  const handleAppleSignIn = (userType: SocialUserType) => {
+    setDialogOpen(false)
     const bridge = window.median || window.gonative
     const login = bridge?.socialLogin?.apple?.login
 
@@ -38,7 +42,7 @@ export default function AppleSignInButton({ mode, userType = "customer", disable
                 idToken: result.idToken,
                 firstName: result.firstName,
                 lastName: result.lastName,
-                userType: mode === "register" ? userType : undefined,
+                userType,
               }),
             })
             const data = await response.json()
@@ -63,11 +67,20 @@ export default function AppleSignInButton({ mode, userType = "customer", disable
   }
 
   return (
+    <>
+    <SocialAccountTypeDialog
+      open={dialogOpen}
+      providerLabel="Apple"
+      initialType={initialUserType}
+      onConfirm={handleAppleSignIn}
+      onCancel={() => setDialogOpen(false)}
+    />
     <Button
       type="button"
       variant="outline"
-      onClick={handleAppleSignIn}
+      onClick={() => setDialogOpen(true)}
       disabled={loading || disabled}
+      aria-haspopup="dialog"
       className="w-full h-9 text-xs flex items-center justify-center gap-2"
     >
       {loading ? (
@@ -81,5 +94,6 @@ export default function AppleSignInButton({ mode, userType = "customer", disable
         </>
       )}
     </Button>
+    </>
   )
 }

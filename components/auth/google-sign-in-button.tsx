@@ -4,10 +4,12 @@ import { useState } from "react"
 import { isFirebaseConfigured } from "@/lib/firebase"
 import { dashboardPathFor, socialSignIn } from "@/lib/social-auth"
 import { Button } from "@/components/ui/button"
+import SocialAccountTypeDialog from "@/components/auth/social-account-type-dialog"
+import type { SocialUserType } from "@/lib/social-account-type"
 
 interface GoogleSignInButtonProps {
   mode?: "login" | "register"
-  userType?: "customer" | "associate"
+  initialUserType?: SocialUserType
   onSuccess?: () => void
   onError?: (error: string) => void
   disabled?: boolean
@@ -15,12 +17,13 @@ interface GoogleSignInButtonProps {
 
 export default function GoogleSignInButton({
   mode = "login",
-  userType = "customer",
+  initialUserType,
   onSuccess,
   onError,
   disabled = false,
 }: GoogleSignInButtonProps) {
   const [loading, setLoading] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   // If Firebase is not configured, render a disabled button
   if (!isFirebaseConfigured) {
@@ -43,12 +46,13 @@ export default function GoogleSignInButton({
     )
   }
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogleSignIn = async (userType: SocialUserType) => {
     if (disabled || loading) return
+    setDialogOpen(false)
     setLoading(true)
 
     try {
-      const user = await socialSignIn("google", mode === "register" ? userType : undefined)
+      const user = await socialSignIn("google", userType)
       onSuccess?.()
       window.location.assign(dashboardPathFor(user.user_type))
     } catch (error) {
@@ -60,12 +64,21 @@ export default function GoogleSignInButton({
   }
 
   return (
+    <>
+    <SocialAccountTypeDialog
+      open={dialogOpen}
+      providerLabel="Google"
+      initialType={initialUserType}
+      onConfirm={handleGoogleSignIn}
+      onCancel={() => setDialogOpen(false)}
+    />
     <Button
       type="button"
       variant="outline"
-      onClick={handleGoogleSignIn}
+      onClick={() => setDialogOpen(true)}
       disabled={loading || disabled}
       aria-busy={loading}
+      aria-haspopup="dialog"
       className="w-full h-9 text-xs flex items-center justify-center gap-2"
     >
       {loading ? (
@@ -94,5 +107,6 @@ export default function GoogleSignInButton({
         </>
       )}
     </Button>
+    </>
   )
 }
