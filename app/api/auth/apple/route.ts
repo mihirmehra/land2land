@@ -37,7 +37,11 @@ async function verifyAppleIdentityToken(token: string): Promise<AppleClaims> {
   if (!valid) throw new Error("Invalid Apple identity token")
 
   const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString()) as AppleClaims
-  const allowedAudiences = (process.env.APPLE_CLIENT_ID || "").split(",").map((value) => value.trim()).filter(Boolean)
+  // Native iOS sign-in issues tokens whose audience is the app bundle ID; the web flow uses the Services ID.
+  const allowedAudiences = [process.env.APPLE_CLIENT_ID, process.env.IOS_BUNDLE_ID]
+    .flatMap((value) => (value || "").split(","))
+    .map((value) => value.trim())
+    .filter(Boolean)
   const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
 
   if (!allowedAudiences.length) throw new Error("Apple sign-in is not configured on the server")
