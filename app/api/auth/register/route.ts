@@ -9,7 +9,7 @@ import {
 } from "@/lib/email"
 import { legacyPhoneNumberFor, normalizePhoneE164 } from "@/lib/phone"
 import { clientIp, consumeOtpChallenge, otpErrorResponse } from "@/lib/otp-auth"
-import { findUsersByPhone, setAuthSessionCookie } from "@/lib/otp-auth/users"
+import { clearDeletedAccountRecords, findUsersByPhone, setAuthSessionCookie } from "@/lib/otp-auth/users"
 import { dashboardPathFor } from "@/lib/dashboard-path"
 
 const COMPANY_EMAIL = process.env.SMTP_USER || "land2land.comfobirth@gmail.com"
@@ -65,16 +65,22 @@ export async function POST(request: Request) {
     const collection = db.collection("users")
 
     // Check if user exists
-    const existingUser = await collection.findOne({
-      $or: [
-        { email: email.toLowerCase() },
-        { username: username.toLowerCase() },
-      ],
-    })
-
-    if (existingUser) {
+    const normalizedEmail = email.trim().toLowerCase()
+    const existingEmail = await collection.findOne({ email: normalizedEmail }, { projection: { _id: 1 } })
+    if (existingEmail) {
       return NextResponse.json(
-        { error: "User already exists" },
+        { error: "This email address is already registered. Please log in instead.", code: "EMAIL_ALREADY_REGISTERED" },
+        { status: 409 }
+      )
+    }
+
+    const existingUsername = await collection.findOne(
+      { username: username.trim().toLowerCase() },
+      { projection: { _id: 1 } },
+    )
+    if (existingUsername) {
+      return NextResponse.json(
+        { error: "This name is already taken. Please add your surname or a number to it.", code: "USERNAME_TAKEN" },
         { status: 409 }
       )
     }
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
 
     if ((await findUsersByPhone(db, phoneE164)).length > 0) {
       return NextResponse.json(
-        { error: "This mobile number is already registered. Please log in instead." },
+        { error: "This mobile number is already registered. Please log in instead.", code: "PHONE_ALREADY_REGISTERED" },
         { status: 409 }
       )
     }
@@ -150,7 +156,8 @@ export async function POST(request: Request) {
       throw error
     }
 
-    await setAuthSessionCookie({ _id: result.insertedId, email: email.trim().toLowerCase() })
+    await clearDeletedAccountRecords(db, phoneE164, normalizedEmail).catch(() => {})
+    await setAuthSessionCookie({ _id: result.insertedId, email: normalizedEmail })
 
     // The account already exists and is signed in; a mail failure must not turn into a 500.
     try {

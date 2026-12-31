@@ -4,7 +4,7 @@ import { legacyPhoneNumberFor, normalizePhoneE164 } from "@/lib/phone"
 import { clientIp, consumeOtpChallenge, newCorrelationId, otpErrorResponse } from "@/lib/otp-auth"
 import { otpError } from "@/lib/otp-auth/errors"
 import { logOtpEvent } from "@/lib/otp-auth/log"
-import { findUsersByPhone, isOtpLoginEligible, setAuthSessionCookie } from "@/lib/otp-auth/users"
+import { classifyLoginAccount, findUsersByPhone, setAuthSessionCookie } from "@/lib/otp-auth/users"
 
 export async function POST(request: Request) {
   const requestId = newCorrelationId()
@@ -27,15 +27,20 @@ export async function POST(request: Request) {
 
     const db = await getDatabase()
     const matches = await findUsersByPhone(db, phoneE164)
-    if (matches.length !== 1 || !isOtpLoginEligible(matches[0])) {
+    const state = classifyLoginAccount(matches, false)
+    if (state !== "ok") {
       logOtpEvent({
         event: "otp.login.rejected",
         level: "warn",
         correlationId: requestId,
         purpose: "login",
         phoneE164,
-        detail: matches.length > 1 ? "ambiguous phone match" : "no eligible account",
+        detail: `account state: ${state}`,
       })
+      // The account can change between sending and verifying the code.
+      if (state === "deactivated") throw otpError("OTP_ACCOUNT_DEACTIVATED", 403)
+      if (state === "suspended") throw otpError("OTP_ACCOUNT_SUSPENDED", 403)
+      if (state === "not_registered") throw otpError("OTP_ACCOUNT_DELETED", 410)
       throw otpError("OTP_NOT_ELIGIBLE", 401)
     }
     const user = matches[0]
