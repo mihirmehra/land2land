@@ -32,7 +32,7 @@ export default function AssociateRegisterForm() {
     setError("")
     setOtpCode("")
     try {
-      await otp.send(formData.phone_number)
+      await otp.send(formData.phone_number, { email: formData.email })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the code.")
     }

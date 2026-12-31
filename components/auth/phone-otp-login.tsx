@@ -5,7 +5,8 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { PhoneNumberField } from "@/components/auth/phone-number-field"
 import { OtpCodeField, maskPhoneForDisplay } from "@/components/auth/otp-code-field"
-import { useOtpChallenge } from "@/components/auth/use-otp-challenge"
+import Link from "next/link"
+import { OtpRequestError, useOtpChallenge } from "@/components/auth/use-otp-challenge"
 import { Msg91Captcha } from "@/components/auth/msg91-captcha"
 import { isValidIndianMobileInput } from "@/lib/phone"
 
@@ -20,17 +21,23 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
   const [code, setCode] = useState("")
   const [verifying, setVerifying] = useState(false)
   const [error, setError] = useState("")
+  const [errorCode, setErrorCode] = useState<string | undefined>()
   const otp = useOtpChallenge("login")
 
   const sendCode = async () => {
     setError("")
+    setErrorCode(undefined)
     setCode("")
     try {
       await otp.send(phone)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the code.")
+      setErrorCode(err instanceof OtpRequestError ? err.code : undefined)
     }
   }
+
+  const needsRegistration = errorCode === "OTP_NOT_REGISTERED" || errorCode === "OTP_ACCOUNT_DELETED"
+  const needsSupport = errorCode === "OTP_ACCOUNT_DEACTIVATED" || errorCode === "OTP_ACCOUNT_SUSPENDED"
 
   const verify = async (value = code) => {
     if (!otp.challengeId || value.length !== otp.codeLength || verifying) return
@@ -100,9 +107,19 @@ export function PhoneOtpLogin({ preferredRole, preferredPath }: PhoneOtpLoginPro
       )}
 
       {error && (
-        <p role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
-          {error}
-        </p>
+        <div role="alert" className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+          <p>{error}</p>
+          {needsRegistration && (
+            <Link href="/register" className="mt-1 inline-block font-medium underline underline-offset-2">
+              Create an account
+            </Link>
+          )}
+          {needsSupport && (
+            <Link href="/contact" className="mt-1 inline-block font-medium underline underline-offset-2">
+              Contact support
+            </Link>
+          )}
+        </div>
       )}
 
       {otp.challengeId ? (

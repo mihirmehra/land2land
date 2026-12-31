@@ -7,6 +7,13 @@ export type OtpErrorCode =
   | "OTP_UNSUPPORTED_COUNTRY"
   | "OTP_ALREADY_REGISTERED"
   | "OTP_PHONE_IN_USE"
+  | "OTP_EMAIL_REGISTERED"
+  | "OTP_NOT_REGISTERED"
+  | "OTP_ACCOUNT_DELETED"
+  | "OTP_ACCOUNT_DEACTIVATED"
+  | "OTP_ACCOUNT_SUSPENDED"
+  | "OTP_PASSWORD_ONLY"
+  | "OTP_PHONE_AMBIGUOUS"
   | "OTP_COOLDOWN"
   | "OTP_RATE_LIMITED"
   | "OTP_INVALID_FORMAT"
@@ -31,6 +38,13 @@ export const OTP_MESSAGES: Record<OtpErrorCode, string> = {
   OTP_UNSUPPORTED_COUNTRY: "OTP is currently available for Indian (+91) mobile numbers only.",
   OTP_ALREADY_REGISTERED: "This mobile number is already registered. Please log in instead.",
   OTP_PHONE_IN_USE: "This mobile number is already linked to another account.",
+  OTP_EMAIL_REGISTERED: "This email address is already registered. Please log in instead.",
+  OTP_NOT_REGISTERED: "This mobile number is not registered. Please create an account first.",
+  OTP_ACCOUNT_DELETED: "The account linked to this mobile number has been deleted. Please register again to create a new account.",
+  OTP_ACCOUNT_DEACTIVATED: "This account has been deactivated. Please contact support to reactivate it.",
+  OTP_ACCOUNT_SUSPENDED: "This account has been suspended. Please contact support for help.",
+  OTP_PASSWORD_ONLY: "This account cannot sign in with an OTP. Please log in with your email and password.",
+  OTP_PHONE_AMBIGUOUS: "This mobile number is linked to more than one account. Please log in with your email and password.",
   OTP_COOLDOWN: "Please wait before requesting another code.",
   OTP_RATE_LIMITED: "Too many requests. Please try again later.",
   OTP_INVALID_FORMAT: "Enter the 6-digit OTP.",

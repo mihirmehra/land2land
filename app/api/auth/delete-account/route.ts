@@ -2,6 +2,7 @@ import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { MongoClient, ObjectId } from "mongodb"
 import { getCurrentUser } from "@/lib/auth"
+import { recordDeletedAccount } from "@/lib/otp-auth/users"
 
 // Never cache an account-mutating endpoint
 export const dynamic = "force-dynamic"
@@ -46,6 +47,11 @@ export async function POST() {
     try {
       await client.connect()
       const db = client.db("land2land")
+
+      // Keep only the number and email so a later sign-in can say the account was deleted.
+      await recordDeletedAccount(db, user).catch((error) => {
+        console.error("[v0] Could not record deleted account:", error)
+      })
 
       // 1) Remove the account holder's own personal data.
       await Promise.all([

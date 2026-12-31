@@ -73,7 +73,7 @@ export function useOtpChallenge(purpose: OtpPurpose) {
   }, [resendAt])
 
   const send = useCallback(
-    (phone: string): Promise<string> => {
+    (phone: string, options: { email?: string } = {}): Promise<string> => {
       // A double click or Enter-then-click reuses the request already in flight.
       if (inFlight.current) return inFlight.current
 
@@ -88,7 +88,12 @@ export function useOtpChallenge(purpose: OtpPurpose) {
           const response = await fetch("/api/auth/otp/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone, purpose, ...(resendChallengeId ? { resend_challenge_id: resendChallengeId } : {}) }),
+            body: JSON.stringify({
+              phone,
+              purpose,
+              ...(purpose === "register" && options.email?.trim() ? { email: options.email.trim() } : {}),
+              ...(resendChallengeId ? { resend_challenge_id: resendChallengeId } : {}),
+            }),
           })
           const data = await response.json().catch(() => ({}))
           if (typeof data.retryAfterMs === "number") {
